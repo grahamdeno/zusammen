@@ -20,7 +20,11 @@ final class CloudStore: ObservableObject {
         case failed(String)
     }
 
-    let container = CKContainer(identifier: CloudStore.containerID)
+    /// Created on first use: building a container without the iCloud entitlement (unit tests, unsigned builds) crashes.
+    private(set) lazy var container = CKContainer(identifier: CloudStore.containerID)
+
+    /// Unit tests run inside the app; they must never touch iCloud.
+    static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     @Published var phase: Phase = .loading
     @Published var familyName = ""
@@ -46,6 +50,7 @@ final class CloudStore: ObservableObject {
     // MARK: Loading
 
     func load() async {
+        guard !Self.isRunningTests else { return }
         do {
             let status = try await container.accountStatus()
             guard status == .available else {
