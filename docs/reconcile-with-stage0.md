@@ -4,7 +4,7 @@ Two sets of docs were written on the same day from two chats:
 
 - **PR #1, `docs/stage0-setup`** (Opus, Zusammen/Heirloom Product): docs/plan.md, roadmap, CLAUDE.md, Sonnet log,
   design system 0.1. Concept "Ask the Cook". Its PR body says "Merged on Graham's go", but on November 30, 2026 at
-  10:20 PM ET it was still **open**, not merged.
+  10:15 PM ET it was still **open**, not merged.
 - **This PR, `docs/build-package`** (Grok, Heirloom/Zusammen Grok): product spec, screens, plum and copper design
   direction, accessibility, architecture, data model, build plan, open questions, concept mockups. Built from the
   direction Graham gave in the Grok chat.
