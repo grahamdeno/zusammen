@@ -128,12 +128,15 @@ Newest first. Refined decisions only. Everything above that is not in this log i
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-01 | CloudKit schema deployed to Production: Family, Recipe, Step, Clip (docs/cloudkit-schema.md), no indexes | Graham's go; Grok deployed. Fields can be added later, never removed |
+| 2026-12-01 | Recipe import from websites is in (confirmed in Zusammen Product); cook view dims every step but the current one | Graham, Zusammen Product |
 | 2026-12-01 | Only the person who added a recipe can edit its text. Anyone else uses "Make my version," saved as an adaptation linked to the original and its adder | Open question 3, Grok chat |
 | 2026-11-30 | Clip limit: 90 seconds at 1080p HEVC (portrait 1080×1920) | Open question 11, Grok chat |
 | 2026-11-30 | Display type: Bricolage Grotesque for headings (SF Pro for body), scaled with custom font metrics | Mixed-plan follow-up, Grok chat |
 | 2026-11-30 | 1.0 sharing: one family per person, one `CKShare`. Several groups and "Kept close" later | Mixed-plan follow-up, Grok chat |
 | 2026-11-30 | 1.0 includes all seven features from the Grok chat, plus Ask the Cook and report/block/delete. On-device AI is in 1.0 (no cloud AI). Palette remains pine, cream and gold; icon remains the three nested bowls | Graham mixed the Stage 0 plan and the build package (PR #2). See docs/reconcile-with-stage0.md and docs/product-spec.md |
 | 2026-11-30 | Bundle ID `com.grahamdeno.zusammen`, container `iCloud.com.grahamdeno.zusammen`, and App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`) registered | Permanent IDs; do not create different values |
+| 2026-11-30 | Exception to the playbook: carry Zusammen to TestFlight builds on Graham's phone, stopping only for what only he or Grok can do | Graham, Zusammen Product |
 | 2026-11-30 | Repo grahamdeno/zusammen made public | Graham's go in the Grok chat |
 | 2026-11-30 | Repo grahamdeno/zusammen created | Holds the sharing and data-safety design for private family content |
 | 2026-11-30 | App icon: three nested bowls (grandparent, parent, child) with three lines of heat fading as they rise, on pine green. Palette: pine, cream, gold, ember, hearth red. Canvas "Zusammen logo and app icon"; see docs/design-system | Graham picked direction C, then the fading heat steam |

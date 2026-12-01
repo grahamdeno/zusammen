@@ -14,6 +14,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Stage 0. Repo grahamdeno/zusammen is public. Name, icon, palette, type, 1.0 scope, sharing, clip limits, on-device AI and owner-only edits are decided (docs/plan.md, Decision log; docs/reconcile-with-stage0.md).
 - The 1.0 milestone plan is [docs/build-plan.md](build-plan.md) (M0–M8). The backlog below is the earlier Stage 0 draft and is not a second source of truth.
 - Waiting on: Fable go or no-go, Grok name check, remaining assumptions A3–A8 and docs/open-questions.md.
+- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next: web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
 
 ## Product specifics
@@ -34,11 +35,12 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 |---|---|---|
 | 2026-12-01 | Owner-only recipe text edits; others make a linked adaptation | Grok chat, open question 3. Full log: docs/plan.md |
 | 2026-11-30 | 1.0 mix: all seven features, Ask the Cook, on-device AI, pine palette, bowls icon, Bricolage Grotesque, one family / one CKShare, 90 s 1080p clips, repo public, IDs registered | Grok chat. Full log: docs/plan.md |
-| 2026-11-26 | "Zusammen" stays a working name | Zusammen Recipe Box already exists |
+| 2026-11-26 | "Heirloom" was a working name only | Heirloom Recipe Box already exists |
 
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
+- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`. CloudKit schema deployed to Production 2026-12-01.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)

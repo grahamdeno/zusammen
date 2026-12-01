@@ -1,0 +1,46 @@
+import XCTest
+@testable import Zusammen
+
+final class RulesTests: XCTestCase {
+    private func clip(_ id: String, step: String, author: String, at seconds: TimeInterval) -> Clip {
+        Clip(id: id, recipeID: "r1", stepID: step, authorName: author, authorID: author, caption: "", video: nil,
+             created: Date(timeIntervalSince1970: seconds))
+    }
+
+    func testLinesDropMarkersAndBlanks() {
+        let text = "1. Salt the roast\n\n- Brown it hard\n  • Onions slow  \n2) Lid on"
+        XCTAssertEqual(Rules.lines(from: text), ["Salt the roast", "Brown it hard", "Onions slow", "Lid on"])
+    }
+
+    func testVolleyIsOldestFirstAndOnlyThatStep() {
+        let clips = [clip("b", step: "s1", author: "sam", at: 20), clip("a", step: "s1", author: "ruth", at: 10),
+                     clip("c", step: "s2", author: "sam", at: 5)]
+        XCTAssertEqual(Rules.volley(clips, stepID: "s1").map(\.id), ["a", "b"])
+    }
+
+    func testWaitingWhenLastClipIsNotTheCook() {
+        let clips = [clip("a", step: "s1", author: "ruth", at: 10), clip("b", step: "s1", author: "sam", at: 20)]
+        XCTAssertTrue(Rules.isWaitingForCook(clips, stepID: "s1", cookID: "ruth"))
+        XCTAssertFalse(Rules.isWaitingForCook(clips + [clip("c", step: "s1", author: "ruth", at: 30)], stepID: "s1", cookID: "ruth"))
+        XCTAssertFalse(Rules.isWaitingForCook([], stepID: "s1", cookID: "ruth"))
+    }
+
+    func testWaitingStepsOnlyForMyRecipes() {
+        let mine = Recipe(id: "r1", title: "Pot roast", story: "", ingredients: [], cookName: "Ruth", cookID: "ruth", cardPhoto: nil, created: .distantPast)
+        let theirs = Recipe(id: "r2", title: "Brisket", story: "", ingredients: [], cookName: "Dave", cookID: "dave", cardPhoto: nil, created: .distantPast)
+        let steps = [Step(id: "s1", recipeID: "r1", position: 1, text: "x"), Step(id: "s2", recipeID: "r2", position: 1, text: "y")]
+        var other = clip("b", step: "s2", author: "sam", at: 20)
+        other.recipeID = "r2"
+        let clips = [clip("a", step: "s1", author: "sam", at: 10), other]
+        XCTAssertEqual(Rules.waitingSteps(recipes: [mine, theirs], steps: steps, clips: clips, myID: "ruth").map(\.id), ["s1"])
+    }
+
+    func testByCookGroupsAndSorts() {
+        let r = { (id: String, title: String, cook: String) in
+            Recipe(id: id, title: title, story: "", ingredients: [], cookName: cook, cookID: cook, cardPhoto: nil, created: .distantPast)
+        }
+        let groups = Rules.byCook([r("1", "Pie", "Ruth"), r("2", "Brisket", "Dave"), r("3", "Biscuits", "Ruth")])
+        XCTAssertEqual(groups.map(\.cook), ["Dave", "Ruth"])
+        XCTAssertEqual(groups[1].recipes.map(\.title), ["Biscuits", "Pie"])
+    }
+}

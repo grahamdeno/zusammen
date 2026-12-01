@@ -20,10 +20,14 @@ Anything below uploads a build or changes something live. Check this list before
 
 | Trigger | What it does | Go-ahead needed |
 |---|---|---|
-| None yet | The repo has no workflows, app target or site. | |
+| Push to `testflight` | `.github/workflows/testflight.yml` archives and uploads a build to TestFlight (internal group "Family") | Test build only |
+| Running `testflight.yml` by hand with `dry_run` off | Same upload | Test build only |
+| Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
+| `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
+| Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
 
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.
-The first PR that adds a workflow, an upload branch or a site updates this table in the same PR.
+Any PR that adds a workflow, an upload branch or a site updates this table in the same PR.
 
 ## Rules that must never be missed
 
@@ -46,7 +50,7 @@ The first PR that adds a workflow, an upload branch or a site updates this table
 - **Family recipes are private by design.** Sharing scope, who can see what, and anything leaving the phone are data
   safety items: Opus reviews, Graham approves, Fable's security review applies.
 - **Nothing leaves the phone except to Apple's CloudKit** (requirement R1). No servers, analytics or third-party SDKs.
-  `scripts/privacy_guard.py` will enforce this in CI with a self-test (planned, first build PR).
+  `scripts/privacy_guard.py` enforces this in CI with a self-test.
 - **One family, one share in 1.0.** Several groups per person and "Kept close" recipes come later. Every PR touching
   sharing runs the sharing tests and is reviewed in full.
 - **Only the person who added a recipe can edit its text.** Anyone else who wants to change the wording creates an
@@ -61,6 +65,15 @@ The first PR that adds a workflow, an upload branch or a site updates this table
 - **Registered IDs — never create different values:** bundle `com.grahamdeno.zusammen`, iCloud container
   `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU
   `zusammen-ios`). Do not register a domain (`cookzusammen.com` is a placeholder) or an App Group without Graham's go.
+
+## Development
+
+- SwiftUI, iOS 18 and later, iPhone only, portrait. `project.yml` is the XcodeGen source; `xcodegen generate`. The
+  `.xcodeproj` is never checked in.
+- CloudKit directly (no Core Data): `App/Zusammen/Services/CloudStore.swift`. Schema: docs/cloudkit-schema.md.
+- Rules the views rely on live in `App/Zusammen/Model/Models.swift` (`Rules`) with unit tests in `App/ZusammenTests`.
+- App icon: `scripts/make_icon.py` draws the approved master.
+- Test: `xcodebuild test -project Zusammen.xcodeproj -scheme Zusammen -destination 'id=<simulator UDID>' CODE_SIGNING_ALLOWED=NO`
 
 ## Design rules
 

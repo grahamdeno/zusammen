@@ -1,0 +1,32 @@
+# CloudKit schema (first build)
+
+Container: `iCloud.com.grahamdeno.zusammen`. All family data lives in a custom record zone named `Family-<UUID>` in the
+founder's **private** database, shared with the family through one zone-wide `CKShare` (`publicPermission = none`,
+participants invited privately with read and write). Other members reach it through their **shared** database.
+Nothing goes to the public database.
+
+TestFlight and App Store builds use the **Production** environment, where record types can't be created on the fly.
+The types below are created in **Development**, then deployed to Production. **Deploying to Production can't be
+undone**: fields can be added later but never removed or retyped.
+
+| Record type | Field | Type | Notes |
+|---|---|---|---|
+| `Family` | `name` | String | One record per family, record name `family` |
+| `Recipe` | `title` | String | |
+| | `story` | String | Optional |
+| | `ingredients` | String | One ingredient per line |
+| | `cookName` | String | What the family calls the cook |
+| | `cookID` | String | The cook's iCloud user record name |
+| | `card` | Asset | Optional photo of the original card (JPEG) |
+| `Step` | `recipe` | Reference | To `Recipe`, delete self |
+| | `position` | Int(64) | 1, 2, 3… |
+| | `text` | String | |
+| `Clip` | `recipe` | Reference | To `Recipe`, delete self |
+| | `step` | Reference | To `Step`, delete self |
+| | `authorName` | String | |
+| | `authorID` | String | iCloud user record name |
+| | `caption` | String | Caption, or the whole note when there's no video |
+| | `video` | Asset | Optional MP4, at most 60 seconds, 720p |
+
+No indexes are needed: the app reads the zone with `recordZoneChanges`, not queries. The app also saves one database
+subscription per person (`family-private` for the founder, `family-shared` for members) for notifications.
