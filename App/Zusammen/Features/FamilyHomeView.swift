@@ -45,6 +45,8 @@ struct FamilyHomeView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.cream)
             .navigationTitle(store.familyName.isEmpty ? "Your family" : store.familyName)
             .navigationDestination(for: Recipe.self) { RecipeView(recipe: $0) }
             .refreshable { try? await store.refresh() }

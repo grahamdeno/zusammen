@@ -191,6 +191,8 @@ struct SendClipSheet: View {
                     Section { Text(error).foregroundStyle(Theme.hearth) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.cream)
             .navigationTitle(video == nil ? "Write a note" : "Send video")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -244,6 +246,8 @@ struct QuestionsView: View {
                 Text("Answer whenever it suits you. Your answer stays on the step for the whole family.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.cream)
         .navigationTitle("Questions for you")
         .fullScreenCover(item: $open) { step in
             if let recipe = store.recipes.first(where: { $0.id == step.recipeID }) {

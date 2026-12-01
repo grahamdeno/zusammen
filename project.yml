@@ -28,6 +28,7 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.food-and-drink
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIUserInterfaceStyle: Light
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: "Zusammen uses the camera to record videos about a recipe step for your family."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Zusammen records sound with the videos you send your family."

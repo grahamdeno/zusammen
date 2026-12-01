@@ -56,6 +56,10 @@ Three bowls nested inside each other (grandparent, parent, child), with three li
 - Touch targets: at least 44 by 44 points.
 - Motion: 200 to 300 ms ease-out for screen changes; with Reduce Motion on, cross-fades only. Video swipes follow the system scroll physics.
 
+## Appearance
+
+Light appearance only for now (2026-12-01): the app opts out of Dark Mode (`UIUserInterfaceStyle` Light) because the cream and ink palette has no dark variant yet and mixed system colors were unreadable. Lists and forms sit on cream, never on the system grey. A dark variant is a later item.
+
 ## Rules (one line each, for CLAUDE.md)
 
 - Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.

@@ -70,6 +70,8 @@ struct NewRecipeView: View {
                     Section { Text(error).foregroundStyle(Theme.hearth) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.cream)
             .navigationTitle("Add a recipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
