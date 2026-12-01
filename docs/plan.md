@@ -122,6 +122,7 @@ Newest first. Refined decisions only. Everything above that is not in this log i
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-01 | CloudKit schema deployed to Production: Family, Recipe, Step, Clip (docs/cloudkit-schema.md), no indexes | Graham's go; Grok deployed. Fields can be added later, never removed |
 | 2026-11-30 | Exception to the playbook: carry Zusammen to a TestFlight build on Graham's phone without stopping except for what only he or Grok can do | Graham's instruction |
 | 2026-11-30 | Repo made public | Graham's go in the Grok chat |
 | 2026-11-30 | Repo grahamdeno/zusammen created, private | Holds the sharing and data-safety design for private family content |

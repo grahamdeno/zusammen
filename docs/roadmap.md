@@ -39,7 +39,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 ## Release scope
 
 - **1.0:** not yet planned. Proposed order: epics 1, 2, 3, 6, 4, 5 (requirements 7 apply throughout).
-- **Test builds:** 0.1 (1001) uploaded to TestFlight 2026-11-30 from `app/first-build`, internal group "Family", under the exception. Needs the CloudKit schema in Production to work (docs/cloudkit-schema.md).
+- **Test builds:** 0.1 (1001) uploaded to TestFlight 2026-11-30 from `app/first-build`, internal group "Family", under the exception. CloudKit schema deployed to Production 2026-12-01; build is in the "Family" group.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)
