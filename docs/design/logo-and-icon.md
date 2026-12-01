@@ -24,9 +24,9 @@ Three bowls nested inside each other (grandparent, parent, child), with three li
 
 ## Lockups
 
-PR #1's lockup spec (display type is still open; see [pine-cream-gold-direction.md](pine-cream-gold-direction.md)):
+PR #1's lockup spec, now with the chosen display face (see [pine-cream-gold-direction.md](pine-cream-gold-direction.md)):
 
-- **Horizontal:** mark at about 1.5 times the cap height, then "Zusammen" in the chosen display face, Bold, tracking -2 at display sizes.
+- **Horizontal:** mark at about 1.5 times the cap height, then "Zusammen" in Bricolage Grotesque Bold (800), tracking -2 at display sizes. Scale the type with custom font metrics when the lockup appears in the app.
 - **Stacked:** mark above, name below, centered.
 - Clear space around any lockup: at least the height of the inner bowl.
 - Never stretch, recolor outside the table above, add effects, or place the light mark on pine.

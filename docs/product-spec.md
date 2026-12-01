@@ -139,7 +139,7 @@ An iCloud account check (CloudKit identity, see architecture.md); create or join
 
 **Later — after 1.0.**
 
-A fuller weekly meal plan, smarter ingredient merging, and a live two-person shopping trip. Stronger web import, multi-page cards, and other-language OCR. More than one family per person (if 1.0 ships with one; open question 2), and copying a recipe across families. Offline-first recipes and lists for a kitchen with poor wifi (partial offline may land in 1.0 if it's cheap). Caretaker and sealed-recipe flows from the Stage 0 plan. Printed or PDF cookbook. iPad layout. German UI (open question 9). No cloud AI unless Graham later approves a server option.
+A fuller weekly meal plan, smarter ingredient merging, and a live two-person shopping trip. Stronger web import, multi-page cards, and other-language OCR. More than one family per person, "Kept close" recipes, and copying a recipe across families. Offline-first recipes and lists for a kitchen with poor wifi (partial offline may land in 1.0 if it's cheap). Caretaker and sealed-recipe flows from the Stage 0 plan. Printed or PDF cookbook. iPad layout. German UI (open question 9). No cloud AI unless Graham later approves a server option.
 
 ---
 

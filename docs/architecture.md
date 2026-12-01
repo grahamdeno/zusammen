@@ -58,9 +58,9 @@ scripts/privacy_guard.py
 
 ## Sharing and privacy model
 
-- **Check against PR #1 first.** The Stage 0 plan proposes several groups per person, "Kept close" recipes and a
-  hybrid of zones (each cook's recipes shared read-only, plus a group space for questions), to be proven by a Sonnet
-  sharing test. If that test passes and Graham keeps it, it replaces the simpler model below.
+- **Decided November 30, 2026:** one family per person in 1.0, one `CKShare` per family. Several groups per person,
+  "Kept close" recipes and PR #1's hybrid zones (each cook's recipes shared read-only, plus a group space for
+  questions) move to later.
 - **One family = one `CKShare`.** The person who creates the family owns the share. `Family` is the root object;
   recipes, steps, clips, shopping lists, cooks and volleys are related to it, so they live in the share's zone.
 - **Joining.** The owner invites through the system share flow (`UICloudSharingController` or a `ShareLink` with
@@ -97,8 +97,8 @@ scripts/privacy_guard.py
 2. **Capture the step with the clip.** On save, store a `StepSnapshot` (step id, number, text and cue as they were
    at record time) with the clip. Playback shows the snapshot, scaled with Dynamic Type and readable by VoiceOver.
    An "export to Photos" option (later) can burn it in for that copy only.
-3. **Limits.** Proposal: 90 seconds per clip, HEVC 1080×1920 at about 6–8 Mbps (≈ 60–90 MB worst case). Export a
-   720p copy for sync if storage turns out to matter. **Decision**: open question 11.
+3. **Limits.** 90 seconds per clip, HEVC 1080×1920 at about 6–8 Mbps (≈ 60–90 MB worst case). Decided November 30,
+   2026 (open question 11). A 720p copy for sync can be added later if storage turns out to matter.
 4. **Interruptions.** Write to a temp file; on a call or lock, keep the partial file as a recoverable draft.
 5. **Captions.** After save, run on-device transcription on the clip's audio; store timed segments as the caption
    track and the plain transcript. Captions render as a SwiftUI layer.
@@ -154,7 +154,7 @@ scripts/privacy_guard.py
 | T3 | Live vs async volley | Async |
 | T4 | Invite by link only vs link and code | Link only in 1.0 |
 | T5 | Custom card camera vs VisionKit document camera | Custom capture if it's cheap; VisionKit as the fallback |
-| T6 | Clip length and quality limits | 90 s, 1080p HEVC; check iCloud storage impact on TestFlight |
+| T6 | Clip length and quality limits | **Decided:** 90 s, 1080p HEVC (portrait 1080×1920). Check iCloud storage impact on TestFlight |
 | T7 | Shared vs personal shopping list | Shared by default per family, personal additions allowed (open question 7) |
-| T8 | Final display face | Still open: Bricolage Grotesque (PR #1) vs Source Serif 4 (this package) |
+| T8 | Display face | **Decided:** Bricolage Grotesque for headings, SF Pro for body; scale Bricolage with custom font metrics |
 | T9 | IDs | **Registered:** bundle `com.grahamdeno.zusammen`, CloudKit container `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`). Do not create different values. App Group `group.com.grahamdeno.zusammen` and share extension `com.grahamdeno.zusammen.share` are proposed until confirmed; don't create them without Graham's go |

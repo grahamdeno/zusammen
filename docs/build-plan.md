@@ -165,5 +165,5 @@ phone).
 ## M9. Later
 
 Fuller weekly plan; smarter ingredient matching (ask "is this the same?"); live shared shopping trip; multi-page
-cards and other-language OCR; more than one family per person and copying recipes across families; offline-first
+cards and other-language OCR; more than one family per person, "Kept close" recipes, and copying recipes across families; offline-first
 polish; German UI (open question 9); export a clip to Photos with the step burned in.

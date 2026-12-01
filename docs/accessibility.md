@@ -6,7 +6,8 @@ should both get through the core loop without help. Every PR that touches UI sta
 ## Requirements
 
 ### Dynamic Type
-- All text uses text styles or `Font.custom(_:size:relativeTo:)`. No fixed sizes.
+- All text uses text styles or `Font.custom(_:size:relativeTo:)`. No fixed sizes. Bricolage Grotesque headings
+  scale with Dynamic Type through custom font metrics (`UIFontMetrics`).
 - Every screen works from xSmall to **AX5** without clipping, truncating step text, overlapping, or hiding a control.
 - At accessibility sizes, rows turn into vertical stacks, the family portrait row wraps or scrolls with visible
   names, and buttons grow taller. Step text never truncates; the page scrolls.

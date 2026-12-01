@@ -25,19 +25,20 @@ The repo is **public**.
 | AI | On-device AI is in 1.0: Apple on-device foundation models and on-device speech for transcript-to-directions, Vision OCR for card import. No cloud AI. |
 | IDs | No longer proposed. Registered: bundle ID `com.grahamdeno.zusammen`, iCloud container `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`). Do not create different values. |
 | Safety | Report, block, delete everything (App Review 1.2, 5.1.1(v)) are in 1.0 (build plan M6b). |
+| Display type | **Bricolage Grotesque** for display and headings (SIL Open Font License, bundled, including `OFL.txt`). Body and interface stay in the system font (SF Pro). Headings scale with Dynamic Type through custom font metrics (`Font.custom(_:size:relativeTo:)` / `UIFontMetrics`). |
+| Sharing in 1.0 | One family per person, one `CKShare` per family (the simpler model in this package). Several groups per person, "Kept close" recipes, and PR #1's hybrid zones move to later. Open question 2 is resolved. Open question 3 (who may edit a recipe's written text) is still open; it is not settled by this sharing choice. |
+| Clip limits | 90 seconds per clip, 1080p HEVC (portrait 1080×1920). Open question 11 is resolved. (PR #1 had proposed 60 seconds at 720p.) |
 | Repo visibility | Public. PR #1's plan.md still says private; Opus should update it there. |
 
 ## Still open (needs Graham, or a later test)
 
 | Topic | PR #1 (Stage 0 plan) | This package | Needs |
 |---|---|---|---|
-| Display type | Bricolage Grotesque (proposed) | Source Serif 4 (proposed) | Graham |
-| Sharing model | Several groups per person; a recipe can be "Kept close" to chosen members; hybrid zones (each cook's recipes shared read-only, a group space for questions) | One family per person in the first cut, one `CKShare` per family, edit rights enforced in the app | Sonnet's sharing test (PR #1 open question 1) and Graham (also open questions 2 and 3) |
-| Question/answer length | 60 s, 720p HEVC; video or text answers | 90 s, 1080p proposed for step clips; volley is video, with text as the fallback when the camera is refused | Graham (open question 11) |
+| Who may edit recipe text | Only the cook can edit; others can add questions, answers and clips | The person who added a recipe edits its text; anyone can add a clip or a suggestion; text rewrites need the owner's accept | Graham (open question 3) |
 | App Group and share extension IDs | Not specified | `group.com.grahamdeno.zusammen`, `com.grahamdeno.zusammen.share` | Confirm whether the App Group is already registered; don't create a new one without Graham's go |
-| Open questions 1–15 | — | Still open in open-questions.md | Graham |
+| Open questions 1, 3–10, 12–15 | — | Still open in open-questions.md | Graham |
 
-Question 16 (which 1.0 scope and which look) is resolved by the mix above.
+Questions 2, 11 and 16 are resolved above. Volley stays video, with text as the fallback when the camera is refused.
 
 ## What this package adds that PR #1 doesn't have
 

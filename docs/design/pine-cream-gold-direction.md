@@ -90,9 +90,10 @@ buttons and checkboxes.
 
 ## Typography
 
-- **Display face:** still open. PR #1 proposes **Bricolage Grotesque** (Google Fonts, SIL Open Font License); this package proposed **Source Serif 4** (OFL). Either is bundled, including `OFL.txt`, and is used for page titles, recipe names and the big step text on the Cook page. Don't reuse Fraunces (Held Dear) or Newsreader (Lineation), so the apps stay distinct. See open questions and [../reconcile-with-stage0.md](../reconcile-with-stage0.md).
-- **Text sans:** the system font (SF Pro) for everything else. It has the best Dynamic Type and legibility support.
-- **Dynamic Type is mandatory.** Use `Font.custom(_:size:relativeTo:)` for the display face and text styles for the sans.
+- **Display and headings:** **Bricolage Grotesque** (Google Fonts, SIL Open Font License; bundled, including `OFL.txt`, not loaded from the network). Weights 500, 700 and 800. Used for page titles, recipe names, lockups and the big step text on the Cook page. Don't reuse Fraunces (Held Dear) or Newsreader (Lineation), so the apps stay distinct.
+- **Body and interface:** the system font (SF Pro) for everything else. It has the best Dynamic Type and legibility support.
+- **Dynamic Type is mandatory.** Scale Bricolage Grotesque with custom font metrics (`UIFontMetrics` and
+  `Font.custom(_:size:relativeTo:)`) so every heading style tracks its Dynamic Type style. Use text styles for SF Pro.
   Every screen must work from xSmall to AX5 (accessibility extra-extra-extra large) without clipping or truncating
   step text, ingredient lines or button labels. At accessibility sizes, horizontal rows become vertical stacks
   (`ViewThatFits` or `dynamicTypeSize` checks), and buttons grow taller instead of shrinking text.
@@ -100,14 +101,14 @@ buttons and checkboxes.
 
 | Style | Font | Default size | Scales with |
 |---|---|---|---|
-| pageTitle | Display semibold | 34 | largeTitle |
-| stepText | Display regular | 30 | title |
-| title | Display semibold | 24 | title2 |
-| headline | Sans semibold | 17 | headline |
-| body | Sans regular | 17 | body |
-| callout | Sans regular | 16 | callout |
-| caption | Sans regular | 13 | footnote |
-| videoCaption | Sans semibold | 20 | title3 |
+| pageTitle | Bricolage Grotesque 700 | 34 | largeTitle |
+| stepText | Bricolage Grotesque 500 | 30 | title |
+| title | Bricolage Grotesque 700 | 24 | title2 |
+| headline | SF Pro semibold | 17 | headline |
+| body | SF Pro regular | 17 | body |
+| callout | SF Pro regular | 16 | callout |
+| caption | SF Pro regular | 13 | footnote |
+| videoCaption | SF Pro semibold | 20 | title3 |
 
 ## Spacing, shape and size
 
@@ -135,8 +136,8 @@ buttons and checkboxes.
 | Text link | `gold` on pine, `hearth` on cream, underlined when inline |
 | Back link | A word ("Back", or the previous page's name) with a chevron; never chevron only |
 | Family row | Round snapshot portraits (64 pt) with names under them, on pine. Tap to open that person. No counts |
-| Recipe page header | Full-bleed everyday photo or the original card image, title in the display face over a pine gradient that meets AA |
-| Step block | "Step 3 of 7" in `gold` words, step text in the display face `stepText`, key amount or cue with an icon and words |
+| Recipe page header | Full-bleed everyday photo or the original card image, title in Bricolage Grotesque over a pine gradient that meets AA |
+| Step block | "Step 3 of 7" in `gold` words, step text in Bricolage Grotesque `stepText`, key amount or cue with an icon and words |
 | Saved help strip | Step clips as large tappable stills with the person's name and a one-line label; play icon has a label |
 | Checklist row | 44 pt+ square checkbox with a checkmark and the label struck through and dimmed to `onCreamQuiet` when checked. Unchecking is one tap |
 | Step overlay (video) | Top of the frame on `videoScrim`: "Step 3 · " in `gold` + short step text in `onPine`. Stored as data with the clip, rendered live, never only burned into pixels |

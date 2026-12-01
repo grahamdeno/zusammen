@@ -57,8 +57,8 @@
     { "fg": "pine",           "bg": "hearth",      "ratio": 1.65, "aa": "FAIL", "note": "Never pine text on hearth buttons; use white" }
   ],
   "type": {
-    "display": { "family": "Still open: Bricolage Grotesque (PR #1) or Source Serif 4 (this package). Both OFL, bundled.", "use": "Page titles, step text on the Cook page, recipe names" },
-    "text":    { "family": "SF Pro (system)", "use": "Everything else" },
+    "display": { "family": "Bricolage Grotesque (OFL, bundled, weights 500/700/800)", "use": "Page titles, recipe names, lockups, step text on the Cook page. Scale with UIFontMetrics / Font.custom(_:size:relativeTo:)." },
+    "text":    { "family": "SF Pro (system)", "use": "Body and interface" },
     "styles": {
       "pageTitle":  { "family": "display", "size": 34, "weight": "semibold", "relativeTo": "largeTitle" },
       "stepText":   { "family": "display", "size": 30, "weight": "regular",  "relativeTo": "title" },

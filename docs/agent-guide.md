@@ -85,8 +85,9 @@ using PR #1's pine / cream / gold (ember, hearth) values. In one line each:
   on cream.
 - **Gold buttons carry pine text, never cream or white. Hearth buttons carry white text, never pine.** The concept
   mockups were made in plum and copper and get button contrast wrong in places; use them for layout only.
-- Headlines in the bundled display face (Bricolage Grotesque vs Source Serif 4 is still open), everything else in the
-  system sans. All text scales with Dynamic Type to the largest accessibility size without clipping.
+- Headlines in bundled Bricolage Grotesque, scaled with Dynamic Type through custom font metrics
+  (`UIFontMetrics` / `Font.custom(_:size:relativeTo:)`). Everything else in the system sans (SF Pro). All text
+  scales to the largest accessibility size without clipping.
 - Modern full-screen pages, one job per page. Not stacked boxes, not cartoony, not stock Apple, no Liquid Glass or
   frosted materials.
 - Photos look like everyday snapshots a family would take, not stock food photography.
