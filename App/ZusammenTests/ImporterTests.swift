@@ -30,6 +30,14 @@ final class ImporterTests: XCTestCase {
         XCTAssertNil(RecipeImporter.parse(html: #"<script type="application/ld+json">{"@type":"Article","name":"x"}</script>"#))
     }
 
+    func testMinutesInStep() {
+        XCTAssertEqual(Rules.minutes(in: "Simmer for 20 minutes, stirring"), 20)
+        XCTAssertEqual(Rules.minutes(in: "Bake 1 to 2 hours at 300°"), 120)
+        XCTAssertEqual(Rules.minutes(in: "Rest 5-10 mins"), 10)
+        XCTAssertNil(Rules.minutes(in: "Salt the roast all over"))
+        XCTAssertNil(Rules.minutes(in: "Heat to 350 degrees"))
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

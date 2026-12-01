@@ -79,6 +79,22 @@ enum Rules {
         return min(max(index, 0), count - 1)
     }
 
+    /// The cooking time a step mentions, in minutes ("simmer 20 minutes", "bake 1 to 2 hours" gives the longer).
+    static func minutes(in text: String) -> Int? {
+        let pattern = #"(\d+)\s*(?:-|–|to)?\s*(\d+)?\s*(minutes?|mins?|hours?|hrs?)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func number(_ i: Int) -> Int? {
+            guard let r = Range(m.range(at: i), in: text) else { return nil }
+            return Int(text[r])
+        }
+        guard let first = number(1), let unitRange = Range(m.range(at: 3), in: text) else { return nil }
+        let value = max(first, number(2) ?? 0)
+        let isHours = text[unitRange].lowercased().hasPrefix("h")
+        let total = isHours ? value * 60 : value
+        return total > 0 && total <= 24 * 60 ? total : nil
+    }
+
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }

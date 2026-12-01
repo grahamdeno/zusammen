@@ -43,6 +43,7 @@ targets:
       path: App/Zusammen/Info.plist
       properties:
         CKSharingSupported: true
+        UIAppFonts: [ZusammenDisplay-ExtraBold.ttf, ZusammenHeading-Bold.ttf]
         UIBackgroundModes: [remote-notification]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false

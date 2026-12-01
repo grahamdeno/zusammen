@@ -5,98 +5,186 @@ import UIKit
 struct FamilyHomeView: View {
     @EnvironmentObject private var store: CloudStore
     @State private var addingRecipe = false
-    @State private var shareError: String?
+    @State private var showingProfile = false
     @State private var askName = false
+    @State private var cook: String?
+    @State private var path = NavigationPath()
 
     private var waiting: [Step] {
         Rules.waitingSteps(recipes: store.recipes, steps: store.steps, clips: store.clips, myID: store.myID)
     }
 
+    private var cooks: [(cook: String, recipes: [Recipe])] { Rules.byCook(store.recipes) }
+
+    private var shown: [Recipe] {
+        let all = store.recipes.sorted { $0.created > $1.created }
+        guard let cook else { return all }
+        return all.filter { $0.cookName == cook }
+    }
+
     var body: some View {
-        NavigationStack {
-            List {
-                if !waiting.isEmpty {
-                    Section {
-                        NavigationLink {
-                            QuestionsView()
-                        } label: {
-                            Label(waiting.count == 1 ? "1 question for you" : "\(waiting.count) questions for you",
-                                  systemImage: "video.bubble")
-                                .font(.headline)
-                                .foregroundStyle(Theme.hearth)
-                        }
-                    }
+        NavigationStack(path: $path) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 26) {
+                    header
+                    if !waiting.isEmpty { questionsCard }
+                    if !cooks.isEmpty { cooksRow }
+                    recipesGrid
                 }
-
-                if store.recipes.isEmpty {
-                    Section {
-                        Text("No recipes yet. Add the one everyone asks you for.")
-                            .foregroundStyle(Theme.muted)
-                    }
-                }
-
-                ForEach(Rules.byCook(store.recipes), id: \.cook) { group in
-                    Section(group.cook) {
-                        ForEach(group.recipes) { recipe in
-                            NavigationLink(value: recipe) {
-                                RecipeRow(recipe: recipe)
-                            }
-                        }
-                    }
-                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 110)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.cream)
-            .navigationTitle(store.familyName.isEmpty ? "Your family" : store.familyName)
-            .navigationDestination(for: Recipe.self) { RecipeView(recipe: $0) }
+            .background(Theme.cream.ignoresSafeArea())
             .refreshable { try? await store.refresh() }
+            .navigationDestination(for: Recipe.self) { RecipeView(recipe: $0) }
+            .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 Button("Add a recipe") { addingRecipe = true }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.horizontal, 20)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 6)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(store.isOwner ? "Invite family" : "Family") { Task { await openSharing() } }
-                }
-            }
-            .sheet(isPresented: $addingRecipe) { NewRecipeView() }
-            .alert("Couldn't open the family", isPresented: Binding(get: { shareError != nil }, set: { if !$0 { shareError = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(shareError ?? "")
-            }
+            .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil) }
+            .sheet(isPresented: $showingProfile) { ProfileSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
             .onAppear { askName = store.displayName.trimmed.isEmpty }
         }
     }
 
-    private func openSharing() async {
-        do {
-            guard let share = try await store.familyShare() else {
-                shareError = "The family's invite couldn't be found."
-                return
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("ZUSAMMEN").font(.caption.bold()).tracking(2).foregroundStyle(Theme.goldDeep)
+                Text(store.familyName.isEmpty ? "Your family" : store.familyName)
+                    .font(.display(34))
+                    .foregroundStyle(Theme.pine)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
             }
-            SharingPresenter.present(share: share, container: store.container)
-        } catch {
-            shareError = CloudStore.friendly(error)
+            Spacer()
+            Button { showingProfile = true } label: {
+                Avatar(name: store.displayName.isEmpty ? "?" : store.displayName, size: 46)
+            }
+            .accessibilityLabel("Your profile and family settings")
+        }
+        .padding(.top, 12)
+    }
+
+    private var subtitle: String {
+        let r = store.recipes.count, v = store.clips.count
+        return "\(r) \(r == 1 ? "recipe" : "recipes") · \(v) \(v == 1 ? "video" : "videos")"
+    }
+
+    private var questionsCard: some View {
+        NavigationLink {
+            QuestionsView()
+        } label: {
+            HStack(spacing: 14) {
+                FacePile(names: waiting.compactMap { Rules.volley(store.clips, stepID: $0.id).last?.authorName }, size: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(waiting.count == 1 ? "1 question for you" : "\(waiting.count) questions for you")
+                        .font(.heading(19, relativeTo: .headline))
+                    Text("Answer whenever it suits you").font(.subheadline).opacity(0.9)
+                }
+                Spacer()
+                Text("Open").font(.subheadline.bold())
+            }
+            .foregroundStyle(.white)
+            .padding(18)
+            .background(Theme.hearth, in: RoundedRectangle(cornerRadius: 24))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cooksRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("The cooks").font(.heading(20)).foregroundStyle(Theme.ink)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 16) {
+                    cookChip(name: nil, label: "Everyone", count: store.recipes.count)
+                    ForEach(cooks, id: \.cook) { group in
+                        cookChip(name: group.cook, label: group.cook, count: group.recipes.count)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        }
+    }
+
+    private func cookChip(name: String?, label: String, count: Int) -> some View {
+        let selected = cook == name
+        return Button { cook = name } label: {
+            VStack(spacing: 8) {
+                Group {
+                    if let name {
+                        Avatar(name: name, size: 62, ring: selected ? Theme.gold : nil)
+                    } else {
+                        Circle().fill(Theme.paper).frame(width: 62, height: 62)
+                            .overlay(AppMark(background: false).padding(12))
+                            .overlay(Circle().stroke(selected ? Theme.gold : Theme.line, lineWidth: selected ? 3 : 1).padding(-3))
+                    }
+                }
+                Text(label).font(.footnote.weight(selected ? .bold : .regular)).foregroundStyle(Theme.ink).lineLimit(1)
+                Text("\(count)").font(.caption2).foregroundStyle(Theme.muted)
+            }
+            .frame(width: 78)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label), \(count) recipes")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var recipesGrid: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(cook.map { "\($0)'s recipes" } ?? "Family recipes").font(.heading(20)).foregroundStyle(Theme.ink)
+            if shown.isEmpty {
+                VStack(spacing: 10) {
+                    AppMark().frame(width: 64, height: 64)
+                    Text("No recipes yet").font(.heading(20)).foregroundStyle(Theme.pine)
+                    Text("Add the one everyone asks you for.").foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 24))
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+                    ForEach(shown) { recipe in
+                        NavigationLink(value: recipe) { RecipeCard(recipe: recipe) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
         }
     }
 }
 
-struct RecipeRow: View {
+struct RecipeCard: View {
     @EnvironmentObject private var store: CloudStore
     let recipe: Recipe
 
     var body: some View {
-        let count = store.clips.filter { $0.recipeID == recipe.id }.count
-        VStack(alignment: .leading, spacing: 4) {
-            Text(recipe.title).font(.headline)
-            Text(count == 0 ? "No videos yet" : (count == 1 ? "1 video" : "\(count) videos"))
-                .font(.subheadline).foregroundStyle(Theme.muted)
+        let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
+        let new = WatchLog.unwatched(clips, myID: store.myID).count
+        VStack(alignment: .leading, spacing: 8) {
+            RecipeImage(photo: recipe.cardPhoto, video: clips.first(where: { $0.video != nil })?.video)
+                .frame(height: 150)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .overlay(alignment: .topLeading) {
+                    if new > 0 { Tag(text: "\(new) new").padding(10) }
+                }
+            Text(recipe.title).font(.heading(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(2)
+            HStack(spacing: 6) {
+                Avatar(name: recipe.cookName, size: 20)
+                Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                Spacer(minLength: 0)
+                if !clips.isEmpty {
+                    Text("\(clips.count) ▶︎").font(.caption.bold()).foregroundStyle(Theme.pine)
+                        .accessibilityLabel("\(clips.count) videos")
+                }
+            }
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -108,15 +196,15 @@ struct NameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("What does your family call you?").font(.title2.bold()).foregroundStyle(Theme.pine)
+            Text("What does your family call you?").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.pine)
             TextField("For example, Uncle Dave", text: $name)
                 .textContentType(.name)
-                .padding(14)
-                .background(.white, in: RoundedRectangle(cornerRadius: 12))
-            Text("It's shown on the recipes and videos you share.").foregroundStyle(Theme.muted)
+                .padding(16)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            Text("It's shown on the recipes and videos you share. You can change it later.").foregroundStyle(Theme.muted)
             Spacer()
             Button("Save") {
-                store.displayName = name.trimmed
+                Task { try? await store.rename(me: name.trimmed) }
                 Notifications.ask()
                 dismiss()
             }
@@ -126,6 +214,104 @@ struct NameSheet: View {
         .padding(24)
         .background(Theme.cream)
         .interactiveDismissDisabled()
+    }
+}
+
+/// Your name, the family's name, and who's in the family.
+struct ProfileSheet: View {
+    @EnvironmentObject private var store: CloudStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var family = ""
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    HStack {
+                        Spacer()
+                        Avatar(name: name.isEmpty ? "?" : name, size: 92, ring: Theme.gold)
+                        Spacer()
+                    }
+                    field("Your name", text: $name, hint: "Shown on every recipe and video you share.")
+                    if store.isOwner {
+                        field("Family name", text: $family, hint: "You started this family, so you can rename it.")
+                    } else {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Family").font(.subheadline.bold())
+                            Text(store.familyName).font(.heading(20)).foregroundStyle(Theme.pine)
+                        }
+                    }
+                    Button(store.isOwner ? "Invite or manage family" : "See who's in the family") {
+                        Task { await openSharing() }
+                    }
+                    .buttonStyle(SecondaryButtonStyle())
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
+                        Text("Your family's recipes and videos live in iCloud and are shared only with the people in this family. Zusammen has no servers, ads or tracking. Importing a recipe opens only the web page you paste.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+
+                    if let error { Text(error).foregroundStyle(Theme.hearth) }
+                }
+                .padding(20)
+            }
+            .background(Theme.cream)
+            .navigationTitle("You and your family")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving { ProgressView() } else {
+                        Button("Save") { Task { await save() } }
+                            .disabled(name.trimmed.isEmpty || (store.isOwner && family.trimmed.isEmpty))
+                    }
+                }
+            }
+            .onAppear {
+                name = store.displayName
+                family = store.familyName
+            }
+        }
+    }
+
+    private func field(_ label: String, text: Binding<String>, hint: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.subheadline.bold())
+            TextField(label, text: text)
+                .padding(16)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            Text(hint).font(.footnote).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        do {
+            if name.trimmed != store.displayName { try await store.rename(me: name.trimmed) }
+            if store.isOwner, family.trimmed != store.familyName { try await store.renameFamily(family.trimmed) }
+            dismiss()
+        } catch {
+            self.error = CloudStore.friendly(error)
+        }
+    }
+
+    private func openSharing() async {
+        do {
+            guard let share = try await store.familyShare() else {
+                error = "The family's invite couldn't be found."
+                return
+            }
+            SharingPresenter.present(share: share, container: store.container)
+        } catch {
+            self.error = CloudStore.friendly(error)
+        }
     }
 }
 

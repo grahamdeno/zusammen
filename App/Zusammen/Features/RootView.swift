@@ -35,7 +35,7 @@ struct MessageScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Spacer()
-            Text(title).font(.largeTitle.bold()).foregroundStyle(Theme.pine)
+            Text(title).font(.display(32)).foregroundStyle(Theme.pine)
             Text(message).font(.body).foregroundStyle(Theme.ink)
             Spacer()
             Button("Try again") {
@@ -61,7 +61,7 @@ struct StartFamilyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 AppMark().frame(width: 72, height: 72).padding(.top, 40)
-                Text("Zusammen").font(.largeTitle.bold()).foregroundStyle(Theme.pine)
+                Text("Zusammen").font(.display(44)).foregroundStyle(Theme.pine)
                 Text("Your family's recipes, taught by the people who make them.")
                     .font(.title3).foregroundStyle(Theme.ink)
 
@@ -116,11 +116,13 @@ struct StartFamilyView: View {
 
 /// The nested bowls mark, drawn in SwiftUI so it scales with the screen.
 struct AppMark: View {
+    var background = true
+
     var body: some View {
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height) / 1024
             ZStack {
-                RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pine)
+                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pine) }
                 bowl(radius: 300, scale: s, color: Theme.cream)
                 bowl(radius: 205, scale: s, color: Theme.gold)
                 bowl(radius: 110, scale: s, color: Theme.ember)

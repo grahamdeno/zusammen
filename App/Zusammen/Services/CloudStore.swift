@@ -37,6 +37,8 @@ final class CloudStore: ObservableObject {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
     }
 
+    /// The last records read from iCloud, so edits change the existing record instead of making a new one.
+    private var cache: [String: CKRecord] = [:]
     private var zoneID: CKRecordZone.ID?
     private var database: CKDatabase?
     private let mediaFolder: URL
@@ -102,6 +104,7 @@ final class CloudStore: ObservableObject {
         var newRecipes: [Recipe] = []
         var newSteps: [Step] = []
         var newClips: [Clip] = []
+        cache = Dictionary(records.map { ($0.recordID.recordName, $0) }, uniquingKeysWith: { a, _ in a })
         for record in records {
             let id = record.recordID.recordName
             switch record.recordType {
@@ -241,6 +244,98 @@ final class CloudStore: ObservableObject {
             + clips.filter { $0.recipeID == recipe.id }.map(\.id)
         _ = try await db.modifyRecords(saving: [], deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) })
         try await refresh()
+    }
+
+    // MARK: Editing
+
+    private func save(_ records: [CKRecord], deleting ids: [String] = []) async throws {
+        guard let db = database, let zoneID else { return }
+        _ = try await db.modifyRecords(saving: records,
+                                       deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) },
+                                       savePolicy: .changedKeys)
+        try await refresh()
+    }
+
+    /// Changes what the family calls me, on everything I've shared.
+    func rename(me newName: String) async throws {
+        displayName = newName
+        var changed: [CKRecord] = []
+        for recipe in recipes where recipe.cookID == myID {
+            if let r = cache[recipe.id] { r["cookName"] = newName as CKRecordValue; changed.append(r) }
+        }
+        for clip in clips where clip.authorID == myID {
+            if let r = cache[clip.id] { r["authorName"] = newName as CKRecordValue; changed.append(r) }
+        }
+        if !changed.isEmpty { try await save(changed) }
+    }
+
+    /// Only the person who started the family can rename it.
+    func renameFamily(_ name: String) async throws {
+        guard isOwner, let family = cache["family"] else { return }
+        family["name"] = name as CKRecordValue
+        var records = [family]
+        if let share = try await familyShare() {
+            share[CKShare.SystemFieldKey.title] = name as CKRecordValue
+            records.append(share)
+        }
+        try await save(records)
+    }
+
+    /// Only the cook edits a recipe's text. Removing a step also removes its videos.
+    func updateRecipe(_ recipe: Recipe, title: String, story: String, ingredients: [String], steps stepTexts: [String],
+                      card: Data?, removeCard: Bool) async throws {
+        guard recipe.cookID == myID, let record = cache[recipe.id], let zoneID else { return }
+        record["title"] = title as CKRecordValue
+        record["story"] = story as CKRecordValue
+        record["ingredients"] = ingredients.joined(separator: "\n") as CKRecordValue
+        if let card {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try card.write(to: file)
+            record["card"] = CKAsset(fileURL: file)
+            try? FileManager.default.removeItem(at: mediaFolder.appendingPathComponent(recipe.id + "-card.jpg"))
+        } else if removeCard {
+            record["card"] = nil
+            try? FileManager.default.removeItem(at: mediaFolder.appendingPathComponent(recipe.id + "-card.jpg"))
+        }
+        var records = [record]
+        let existing = Rules.steps(steps, recipeID: recipe.id)
+        for (index, text) in stepTexts.enumerated() {
+            if index < existing.count, let stepRecord = cache[existing[index].id] {
+                stepRecord["text"] = text as CKRecordValue
+                stepRecord["position"] = Int64(index + 1) as CKRecordValue
+                records.append(stepRecord)
+            } else {
+                let step = CKRecord(recordType: "Step", recordID: CKRecord.ID(recordName: "step-" + UUID().uuidString, zoneID: zoneID))
+                step["recipe"] = CKRecord.Reference(recordID: record.recordID, action: .deleteSelf)
+                step["position"] = Int64(index + 1) as CKRecordValue
+                step["text"] = text as CKRecordValue
+                records.append(step)
+            }
+        }
+        let removed = existing.dropFirst(stepTexts.count).map(\.id)
+        let removedClips = clips.filter { removed.contains($0.stepID) }.map(\.id)
+        try await save(records, deleting: removed + removedClips)
+    }
+
+    /// "Make my version": a copy under my name that remembers whose recipe it came from.
+    func makeMyVersion(of recipe: Recipe) async throws {
+        let origin = "Adapted from \(recipe.cookName)'s \(recipe.title)."
+        try await addRecipe(title: "\(recipe.title) (\(displayName)'s version)",
+                            story: recipe.story.isEmpty ? origin : origin + "\n\n" + recipe.story,
+                            ingredients: recipe.ingredients,
+                            steps: Rules.steps(steps, recipeID: recipe.id).map(\.text),
+                            card: nil)
+    }
+
+    func updateCaption(_ clip: Clip, to caption: String) async throws {
+        guard clip.authorID == myID, let record = cache[clip.id] else { return }
+        record["caption"] = caption as CKRecordValue
+        try await save([record])
+    }
+
+    func deleteClip(_ clip: Clip) async throws {
+        guard clip.authorID == myID else { return }
+        try await save([], deleting: [clip.id])
     }
 
     // MARK: Notifications
