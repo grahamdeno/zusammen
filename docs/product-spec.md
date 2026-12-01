@@ -61,9 +61,9 @@ nothing here is built to keep score.
 
 Create, share, and receive recipes inside a private family circle, with invites.
 
-A family is a closed group; you join by invite, not by search. Anyone in it can add a recipe: title, an optional short note, ingredients, steps, photos, and optional video on a step. A photographed card, if any, stays attached. Once a recipe is in, the family can open it — there is no public posting step. The person who added it can edit or remove it. Others can add a video or suggest a change; the owner confirms anything that rewrites the directions.
+A family is a closed group; you join by invite, not by search. Anyone in it can add a recipe: title, an optional short note, ingredients, steps, photos, and optional video on a step. A photographed card, if any, stays attached. Once a recipe is in, the family can open it — there is no public posting step. Only the person who added it can edit or remove its text. Anyone else who wants to change the wording uses "Make my version," which saves a copy as their own adaptation, linked back to the original recipe and to the person who added it. Others can still add a video, ask a question, or start a volley on the original; they cannot rewrite it.
 
-**Edge cases.** An invite expires or is opened twice. Someone leaves — their recipes stay, marked with their name, unless they ask to take them out. Belonging to more than one family (both sides of the house) is later; a recipe would live where it was added and be copied only with a clear confirm. Duplicate titles are allowed; the cook and the photo distinguish them.
+**Edge cases.** An invite expires or is opened twice. Someone leaves — their recipes stay, marked with their name, unless they ask to take them out. An adaptation keeps its credit to the original and its adder even if the original is later removed. Belonging to more than one family (both sides of the house) is later; a recipe would live where it was added and be copied only with a clear confirm. Duplicate titles are allowed; the cook and the photo distinguish them. Adapting an adaptation is allowed; the new copy links to the recipe it was made from.
 
 ### 2. Import
 
@@ -163,6 +163,7 @@ Plain and warm. Examples to keep the voice consistent:
 | Import recipe | Bring a recipe home |
 | Upload | Save to this step |
 | Request help / Start session | I'm stuck, ask someone |
+| Edit (on someone else's recipe) | Make my version |
 | Publish | Share with the family |
 | Error: parse failed | We couldn't read that page. You can paste or type the recipe instead. |
 | You haven't cooked in 7 days | (never shown) |

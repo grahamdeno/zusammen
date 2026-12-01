@@ -8,7 +8,7 @@ Added by the `docs/build-package` PR. Read the repo's CLAUDE.md first, then
 |---|---|
 | [agent-guide.md](agent-guide.md) | Build detail for the coding agent: stack, layout, extra rules proposed for CLAUDE.md |
 | [product-spec.md](product-spec.md) | Pitch, people, seven features with edge cases, privacy, 1.0 versus later |
-| [screens.md](screens.md) | 35 screens across 8 flows (all in 1.0) |
+| [screens.md](screens.md) | 36 screens across 8 flows (all in 1.0) |
 | [design/pine-cream-gold-direction.md](design/pine-cream-gold-direction.md) | Pine, cream and gold design direction: colors with checked AA pairs, type, spacing, motion, components |
 | [design/pine-cream-gold-tokens.json](design/pine-cream-gold-tokens.json) | The same tokens as data |
 | [design/logo-and-icon.md](design/logo-and-icon.md) | The three nested bowls icon (approved in PR #1) and lockups |

@@ -1,6 +1,6 @@
 # Zusammen screens
 
-35 screens across 8 flows (the flow headings below group them; all of them, including Transcript review and Volley /
+36 screens across 8 flows (the flow headings below group them; all of them, including Transcript review and Volley /
 Ask the Cook, are in 1.0). Each screen is one full-screen iPhone page, designed at 390×844 and laid out to survive
 the largest Dynamic Type size. One job per page. Controls are large (44×44 pt minimum), captions are available
 wherever there's video, and step info is never communicated by color alone.
@@ -37,9 +37,10 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 | --- | --- |
 | Home | The family's recipes as full-page cards with everyday photos — not a grid of boxes. A quiet "someone is cooking" if it applies, and "Questions for you" when a step is waiting. Add, search, and family always reachable. |
 | Search | Find a recipe by name, ingredient, or person. Empty state in plain words. |
-| Recipe | One recipe, full screen: photo or card, the note, ingredients, steps, and any videos. Actions: cook this, add to the list, film a step, ask about a step / I'm stuck. Report lives in the menu. |
+| Recipe | One recipe, full screen: photo or card, the note, ingredients, steps, and any videos. If this is an adaptation, a clear credit and link back to the original and who added it. Actions: cook this, add to the list, film a step, ask about a step / I'm stuck. The person who added it sees Edit; everyone else sees "Make my version" instead, not Edit. Report lives in the menu. |
 | New recipe | Title, photo, ingredients, and steps, one focused section at a time. Save is obvious. |
-| Edit recipe | Same as new, with a clear way to remove the recipe from the family. |
+| Edit recipe | Only for the person who added the recipe. Same as new, with a clear way to remove the recipe from the family. |
+| Make my version | A copy of someone else's recipe, ready to review and save as your adaptation. The original title and adder stay visible, and the saved copy keeps a link back to that recipe. You become the owner of the new text. |
 | Original card | The handwritten card, full screen, pinch to zoom, and a way back to the typed recipe. |
 
 ## Import
@@ -100,7 +101,7 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 | Invite | Share a link or show a short code. Expiry explained in one line. |
 | Settings | Notifications, sign out, leave family, "Delete everything," and a short about page. Reduce Motion follows the system. No public profile to decorate. |
 
-**Screen count: 35** across 8 flows (6 onboarding, 6 recipes, 5 import, 4 plan and shop, 4 cook and video, 1 transcript, 2 cook along, 4 volley, 3 family and settings).
+**Screen count: 36** across 8 flows (6 onboarding, 7 recipes, 5 import, 4 plan and shop, 4 cook and video, 1 transcript, 2 cook along, 4 volley, 3 family and settings).
 
 ---
 

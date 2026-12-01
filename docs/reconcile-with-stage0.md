@@ -26,7 +26,8 @@ The repo is **public**.
 | IDs | No longer proposed. Registered: bundle ID `com.grahamdeno.zusammen`, iCloud container `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`). Do not create different values. |
 | Safety | Report, block, delete everything (App Review 1.2, 5.1.1(v)) are in 1.0 (build plan M6b). |
 | Display type | **Bricolage Grotesque** for display and headings (SIL Open Font License, bundled, including `OFL.txt`). Body and interface stay in the system font (SF Pro). Headings scale with Dynamic Type through custom font metrics (`Font.custom(_:size:relativeTo:)` / `UIFontMetrics`). |
-| Sharing in 1.0 | One family per person, one `CKShare` per family (the simpler model in this package). Several groups per person, "Kept close" recipes, and PR #1's hybrid zones move to later. Open question 2 is resolved. Open question 3 (who may edit a recipe's written text) is still open; it is not settled by this sharing choice. |
+| Sharing in 1.0 | One family per person, one `CKShare` per family (the simpler model in this package). Several groups per person, "Kept close" recipes, and PR #1's hybrid zones move to later. Open question 2 is resolved. |
+| Recipe text edits | **Decided December 1, 2026 (open question 3):** only the person who added a recipe can edit its text. Anyone else who wants to change it creates a copy saved as an adaptation, linked back to the original and its adder. Participants are read-only on others' recipes (enforced in the Store; CloudKit still uses one writable family share). |
 | Clip limits | 90 seconds per clip, 1080p HEVC (portrait 1080×1920). Open question 11 is resolved. (PR #1 had proposed 60 seconds at 720p.) |
 | Repo visibility | Public. PR #1's plan.md still says private; Opus should update it there. |
 
@@ -34,15 +35,14 @@ The repo is **public**.
 
 | Topic | PR #1 (Stage 0 plan) | This package | Needs |
 |---|---|---|---|
-| Who may edit recipe text | Only the cook can edit; others can add questions, answers and clips | The person who added a recipe edits its text; anyone can add a clip or a suggestion; text rewrites need the owner's accept | Graham (open question 3) |
 | App Group and share extension IDs | Not specified | `group.com.grahamdeno.zusammen`, `com.grahamdeno.zusammen.share` | Confirm whether the App Group is already registered; don't create a new one without Graham's go |
-| Open questions 1, 3–10, 12–15 | — | Still open in open-questions.md | Graham |
+| Open questions 1, 4–10, 12–15 | — | Still open in open-questions.md | Graham |
 
-Questions 2, 11 and 16 are resolved above. Volley stays video, with text as the fallback when the camera is refused.
+Questions 2, 3, 11 and 16 are resolved above. Volley stays video, with text as the fallback when the camera is refused.
 
 ## What this package adds that PR #1 doesn't have
 
-Full screen list (35 screens, plus safety actions on existing screens), a checked contrast table and tokens for the
+Full screen list (36 screens, plus safety actions on existing screens), a checked contrast table and tokens for the
 chosen pine palette, an accessibility test checklist, the video pipeline with the step overlay stored as data, the
 web and card import pipelines, a Core Data + CloudKit data model, milestones with Given/When/Then acceptance
 criteria, and four concept mockups with their known slips (layout only; colors are outdated).

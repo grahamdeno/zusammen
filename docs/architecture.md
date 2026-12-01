@@ -65,9 +65,10 @@ scripts/privacy_guard.py
   recipes, steps, clips, shopping lists, cooks and volleys are related to it, so they live in the share's zone.
 - **Joining.** The owner invites through the system share flow (`UICloudSharingController` or a `ShareLink` with
   the share URL), usually through Messages. The invitee taps the link and the app accepts it
-  (`userDidAcceptCloudKitShareWith`). Participants get read-write permission; only the owner can add or remove
-  people. Share links should require the invitee to be explicitly added (not "anyone with the link") where
-  practical; **Decision** in open questions on link versus code.
+  (`userDidAcceptCloudKitShareWith`). Participants need write access on the family share so they can add their own
+  recipes, adaptations, clips and questions; only the share owner can add or remove people. They are read-only on
+  others' recipes (see below). Share links should require the invitee to be explicitly added (not "anyone with the
+  link") where practical; **Decision** in open questions on link versus code.
 - **Short codes** (from the original screen list) aren't something CloudKit provides on its own; they would need a
   server. Recommend links only in 1.0.
 - **Leaving.** A participant leaves by removing themselves from the share. Their recipes stay with the family (the
@@ -75,9 +76,14 @@ scripts/privacy_guard.py
 - **Revoking.** The owner removes a participant; their device loses access to the shared zone.
 - **What's private to one person** (private store, not shared): drafts not yet saved, personal shopping list (if
   open question 7 says lists are personal), notification preferences, recently viewed.
-- **Who can change what** (enforced in the app, because CloudKit share permissions are per participant, not per
-  record): the person who added a recipe edits its text; anyone can add a clip or a suggestion; text rewrites need
-  the recipe owner's accept. See open question 3.
+- **Who can change what (decided December 1, 2026).** Only the person who added a recipe (`addedBy`) can edit its
+  text (title, note, ingredients, steps) or remove it. Everyone else is read-only on that recipe's text. To change
+  the wording they use "Make my version," which creates a new recipe they own, with `adaptedFrom` pointing at the
+  original and credit to that recipe and its adder. Anyone can still add a clip, ask a question, or start a volley
+  on the original. CloudKit permissions are per participant for the whole share, not per record, so the family share
+  stays writable for new records the person owns. The Store rejects any write to another member's recipe text, so
+  participants are read-only on others' recipes. CloudKit-enforced per-recipe shares (PR #1's hybrid zones) stay
+  later.
 - **Media** (photos, card images, clips) are stored as external binary data, which syncs as CloudKit assets. They
   count against the **share owner's** iCloud storage; say so in plain words in the Family screen and in the
   invite flow.

@@ -2,14 +2,17 @@
 
 Product questions that change what gets built. Answers go into the decision log (docs/plan.md and docs/roadmap.md from PR #1) as refined decisions,
 then the affected docs are updated. Numbers 1–12 come from the original spec; 13–16 came up while writing the
-architecture. **2, 11 and 16 were answered November 30, 2026** (see [reconcile-with-stage0.md](reconcile-with-stage0.md)).
+architecture. **2, 11 and 16 were answered November 30, 2026; 3 was answered December 1, 2026** (see [reconcile-with-stage0.md](reconcile-with-stage0.md)).
 
 1. Is the name on the home screen **Zusammen**, or should people also see **Cook Zusammen**?
 2. ~~Can one person belong to more than one family in the first release (both sides of the house), or is that later?~~
    **Resolved November 30, 2026:** one family per person in 1.0, with a single `CKShare`. Several groups and "Kept
    close" recipes come later. See [reconcile-with-stage0.md](reconcile-with-stage0.md).
-3. Who may edit a recipe: only the person who added it, or anyone in the family? If anyone can add a video, is the
-   written text still owner-only?
+3. ~~Who may edit a recipe: only the person who added it, or anyone in the family? If anyone can add a video, is the
+   written text still owner-only?~~ **Resolved December 1, 2026:** only the person who added a recipe can edit its
+   text. Anyone else who wants to change it first creates a copy, saved as an adaptation linked to the original, with
+   attribution and a link back to that recipe and its adder. Others can still add a video, ask a question, or start a
+   volley on the original. See [reconcile-with-stage0.md](reconcile-with-stage0.md).
 4. Invites: a link, a short code, a Messages share, or all of these? What if a grandparent has never set up iCloud
    on their phone? (Codes would need a small server; see architecture.md.)
 5. Teens on their own Apple Account: any extra family privacy rules beyond Apple's usual under-18 setup?

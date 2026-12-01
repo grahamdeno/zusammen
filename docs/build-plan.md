@@ -56,13 +56,15 @@ Acceptance:
 
 ## M2. Recipes
 
-- Home (family row, "Shared with you", quiet cooking note slot), Search, Recipe, New recipe, Edit recipe, Original
-  card viewer.
+- Home (family row, "Shared with you", quiet cooking note slot), Search, Recipe, New recipe, Edit recipe, Make my
+  version, Original card viewer.
 
 Acceptance:
 - Given A adds a recipe with ingredients, steps and a photo, when B opens Home, then the recipe appears with A's name
   (device check for sync; unit test for the repository).
-- Given B opens A's recipe, when B looks for Edit, then text editing is offered only to A (or per open question 3).
+- Given B opens A's recipe, when B looks for Edit, then text editing is not offered; B sees "Make my version"
+  instead. Given B saves that copy, then it is a new recipe owned by B, with `adaptedFrom` pointing at A's recipe,
+  and it shows A's name and the original title.
 - Given A removes a recipe, then a confirm explains the consequence, and the recipe can be restored for 30 days.
 - Given AX5 text and VoiceOver, when walking Home → Recipe → steps, then every element is reachable and labeled.
 

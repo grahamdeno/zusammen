@@ -9,7 +9,8 @@ unique constraints (CloudKit rules). IDs are `UUID` attributes set on creation, 
 
 ```
 Family ─┬─< Member
-        ├─< Recipe ─┬─< Ingredient
+        ├─< Recipe ─┬─ adaptedFrom → Recipe (optional)
+        │           ├─< Ingredient
         │           ├─< Step ─┬─< StepClip ──1 CaptionTrack
         │           │         ├─< DirectionSuggestion
         │           │         └─< Volley ─< VolleyClip
@@ -48,11 +49,18 @@ A family member as the family sees them. Mirrors a `CKShare.Participant`, but ho
 | title | String | Duplicate titles allowed |
 | note | String? | Short personal note ("Make it the day before") |
 | servings | String? | Free text ("6 to 8") |
-| addedBy | → Member | Attribution; owner of the text |
+| addedBy | → Member | Attribution; the only person who can edit this recipe's text |
 | createdAt, updatedAt | Date | |
 | sourceURL | String? | For web imports; shown quietly |
-| sourceKind | enum String | `typed`, `web`, `card` |
+| sourceKind | enum String | `typed`, `web`, `card`, `adaptation` |
+| adaptedFrom | → Recipe? | If this is an adaptation, the recipe it was copied from. Inverse: `adaptations`. Optional, so an original has none |
+| adaptedFromTitle | String? | Title of the original at the time of the copy, kept for credit if the original is later removed |
+| adaptedFromAddedByName | String? | Display name of the original adder at the time of the copy, for the same reason |
 | isRemoved | Bool | Soft delete so a mistaken removal can be undone for 30 days (proposal) |
+
+Only `addedBy` can change a recipe's title, note, servings, ingredients and steps (and can remove it). Everyone else
+creates a new Recipe they own, with `adaptedFrom` set. Clips, questions and volleys may still be added on the
+original by any family member.
 
 ### Ingredient
 | Field | Type | Notes |
