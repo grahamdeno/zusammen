@@ -51,7 +51,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
-- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`; 0.1 (1002) uploaded 2026-12-01 from `app/import-and-cook` (web import, focused cook view, 90 s clips). CloudKit schema deployed to Production 2026-12-01.
+- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`; 0.1 (1002) uploaded 2026-12-01 from `app/import-and-cook` (web import, focused cook view, 90 s clips); 0.1 (1003) the same day with light appearance only for readability. CloudKit schema deployed to Production 2026-12-01.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)
