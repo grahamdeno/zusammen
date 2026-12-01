@@ -1,0 +1,66 @@
+# Zusammen. `xcodegen generate` makes Zusammen.xcodeproj (not checked in).
+name: Zusammen
+options:
+  bundleIdPrefix: com.grahamdeno
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: 7MHDTK68M2
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  Zusammen:
+    type: application
+    platform: iOS
+    sources:
+      - App/Zusammen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.zusammen
+        CODE_SIGN_ENTITLEMENTS: App/Zusammen/Zusammen.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Zusammen
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.food-and-drink
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCameraUsageDescription: "Zusammen uses the camera to record videos about a recipe step for your family."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Zusammen records sound with the videos you send your family."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Zusammen lets you pick a photo of a recipe card or a video you already recorded."
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+    info:
+      path: App/Zusammen/Info.plist
+      properties:
+        CKSharingSupported: true
+        UIBackgroundModes: [remote-notification]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+  ZusammenTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - App/ZusammenTests
+    dependencies:
+      - target: Zusammen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.zusammen.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Zusammen:
+    build:
+      targets:
+        Zusammen: all
+    test:
+      targets:
+        - ZusammenTests

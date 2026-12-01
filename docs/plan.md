@@ -7,7 +7,7 @@ Status: Stage 0. Discovery done 2026-11-26; repo grahamdeno/zusammen (private) c
 - **What it is:** A private family recipe book where you can ask the cook about any step by video, and their answer stays with that step.
 - **Where things stand:** Stage 0, 2026-11-30. Repo created; name and icon chosen. Open: Fable go or no-go, Grok name check for "Zusammen", Graham's answers to A1 to A8, the video volley read-back, Grok's independent design exploration.
 - **Claude project:** "App | Zusammen" (created as "App | Heirloom"; rename pending). Chats: Zusammen Product (Opus), Zusammen Build (Sonnet), Zusammen Review (Fable), Zusammen Grok.
-- **Repo:** grahamdeno/zusammen, private, created 2026-11-30.
+- **Repo:** grahamdeno/zusammen, created private 2026-11-30, made public the same day on Graham's go in the Grok chat.
 - **Read next:** Working assumptions, then the Decision log, then docs/roadmap.md.
 
 ## Concept
@@ -114,7 +114,7 @@ B takes only A's basics (typed recipe, card photo). C becomes a later feature ("
 
 ## Repo
 
-Created private on 2026-11-30, as recommended: The repo will hold the sharing model and data-safety design for private family content, and the plan may later include caretaker and sealed-recipe flows. Cost: Actions minutes on GitHub Free (Mac minutes count ten times). 
+Created private on 2026-11-30, then made public the same day on Graham's go (free Actions minutes). Private notes stay in Claude docs. The original case for private: The repo will hold the sharing model and data-safety design for private family content, and the plan may later include caretaker and sealed-recipe flows. Cost: Actions minutes on GitHub Free (Mac minutes count ten times). 
 
 ## Decision log
 
@@ -122,6 +122,8 @@ Newest first. Refined decisions only. Everything above that is not in this log i
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-11-30 | Exception to the playbook: carry Zusammen to a TestFlight build on Graham's phone without stopping except for what only he or Grok can do | Graham's instruction |
+| 2026-11-30 | Repo made public | Graham's go in the Grok chat |
 | 2026-11-30 | Repo grahamdeno/zusammen created, private | Holds the sharing and data-safety design for private family content |
 | 2026-11-30 | App icon: three nested bowls (grandparent, parent, child) with three lines of heat fading as they rise, on pine green. Palette: pine, cream, gold, ember, hearth red. Canvas "Zusammen logo and app icon"; see docs/design-system | Graham picked direction C, then the fading heat steam |
 | 2026-11-30 | Name: Zusammen (German for "together"), pending Grok's App Store and trademark check | Family's German roots; the app is about generations cooking together |

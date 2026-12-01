@@ -15,6 +15,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Backlog below is **drafted and shaped by Opus but not approved**. Graham approves each epic in one read-back pass. Nothing is Ready until approved, the sharing test is done, and the design is picked.
 - **Open read-back (not yet approved):** epic 3 changes to video volleys: questions and answers are full-screen vertical videos you swipe through; either side can reply again; each volley stays tied to its step. This replaces the step screen in the first design pass.
 - Waiting on: Fable go or no-go, Grok name check, Grok design exploration, Graham's answers to A1 to A8.
+- **First test build (branch `app/first-build`), built under the 2026-11-30 exception:** family circle (start, invite by iCloud link, join, leave), recipes by cook with card photo and on-phone card reading, full-screen vertical video volleys per step (ask, answer, reply, notes), questions waiting for the cook, notifications. One family per person; only the cook edits or deletes a recipe. Not yet: Kept close, import, shopping list, cook-along, report and block, delete everything.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
 
 ## Product specifics
