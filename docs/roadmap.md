@@ -14,8 +14,19 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Stage 0. Repo grahamdeno/zusammen is public. Name, icon, palette, type, 1.0 scope, sharing, clip limits, on-device AI and owner-only edits are decided (docs/plan.md, Decision log; docs/reconcile-with-stage0.md).
 - The 1.0 milestone plan is [docs/build-plan.md](build-plan.md) (M0–M8). The backlog below is the earlier Stage 0 draft and is not a second source of truth.
 - Waiting on: Fable go or no-go, Grok name check, remaining assumptions A3–A8 and docs/open-questions.md.
-- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next: web import and the focused cook view.
+- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next build adds web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
+
+### Added 2026-12-01 (approved by Graham in Zusammen Product)
+
+- **Story, import from a website:** As a family member, I want to paste a recipe's web address and have the title, ingredients and steps filled in, so that I don't retype recipes I found online.
+  - Given a page that describes its recipe with schema.org Recipe data, when I tap "Import from the website", then the form fills in and I can edit it before sharing.
+  - Given a page without that data, then I see a plain message and can type the recipe instead.
+  - The request sends no cookies and nothing about the family (privacy guard, R1).
+- **Story, focused cook view:** As someone following a recipe, I want the step I'm on to stand out and every other step dimmed, so that I can find my place at a glance while cooking.
+  - Given "Cook this", then the current step is large, bright and labeled "Now"; every other step is dimmed.
+  - Next and Back move the current step, which scrolls to the middle (no animation with Reduce Motion); tapping a dimmed step makes it current.
+  - The screen stays awake while cooking; VoiceOver announces the current step.
 
 ## Product specifics
 

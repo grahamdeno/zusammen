@@ -185,7 +185,7 @@ struct SendClipSheet: View {
                     TextField(video == nil ? "Your note" : "Caption (optional)", text: $caption, axis: .vertical)
                         .lineLimit(2...6)
                 } footer: {
-                    Text("Everyone in \(store.familyName.isEmpty ? "your family" : store.familyName) will see this. Videos are up to 60 seconds.")
+                    Text("Everyone in \(store.familyName.isEmpty ? "your family" : store.familyName) will see this. Videos are up to 90 seconds.")
                 }
                 if let error {
                     Section { Text(error).foregroundStyle(Theme.hearth) }

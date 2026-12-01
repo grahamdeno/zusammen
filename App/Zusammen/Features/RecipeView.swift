@@ -8,6 +8,7 @@ struct RecipeView: View {
     @State private var openStep: Step?
     @State private var showCard = false
     @State private var confirmDelete = false
+    @State private var cooking = false
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
 
@@ -45,6 +46,10 @@ struct RecipeView: View {
                         }
                     }
                 }
+                if !steps.isEmpty {
+                    Button("Cook this") { cooking = true }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Steps").font(.title3.bold())
                     Text("Tap a step to watch its videos or ask \(recipe.cookID == store.myID ? "for help" : recipe.cookName) about it.")
@@ -66,6 +71,9 @@ struct RecipeView: View {
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: recipe, step: step)
                 .environmentObject(store)
+        }
+        .fullScreenCover(isPresented: $cooking) {
+            CookAlongView(recipe: recipe).environmentObject(store)
         }
         .confirmationDialog("Delete \(recipe.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {

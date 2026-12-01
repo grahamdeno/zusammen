@@ -7,15 +7,15 @@ import Vision
 
 enum MediaTools {
     /// Longest clip a family member can send.
-    static let maxClipSeconds: Double = 60
+    static let maxClipSeconds: Double = 90
 
-    /// Makes a clip ready to send: at most 60 seconds, 720p, MP4. Everything happens on the phone.
+    /// Makes a clip ready to send: at most 90 seconds, 1080p HEVC, MP4. Everything happens on the phone.
     static func prepareClip(_ source: URL) async throws -> URL {
         let asset = AVURLAsset(url: source)
         let output = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString)
             .appendingPathExtension("mp4")
-        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPreset1280x720) else {
+        guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHEVC1920x1080) else {
             return source
         }
         let duration = try await asset.load(.duration)
@@ -69,7 +69,7 @@ struct PickedMovie: Transferable {
     }
 }
 
-/// The system camera, set to record one video of up to 60 seconds.
+/// The system camera, set to record one video of up to 90 seconds.
 struct CameraRecorder: UIViewControllerRepresentable {
     var onFinish: (URL?) -> Void
 

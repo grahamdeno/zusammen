@@ -13,10 +13,28 @@ struct NewRecipeView: View {
     @State private var reading = false
     @State private var saving = false
     @State private var error: String?
+    @State private var link = ""
+    @State private var importing = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    TextField("Paste a recipe's web address", text: $link)
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button {
+                        Task { await importFromWeb() }
+                    } label: {
+                        if importing { ProgressView() } else { Label("Import from the website", systemImage: "square.and.arrow.down") }
+                    }
+                    .disabled(link.trimmed.isEmpty || importing)
+                } header: {
+                    Text("From a website")
+                } footer: {
+                    Text("Zusammen reads the recipe from the page and fills in the form below. Check it before you share.")
+                }
                 Section("Recipe") {
                     TextField("Name, like Sunday pot roast", text: $title)
                     TextField("The story behind it (optional)", text: $story, axis: .vertical)
@@ -66,6 +84,21 @@ struct NewRecipeView: View {
             .onChange(of: cardItem) { _, item in
                 Task { cardData = try? await item?.loadTransferable(type: Data.self) }
             }
+        }
+    }
+
+    private func importFromWeb() async {
+        importing = true
+        defer { importing = false }
+        do {
+            let recipe = try await RecipeImporter.importRecipe(from: link)
+            title = recipe.title
+            story = recipe.story
+            ingredients = recipe.ingredients.joined(separator: "\n")
+            stepsText = recipe.steps.joined(separator: "\n")
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

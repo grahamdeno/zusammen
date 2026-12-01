@@ -73,6 +73,12 @@ enum Rules {
             .sorted { $0.cook.localizedCaseInsensitiveCompare($1.cook) == .orderedAscending }
     }
 
+    /// Keeps the cook view's current step inside the recipe.
+    static func clampStep(_ index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return min(max(index, 0), count - 1)
+    }
+
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }

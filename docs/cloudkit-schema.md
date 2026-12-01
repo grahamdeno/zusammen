@@ -26,7 +26,7 @@ undone**: fields can be added later but never removed or retyped.
 | | `authorName` | String | |
 | | `authorID` | String | iCloud user record name |
 | | `caption` | String | Caption, or the whole note when there's no video |
-| | `video` | Asset | Optional MP4, at most 60 seconds, 720p |
+| | `video` | Asset | Optional MP4 (HEVC), at most 90 seconds, 1080p |
 
 No indexes are needed: the app reads the zone with `recordZoneChanges`, not queries. The app also saves one database
 subscription per person (`family-private` for the founder, `family-shared` for members) for notifications.

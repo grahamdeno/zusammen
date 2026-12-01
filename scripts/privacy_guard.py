@@ -3,6 +3,8 @@
 
 Zusammen keeps recipes, photos and videos in the family's own iCloud through CloudKit. Nothing else leaves the phone:
 no network clients, web views, web addresses, analytics or crash reporting SDKs, and no third-party packages.
+The one exception is recipe import (Services/RecipeImporter.swift): it fetches a web page the person pasted, with no
+cookies or stored data, and sends nothing about the family. Network use is allowed in that file only.
 Usage: privacy_guard.py check | selftest
 """
 import re
@@ -25,12 +27,18 @@ FORBIDDEN = [
     (r"\.publicPermission\s*=\s*\.(readOnly|readWrite)", "a public share link"),
 ]
 
+# Patterns allowed only in the recipe importer.
+IMPORTER = "RecipeImporter.swift"
+IMPORTER_ALLOWED = {"network (URLSession)", "network request", "a web address"}
+
 PACKAGE_FILES = ["Package.swift", "Package.resolved", "Podfile", "Cartfile"]
 
 
-def scan(text):
+def scan(text, filename=""):
     hits = []
     for pattern, why in FORBIDDEN:
+        if filename == IMPORTER and why in IMPORTER_ALLOWED:
+            continue
         for m in re.finditer(pattern, text):
             hits.append((text.count("\n", 0, m.start()) + 1, why))
     return hits
@@ -39,7 +47,7 @@ def scan(text):
 def check(root):
     failures = 0
     for path in sorted((root / "App" / "Zusammen").rglob("*.swift")):
-        for line, why in scan(path.read_text(encoding="utf-8")):
+        for line, why in scan(path.read_text(encoding="utf-8"), path.name):
             print(f"::error file={path},line={line}::{why} is not allowed in Zusammen: family data goes only to the family's iCloud")
             failures += 1
     for name in PACKAGE_FILES:
@@ -71,6 +79,10 @@ def selftest():
     assert not scan('let container = CKContainer(identifier: "iCloud.com.grahamdeno.zusammen")')
     assert not scan("container.sharedCloudDatabase")
     assert not scan("import CloudKit")
+    assert not scan("let s = URLSession(configuration: c)", IMPORTER)
+    assert scan("let s = URLSession(configuration: c)", "CloudStore.swift")
+    assert scan("let w = WKWebView()", IMPORTER)
+    assert scan("import FirebaseAnalytics", IMPORTER)
     print("Privacy guard self-test passed.")
     return 0
 
