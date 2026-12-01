@@ -105,7 +105,7 @@ A family member as the family sees them. Mirrors a `CKShare.Participant`, but ho
 | ocrText | String? | SourceCardPage only: recognized text as first read |
 | ocrLines | Binary (JSON)? | SourceCardPage only: lines with confidence, for "Check this line" marks |
 
-### DirectionSuggestion (after MVP)
+### DirectionSuggestion
 | Field | Type | Notes |
 |---|---|---|
 | fromClip | → StepClip | |
@@ -142,7 +142,7 @@ wrong total. Near-synonyms ("scallion" / "green onion") are never auto-merged.
 | latestClip | → StepClip? | Optional shared progress clip or photo |
 | progressNote | String? | "First try!" |
 
-### Volley / VolleyClip (after MVP)
+### Volley / VolleyClip
 | Entity | Fields |
 |---|---|
 | Volley | id, step (→ Step), startedBy (→ Member), helper (→ Member), note (String?), status (`sent`, `seen`, `replied`, `later`, `declined`, `closed`, `expired`), createdAt, updatedAt, expiresAt |

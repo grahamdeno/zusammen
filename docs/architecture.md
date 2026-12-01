@@ -15,7 +15,7 @@ Graham's go) before code depends on it.
 | Video | AVFoundation (`AVCaptureSession`, `AVCaptureMovieFileOutput` or `AVAssetWriter`), HEVC, portrait 1080×1920 |
 | OCR | VisionKit / Vision text recognition (`.accurate`, handwriting-capable), on device |
 | Transcripts and captions | Speech framework, on-device (`SpeechAnalyzer` + `SpeechTranscriber` on iOS 26) |
-| Transcript to directions | Apple **Foundation Models** framework (on-device) where available. **Decision** for fallback |
+| Transcript to directions | Apple **Foundation Models** framework (on-device) in 1.0, where available. Hidden on phones that can't run it. **No cloud AI** |
 | Web import | In-app fetch of the URL the person gave, parse schema.org `Recipe` JSON-LD, then microdata, then a readable-text fallback. No third-party parser by default |
 | Share Sheet import | A Share extension that hands the URL to the app through the App Group |
 | Notifications | CloudKit database subscriptions (silent push) on the shared database, then a local notification when the change is for this person |
@@ -69,7 +69,7 @@ scripts/privacy_guard.py
   people. Share links should require the invitee to be explicitly added (not "anyone with the link") where
   practical; **Decision** in open questions on link versus code.
 - **Short codes** (from the original screen list) aren't something CloudKit provides on its own; they would need a
-  server. Recommend links only in MVP.
+  server. Recommend links only in 1.0.
 - **Leaving.** A participant leaves by removing themselves from the share. Their recipes stay with the family (the
   spec's rule), so recipes are owned by the family zone, with an `addedBy` member reference for attribution.
 - **Revoking.** The owner removes a participant; their device loses access to the shared zone.
@@ -111,20 +111,20 @@ scripts/privacy_guard.py
   `<script type="application/ld+json">` blocks, decode `Recipe` objects (including inside `@graph`), map
   `recipeIngredient` and `recipeInstructions` (strings, `HowToStep`, `HowToSection`). Fall back to microdata, then
   to a "we couldn't read that page" path with paste-or-type. Keep the source URL. Never run the page's scripts
-  (no `WKWebView` in MVP). Unit test with a folder of saved, invented fixture pages.
+  (no `WKWebView` in 1.0). Unit test with a folder of saved, invented fixture pages.
 - **Card.** VisionKit document camera or a custom full-screen capture with a card guide (the custom one fits the
   design better; **Decision** for Opus/design). Vision text recognition with handwriting, per-line confidence;
   low-confidence lines are marked in words and a dotted underline. The original image is always kept and linked.
 
-## Transcript to directions (after MVP)
+## Transcript to directions (in 1.0)
 
 - Input: the clip's transcript plus the current step text. Output: a suggested step text, shown side by side for the
   owner to edit, accept or dismiss. Nothing is saved without accept.
 - **Recommended:** Apple's on-device Foundation Models framework with a strict, structured prompt (`@Generable`
   output type) that only rewrites the given step and never adds steps. Treat the transcript as untrusted data.
-- **Limits:** only on Apple Intelligence-capable iPhones with it turned on. **Decision** for older phones: hide the
-  feature, or offer a server model. A server would mean recipe text and transcripts leave the device, a privacy policy
-  change, a hosting account and keys, all Graham's go.
+- **Limits:** only on Apple Intelligence-capable iPhones with it turned on. On other phones, hide the feature in
+  1.0 (decision T2 / open question 14). **No cloud AI.** A later server option would mean recipe text and transcripts
+  leave the device, a privacy policy change, a hosting account and keys, all a new go from Graham.
 
 ## Notifications and cook along
 
@@ -135,11 +135,13 @@ scripts/privacy_guard.py
   design. A live volley or guaranteed alerts would need a push server (**Decision**, open question 6).
 - A `Cook` record expires on its own (proposal: 6 hours after the last step change) so nothing lingers.
 
-## Volley (after MVP)
+## Volley / Ask the Cook (in 1.0)
 
-- **Recommended: asynchronous.** A `Volley` on one step, between the starter and one helper. Each reply is a short
-  clip with the same step overlay. States: sent → seen → replied / later / declined → closed or expired (proposal: 7
-  days). The starter picks clips to keep; kept clips become `StepClip`s with captions; the rest are deleted.
+- **Recommended: asynchronous.** A `Volley` on one step, between the starter and one helper (usually the cook). Each
+  reply is a short clip with the same step overlay, or a short text question or answer if the camera is refused or
+  they prefer words. The cook can pin one answer as "Watch this first" and can turn questions off for a recipe.
+  States: sent → seen → replied / later / declined → closed or expired (proposal: 7 days). The starter picks clips
+  to keep; kept clips become `StepClip`s with captions; the rest are deleted.
 - **Live** would mean FaceTime/SharePlay (GroupActivities) or a real-time video service: much heavier and a
   different privacy story. Out of scope unless Graham decides otherwise.
 
@@ -148,11 +150,11 @@ scripts/privacy_guard.py
 | # | Decision | Recommendation |
 |---|---|---|
 | T1 | Identity: Sign in with Apple screen vs iCloud account only | iCloud only (no server needs a separate sign-in) |
-| T2 | Transcript-to-directions on older iPhones | Hide the feature in v1; revisit a server option with Graham |
+| T2 | Transcript-to-directions on older iPhones | Hide the feature in 1.0. No cloud AI. A server option would need a new go from Graham |
 | T3 | Live vs async volley | Async |
-| T4 | Invite by link only vs link and code | Link only in MVP |
+| T4 | Invite by link only vs link and code | Link only in 1.0 |
 | T5 | Custom card camera vs VisionKit document camera | Custom capture if it's cheap; VisionKit as the fallback |
 | T6 | Clip length and quality limits | 90 s, 1080p HEVC; check iCloud storage impact on TestFlight |
 | T7 | Shared vs personal shopping list | Shared by default per family, personal additions allowed (open question 7) |
-| T8 | Final display serif | Source Serif 4 proposal |
-| T9 | Proposed IDs (bundle, App Group, CloudKit container) | `com.grahamdeno.zusammen`, `group.com.grahamdeno.zusammen`, `iCloud.com.grahamdeno.zusammen`. **Not registered.** CloudKit containers can't be deleted, so creating one needs Graham's go |
+| T8 | Final display face | Still open: Bricolage Grotesque (PR #1) vs Source Serif 4 (this package) |
+| T9 | IDs | **Registered:** bundle `com.grahamdeno.zusammen`, CloudKit container `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`). Do not create different values. App Group `group.com.grahamdeno.zusammen` and share extension `com.grahamdeno.zusammen.share` are proposed until confirmed; don't create them without Graham's go |

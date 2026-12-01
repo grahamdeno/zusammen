@@ -1,16 +1,20 @@
 # Zusammen build plan
 
-> **Scope differs from the Stage 0 plan (PR #1).** See [reconcile-with-stage0.md](reconcile-with-stage0.md). Whatever
-> Graham picks, add PR #1's safety epic (report, block, delete everything) to the MVP: App Review 1.2 and 5.1.1(v).
+> **1.0 is the mixed plan decided November 30, 2026.** All seven features, plus Ask the Cook and PR #1's safety
+> epic (report, block, delete everything; App Review 1.2 and 5.1.1(v)). See [reconcile-with-stage0.md](reconcile-with-stage0.md).
 
-Phased milestones, MVP first. Each milestone becomes one or more roadmap items in the playbook's item format
+Phased milestones, 1.0 first (M0–M8). Each milestone becomes one or more roadmap items in the playbook's item format
 (items.md) once Graham approves it; this file is the proposed shape. Acceptance criteria are written Given / When /
 Then so each can map to a test in the PR's table. "Device check" means it needs a real iPhone (camera, CloudKit
 sharing between two Apple Accounts, notifications).
 
-**Steps that can't be undone, flagged where they appear:** registering the bundle ID / App Group / iCloud container
-(⚠ M1), deploying the CloudKit schema to Production (⚠ before TestFlight), creating the App Store Connect record
-(⚠ before TestFlight), any TestFlight upload (test build go). Each needs Graham's go first.
+**Already registered (do not create different values):** bundle ID `com.grahamdeno.zusammen`, iCloud container
+`iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU
+`zusammen-ios`).
+
+**Steps that can't be undone, still ahead:** App Group if it isn't already registered (⚠ M1, Graham's go), deploying
+the CloudKit schema to Production (⚠ before TestFlight), any TestFlight upload (test build go). Each needs Graham's
+go first.
 
 ---
 
@@ -28,12 +32,14 @@ Acceptance:
   tests pass on an iPhone simulator.
 - Given a file that adds `URLSession` outside `Services/WebImporter.swift`, when the guard runs, then CI fails.
 - Given the token table, when the contrast test runs, then every pair used for text is ≥ 4.5:1 (large text ≥ 3:1),
-  and `cream50` on `copper400` is not used anywhere.
+  and forbidden pairs (gold or cream/white on gold as button text, gold text on cream, pine text on hearth) are
+  not used anywhere.
 - Given the app at AX5, when the placeholder Home opens, then nothing clips.
 
 ## M1. Family circle
 
-⚠ Needs the CloudKit container and App Group registered (Graham's go) before device testing.
+⚠ The CloudKit container is already registered. Device testing still needs the App Group if it isn't already
+  registered (Graham's go before creating it).
 
 - Welcome, iCloud check, Create or join, Your name, Invite sent, Notifications (permission), Family, Invite,
   Settings (leave, about).
@@ -120,15 +126,9 @@ Acceptance:
 - Given "Delete everything" is confirmed, then all of my records are removed, I leave every family, and the app
   returns to first run (reviewed in full: deletes shared records).
 
-### MVP gate
-
-MVP = M0–M6b. Before the first TestFlight build: ⚠ App Store Connect record and ⚠ CloudKit schema deployed to
-Production, each on Graham's go; then a **test build** go. Run the playbook's first-use audit and UI/UX audit, the
-accessibility checks in accessibility.md, and the core loop on two devices with two Apple Accounts.
-
 ---
 
-## M7. Transcript to directions (after MVP)
+## M7. Transcript to directions (in 1.0)
 
 - Suggested directions screen; `DirectionDrafter` on Foundation Models.
 
@@ -139,17 +139,28 @@ Acceptance:
 - Given poor audio, then the suggestion says it's unsure and adds no new steps.
 - Given a device without Apple Intelligence, then the feature is hidden (per decision T2), and nothing breaks.
 
-## M8. Volley (after MVP)
+## M8. Volley / Ask the Cook (in 1.0)
 
 - I'm stuck, Waiting, Volley thread, Pick clips to keep.
 
 Acceptance:
 - Given A is stuck on step 3 and picks B, then B gets one clear notification about that step on that dish.
+- Given the camera is refused, then A can still send a short text question, and B can answer in text or video.
 - Given B replies with a clip, then A sees it in the thread with the same step overlay and captions.
 - Given B never replies, then the volley quietly expires after 7 days; A's own takes stay reviewable until then.
 - Given A picks two of three clips to keep, then those two appear under step 3's saved help, and the third is
   deleted.
 - Status is always in words (Sent, Seen, Later, Declined).
+
+### 1.0 gate
+
+1.0 = M0–M8 (including M6b safety and M7–M8). Before the first TestFlight build: the App Store Connect record already
+exists; ⚠ CloudKit schema deployed to Production still needs Graham's go; then a **test build** go. Run the
+playbook's first-use audit and UI/UX audit, the accessibility checks in accessibility.md, and the core loop on two
+devices with two Apple Accounts (including ask-the-cook / volley and an on-device transcript suggestion on a supported
+phone).
+
+---
 
 ## M9. Later
 
