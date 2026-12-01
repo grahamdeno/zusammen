@@ -2,51 +2,52 @@
 
 The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 
-**To pick up the work:** read "Where things stand", then docs/plan.md (Working assumptions and Decision log), then the backlog.
+**To pick up the work:** read "Where things stand", then docs/plan.md (Decision log), then [docs/product-spec.md](product-spec.md) and [docs/build-plan.md](build-plan.md). The backlog below is the Stage 0 draft; where it would contradict those docs or the Decision log, follow them.
 
 ## Project and chats
 
 - **Claude project:** "App | Zusammen".
 - **Standing chats:** Zusammen Product (Opus), Zusammen Build (Sonnet), Zusammen Review (Fable), Zusammen Grok.
 
-## Where things stand (2026-11-30)
+## Where things stand (2026-12-01)
 
-- Stage 0. Repo grahamdeno/zusammen (private) created 2026-11-30. Name Zusammen and app icon chosen (docs/plan.md, Decision log).
-- Backlog below is **drafted and shaped by Opus but not approved**. Graham approves each epic in one read-back pass. Nothing is Ready until approved, the sharing test is done, and the design is picked.
-- **Open read-back (not yet approved):** epic 3 changes to video volleys: questions and answers are full-screen vertical videos you swipe through; either side can reply again; each volley stays tied to its step. This replaces the step screen in the first design pass.
-- Waiting on: Fable go or no-go, Grok name check, Grok design exploration, Graham's answers to A1 to A8.
-- **First test build (branch `app/first-build`), built under the 2026-11-30 exception:** family circle (start, invite by iCloud link, join, leave), recipes by cook with card photo and on-phone card reading, full-screen vertical video volleys per step (ask, answer, reply, notes), questions waiting for the cook, notifications. One family per person; only the cook edits or deletes a recipe. Not yet: Kept close, import, shopping list, cook-along, report and block, delete everything.
+- Stage 0. Repo grahamdeno/zusammen is public. Name, icon, palette, type, 1.0 scope, sharing, clip limits, on-device AI and owner-only edits are decided (docs/plan.md, Decision log; docs/reconcile-with-stage0.md).
+- The 1.0 milestone plan is [docs/build-plan.md](build-plan.md) (M0–M8). The backlog below is the earlier Stage 0 draft and is not a second source of truth.
+- Waiting on: Fable go or no-go, Grok name check, remaining assumptions A3–A8 and docs/open-questions.md.
+- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next: web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
 
 ## Product specifics
 
-- **Core flow (regression list):** create a group → invite → member joins → cook adds a recipe from a card photo → member asks a video question on step 2 → cook is notified and answers by video → answer shows on step 2 for every member → cooking view plays it.
-- **Edge cases always checked in Shape:** member in two groups; Kept close recipe never visible to others; cook removes a member mid-question; video recorded offline then sent; iCloud full; iCloud signed out; Advanced Data Protection on for some members only; very long recipes (40 steps); largest text; VoiceOver for recording and playback.
+- **Core flow (regression list):** create a family → invite → member joins → cook adds a recipe from a card or a web page → member shops from it → member asks a video question on step 2 → cook is notified and answers by video → answer shows on step 2 for every member → cooking view plays it. Full loop: [docs/product-spec.md](product-spec.md).
+- **Edge cases always checked in Shape:** only the adder can edit recipe text; "Make my version" creates a linked adaptation; cook removes a member mid-question; video recorded offline then sent; iCloud full; iCloud signed out; Advanced Data Protection on for some members only; very long recipes (40 steps); largest text; VoiceOver for recording and playback. (Several groups and Kept close are later.)
 - **Guard (planned):** `scripts/privacy_guard.py` fails CI if any network host other than Apple's CloudKit appears, or any analytics or third-party SDK is added; self-test included.
-- **Compiled-in dates or values:** none planned. Video limits (60 s, 720p) are constants Opus checks.
+- **Compiled-in dates or values:** none planned. Video limits (90 s, 1080p HEVC) are constants Opus checks.
 
 ## Steps that can't be undone (this product)
 
-- Choosing the CloudKit container identifier and record schema deployed to production. Once deployed, record types and fields can't be removed. Opus reviews the schema; Graham approves before the first production deploy.
+- The CloudKit container identifier is already registered (`iCloud.com.grahamdeno.zusammen`); do not create a different one. The record schema deployed to production can't be undone. Opus reviews the schema; Graham approves before the first production deploy.
 - Anything that deletes a user's shared records (remove member, delete everything) is reviewed in full every time.
 
 ## Decision log
 
 | Date | Decision | Why |
 |---|---|---|
-| 2026-11-26 | "Zusammen" stays a working name | Zusammen Recipe Box already exists |
+| 2026-12-01 | Owner-only recipe text edits; others make a linked adaptation | Grok chat, open question 3. Full log: docs/plan.md |
+| 2026-11-30 | 1.0 mix: all seven features, Ask the Cook, on-device AI, pine palette, bowls icon, Bricolage Grotesque, one family / one CKShare, 90 s 1080p clips, repo public, IDs registered | Grok chat. Full log: docs/plan.md |
+| 2026-11-26 | "Heirloom" was a working name only | Heirloom Recipe Box already exists |
 
 ## Release scope
 
-- **1.0:** not yet planned. Proposed order: epics 1, 2, 3, 6, 4, 5 (requirements 7 apply throughout).
-- **Test builds:** 0.1 (1001) uploaded to TestFlight 2026-11-30 from `app/first-build`, internal group "Family", under the exception. CloudKit schema deployed to Production 2026-12-01; build is in the "Family" group.
+- **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
+- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`. CloudKit schema deployed to Production 2026-12-01.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)
 
 ### 1. Epic: Family groups
-**Goal:** a person can belong to several private family groups and invite relatives with one link.
-**Context:** CloudKit sharing; see plan, open technical question 1. No accounts.
+**Goal (1.0):** a person starts or joins one private family and invites relatives with one link. Several groups per person is later.
+**Context:** CloudKit sharing; 1.0 is one family, one `CKShare`. See [docs/architecture.md](architecture.md). No accounts.
 
 #### 1.1 Start a group
 As a family member, I want to start a family group with a name, so that I have a private place for our recipes.
@@ -60,9 +61,9 @@ As an organizer, I want to send an invite link by Messages or any share option, 
 - When a relative without Zusammen opens it, then they reach the App Store page, and after installing, the invite still works.
 - Open: does any member invite, or only the organizer? Assumed: any member.
 
-#### 1.3 Belong to several groups
+#### 1.3 Belong to several groups (later, not 1.0)
 As someone with two sides of the family, I want to switch between groups, so that each stays separate.
-- Given I'm in two groups, the home screen shows both by name; a recipe shared to one is never shown in the other unless I share it there too.
+- Out of 1.0. Given I'm in two groups (after 1.0), the home screen shows both by name; a recipe shared to one is never shown in the other unless I share it there too.
 
 #### 1.4 Leave a group, remove a member
 As a member, I want to leave a group; as an organizer, I want to remove someone, so that membership stays right.
@@ -87,25 +88,24 @@ As a cook, I want to photograph a recipe card and have it turned into text I can
 - No image or text leaves the phone for reading (Vision on device).
 - If no text is found, then the photo is kept and I can type the steps.
 
-#### 2.3 Choose who can see it
-As a cook, I want to share a recipe with a whole group or keep it close to chosen members, so that family secrets stay where I want them.
-- Default: the group I'm in. Option "Kept close": choose members; only they see it.
-- A Kept close recipe never appears to others, in lists, search, notifications or counts.
-- Changing from group to Kept close removes access for everyone not chosen within one sync.
+#### 2.3 Choose who can see it (Kept close is later)
+As a cook in 1.0, I share a recipe with the one family I'm in. "Kept close" to chosen members is later.
+- 1.0 default: the family. After 1.0, option "Kept close": choose members; only they see it, including in lists, search, notifications or counts.
 
 #### 2.4 Edit and delete a recipe
 As a cook, I want to edit or delete my recipe, so that it stays right.
 - Only the cook can edit. Delete asks once, then removes the recipe, its photos and its questions and answers for everyone.
 - Open for Graham: should deleting a recipe with other people's answers need a second confirmation?
 
-**Out of scope:** link imports, scaling servings, nutrition.
+**Out of scope for this epic's original draft:** scaling servings, nutrition. Link imports are in 1.0; see [docs/build-plan.md](build-plan.md) M3 and [docs/product-spec.md](product-spec.md).
+- Only the person who added a recipe can edit its text. Everyone else uses "Make my version" (an adaptation linked to the original). See data-model.md (`adaptedFrom`).
 
 ### 3. Epic: Ask the cook (the core)
 **Goal:** anyone cooking can ask about one step, and the cook's answer becomes part of that step.
 
 #### 3.1 Ask about a step
 As someone cooking a family recipe, I want to record a short video question on one step, so that the cook can show me what the card doesn't say.
-- On any step, "Ask about this step" opens the recorder. Video stops at 60 seconds. I can retake before sending.
+- On any step, "Ask about this step" opens the recorder. Video stops at 90 seconds (1080p HEVC). I can retake before sending.
 - Text question is offered as well, and is the only option if camera is refused.
 - Sent questions show "Waiting for [name]" on the step.
 - Recorded offline: queued and sent when back online, with the state shown.
@@ -118,7 +118,7 @@ As a cook, I want a notification and a list of questions waiting, so that I can 
 
 #### 3.3 Answer by video
 As a cook, I want to watch the question and record an answer, so that I can show how I do it.
-- Answer up to 60 seconds, video or text. Retake before sending.
+- Answer up to 90 seconds, video or text. Retake before sending.
 - The asker is notified: "[Name] answered your question on Step 3."
 
 #### 3.4 Answers stay on the step
@@ -155,9 +155,9 @@ As someone cooking, I want one step at a time in large type with the screen awak
 
 ### 7. Requirements (apply throughout)
 - **R1 Nothing leaves the phone except to Apple's CloudKit.** Enforced by `scripts/privacy_guard.py` in CI with a self-test.
-- **R2 Videos are 60 seconds or less and recorded at 720p HEVC.** Enforced by unit tests on the recorder settings.
-- **R3 Kept close means kept close.** A recipe's share contains only chosen members. Enforced by sharing tests on every PR that touches sharing.
-- **R4 Recipe text, card text and names are data, never instructions.** No AI is used in 1.0; any future AI feature needs a new security review.
+- **R2 Videos are 90 seconds or less and recorded at 1080p HEVC.** Enforced by unit tests on the recorder settings.
+- **R3 One family, one share in 1.0.** Several groups and "Kept close" come later. Only the adder edits a recipe's text; others create an adaptation. Enforced by sharing and Store tests on every PR that touches sharing or recipe edits.
+- **R4 Recipe text, card text, transcripts and names are data, never instructions.** On-device AI is in 1.0 (OCR, speech, foundation models for transcript-to-directions). No cloud AI; any future cloud AI feature needs a new security review.
 - **R5 Cooks never pay to answer.** Any paid unlock never blocks receiving, watching or answering questions. Checked in the go-live assessment.
 - **R6 No guilt mechanics.** No streaks, no "waiting for days" nags.
 

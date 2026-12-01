@@ -1,35 +1,47 @@
 # Reconcile this build package with the Stage 0 docs (PR #1)
 
-Two sets of docs were written on the same day from two chats:
+Two sets of docs were written on the same day from two chats, then aligned:
 
-- **PR #1, `docs/stage0-setup`** (Opus, Zusammen/Heirloom Product): docs/plan.md, roadmap, CLAUDE.md, Sonnet log,
-  design system 0.1. Concept "Ask the Cook". Its PR body says "Merged on Graham's go", but on November 30, 2026 at
-  10:15 PM ET it was still **open**, not merged.
-- **This PR, `docs/build-package`** (Grok, Heirloom/Zusammen Grok): product spec, screens, plum and copper design
-  direction, accessibility, architecture, data model, build plan, open questions, concept mockups. Built from the
-  direction Graham gave in the Grok chat.
+- **PR #1, `docs/stage0-setup`** (Opus, then aligned by Grok): docs/plan.md, roadmap, CLAUDE.md, Sonnet log, design
+  system 0.1. Merged to main on December 1, 2026 (merge commit 009944a) after Graham's go (t41u). The Stage 0 plan
+  now matches the decisions below and points at the build package docs for detail.
+- **This PR, `docs/build-package`** (Grok): product spec, screens, design direction, accessibility, architecture,
+  data model, build plan, open questions, concept mockups.
 
-This PR is additive. It doesn't change CLAUDE.md, README.md, docs/plan.md, docs/roadmap.md, docs/sonnet-log.md or
-docs/design-system/, so the two PRs don't conflict. Where they disagree, **Graham picks**; Opus then folds the result
-into CLAUDE.md, the plan and the roadmap, and updates or removes the losing side here.
+**Graham's mix, decided November 30 and December 1, 2026** in the Grok chat, is recorded below. The Stage 0 plan,
+roadmap and CLAUDE.md were updated to match before PR #1 merged. This file remains the decision record.
 
-## Where they disagree
+The repo is **public**.
 
-| Topic | PR #1 (Stage 0 plan) | This package (Grok chat) | Needs |
+## Settled November 30, 2026
+
+| Topic | Decision |
+|---|---|
+| 1.0 scope | All seven features from this package: create/share/receive recipes; import from websites and handwritten cards; meal plan + checkable shopping list; full-screen step video capture; transcript to directions; share progress / follow along; volley video help with clips saved to the step. Fold in Ask the Cook (ask about a step, the cook answers, the answer is pinned and stays with the step, including text questions when the camera is refused, "Questions for you", pin "Watch this first", and the cook can turn questions off) and PR #1's safety features (report, block, delete everything). Do not cut any of the seven. |
+| Palette | Claude's pine `#23402F`, cream `#F5EFE4` and gold `#D9A441`, with ember `#E0664F` and hearth `#A3322A` (and gold-deep `#A8741F`) as PR #1 defines them. Design direction and tokens in this package were rewritten to match; every text/background pair in the app must still be WCAG AA. Concept mockups in docs/design/mockups were made in plum and copper and show layout only. |
+| Icon | Claude's three nested bowls with fading heat, on pine (approved in PR #1). |
+| AI | On-device AI is in 1.0: Apple on-device foundation models and on-device speech for transcript-to-directions, Vision OCR for card import. No cloud AI. |
+| IDs | No longer proposed. Registered: bundle ID `com.grahamdeno.zusammen`, iCloud container `iCloud.com.grahamdeno.zusammen`, App Store Connect app "Zusammen: Family Recipes" (Apple ID 6841264968, SKU `zusammen-ios`). Do not create different values. |
+| Safety | Report, block, delete everything (App Review 1.2, 5.1.1(v)) are in 1.0 (build plan M6b). |
+| Display type | **Bricolage Grotesque** for display and headings (SIL Open Font License, bundled, including `OFL.txt`). Body and interface stay in the system font (SF Pro). Headings scale with Dynamic Type through custom font metrics (`Font.custom(_:size:relativeTo:)` / `UIFontMetrics`). |
+| Sharing in 1.0 | One family per person, one `CKShare` per family (the simpler model in this package). Several groups per person, "Kept close" recipes, and PR #1's hybrid zones move to later. Open question 2 is resolved. |
+| Recipe text edits | **Decided December 1, 2026 (open question 3):** only the person who added a recipe can edit its text. Anyone else who wants to change it creates a copy saved as an adaptation, linked back to the original and its adder. Participants are read-only on others' recipes (enforced in the Store; CloudKit still uses one writable family share). |
+| Clip limits | 90 seconds per clip, 1080p HEVC (portrait 1080×1920). Open question 11 is resolved. (PR #1 had proposed 60 seconds at 720p.) |
+| Repo visibility | Public. Plan.md and README state that the GitHub repo is public and that family recipes in the app stay private. |
+
+## Still open (needs Graham, or a later test)
+
+| Topic | PR #1 (Stage 0 plan) | This package | Needs |
 |---|---|---|---|
-| 1.0 scope | Core is "Ask the Cook" (video question on a step, cook answers, answer pinned). **Out of 1.0:** meal planning, grocery lists, link imports, AI | Seven features. MVP includes web link import, plan and shopping list, step videos with an on-screen step overlay, cook-along. Volley (≈ Ask the Cook) and transcript-to-directions come right after MVP | Graham: which is 1.0 |
-| Palette | Pine, cream, gold, ember, hearth red (recorded as approved with the icon) | Deep plum and copper with cream list pages (picked in the Grok chat) | Graham |
-| Icon | Approved: three nested bowls with fading heat, on pine | Was "being designed separately" when this package was written | Graham: keep the bowls icon with plum screens, recolor it, or move screens to pine |
-| Display type | Bricolage Grotesque (proposed) | Source Serif 4 (proposed) | Opus/Graham |
-| Sharing model | Several groups per person; a recipe can be "Kept close" to chosen members; hybrid zones (each cook's recipes shared read-only, a group space for questions) | One family per person in MVP, one `CKShare` per family, edit rights enforced in the app | Sonnet's sharing test (PR #1 open question 1) decides; data-model.md follows it |
-| AI | "No AI is used in 1.0" | Transcript-to-directions on on-device Foundation Models, after MVP | Consistent if it stays after 1.0; Graham confirms |
-| Question/answer length | 60 s, video or text answers | 90 s step clips proposed; volley clips video only | Graham |
-| Safety | Report, block, delete everything (App Review 1.2, 5.1.1(v)) | Not covered | **Add to this package's build plan**; PR #1 is right |
-| Repo visibility | Says private | Repo is now public (Graham's go in the Grok chat) | Opus updates plan.md |
-| Chats | "App \| Zusammen", Zusammen Product/Build/Review/Grok | Same | — |
+| App Group and share extension IDs | Not specified | `group.com.grahamdeno.zusammen`, `com.grahamdeno.zusammen.share` | Confirm whether the App Group is already registered; don't create a new one without Graham's go |
+| Open questions 1, 4–10, 12–15 | — | Still open in open-questions.md | Graham |
 
-## What this package adds that PR #1 doesn't have
+Questions 2, 3, 11 and 16 are resolved above. Volley stays video, with text as the fallback when the camera is refused.
 
-Full screen list (35 screens), a checked contrast table and tokens, an accessibility test checklist, the video
-pipeline with the step overlay stored as data, the web and card import pipelines, a Core Data + CloudKit data model,
-milestones with Given/When/Then acceptance criteria, and four concept mockups with their known slips.
+## What this package adds that the Stage 0 plan does not duplicate
+
+
+Full screen list (36 screens, plus safety actions on existing screens), a checked contrast table and tokens for the
+chosen pine palette, an accessibility test checklist, the video pipeline with the step overlay stored as data, the
+web and card import pipelines, a Core Data + CloudKit data model, milestones with Given/When/Then acceptance
+criteria, and four concept mockups with their known slips (layout only; colors are outdated).

@@ -1,6 +1,6 @@
-# Zusammen design system (version 0.1, 2026-11-30)
+# Zusammen design system (version 0.1, 2026-11-30; type decided 2026-11-30)
 
-First version, written at the end of Stage 0. It records the brand that Graham approved (the app icon and palette) and the first proposals for type, spacing and components. Screens are not approved yet: the first design pass and Grok's independent exploration are still to be compared, and Graham picks. Anything marked **proposed** changes only with Graham's approval.
+First version, written at the end of Stage 0. It records the brand Graham approved (the app icon and palette) and the display type he confirmed later the same day (Bricolage Grotesque). Spacing and components below are still proposals. Screen layout and checked contrast pairs live in [docs/design/pine-cream-gold-direction.md](../design/pine-cream-gold-direction.md) and [docs/design/pine-cream-gold-tokens.json](../design/pine-cream-gold-tokens.json) (build package); use those for colors in the app, not a second palette. Anything still marked **proposed** changes only with Graham's approval.
 
 Source of the brand: the Claude design canvas "Zusammen logo and app icon" (boards "Zusammen icon, 1024 master" and "Zusammen lockups and colors").
 
@@ -43,11 +43,11 @@ Three bowls nested inside each other (grandparent, parent, child), with three li
 | `ember` | `#E0664F` | Accent on dark grounds |
 | `hearth` | `#A3322A` | Primary action color on light grounds (white text passes AA) |
 
-## Type (proposed)
+## Type (decided 2026-11-30)
 
-- **Display and headings:** Bricolage Grotesque (Google Fonts, SIL Open Font License), weights 500, 700, 800. Bundled in the app, not loaded from the network (privacy guard).
+- **Display and headings:** Bricolage Grotesque (Google Fonts, SIL Open Font License), weights 500, 700, 800. Bundled in the app, not loaded from the network (privacy guard). Scale with custom font metrics (`UIFontMetrics` and `Font.custom(_:size:relativeTo:)`) so headings track Dynamic Type.
 - **Body and interface:** the system font (SF Pro) at Dynamic Type sizes, so text grows with the user's setting.
-- Every text style maps to a Dynamic Type style; nothing is a fixed point size in the app.
+- Every text style maps to a Dynamic Type style; nothing is a fixed point size in the app. The type scale is in [docs/design/pine-cream-gold-direction.md](../design/pine-cream-gold-direction.md).
 
 ## Spacing, radius, motion (proposed)
 
@@ -59,7 +59,7 @@ Three bowls nested inside each other (grandparent, parent, child), with three li
 ## Rules (one line each, for CLAUDE.md)
 
 - Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.
-- Color is never the only signal (answered, waiting, Kept close each have a word or symbol).
+- Color is never the only signal (answered, waiting, and later Kept close, each have a word or symbol).
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.
 - No black anywhere except behind full-screen video.

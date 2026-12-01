@@ -1,13 +1,13 @@
 # Zusammen screens
 
-35 screens across 8 flows (the flow headings below group them; "Transcript review" and "Volley" arrive after the
-MVP). Each screen is one full-screen iPhone page, designed at 390×844 and laid out to survive the largest Dynamic
-Type size. One job per page. Controls are large (44×44 pt minimum), captions are available wherever there's video,
-and step info is never communicated by color alone.
+36 screens across 8 flows (the flow headings below group them; all of them, including Transcript review and Volley /
+Ask the Cook, are in 1.0). Each screen is one full-screen iPhone page, designed at 390×844 and laid out to survive
+the largest Dynamic Type size. One job per page. Controls are large (44×44 pt minimum), captions are available
+wherever there's video, and step info is never communicated by color alone.
 
-**Page kinds** (see [design/plum-copper-direction.md](design/plum-copper-direction.md)): **Plum** pages for browsing and cooking (Home, Recipe,
+**Page kinds** (see [design/pine-cream-gold-direction.md](design/pine-cream-gold-direction.md)): **Pine** pages for browsing and cooking (Home, Recipe,
 Cook, Watch, Volley thread, Follow along); **Cream** pages for lists and forms (Shopping list, Import review, New and
-Edit recipe, Settings); **Video** pages are full-bleed camera or playback with a plum scrim behind any text.
+Edit recipe, Settings); **Video** pages are full-bleed camera or playback with a pine scrim behind any text.
 
 **Common rules on every screen:** a visible way back (a word, not only a chevron); a VoiceOver label for every
 control; no badges, counts or streaks; errors in plain words with a way forward; empty states that say what to do
@@ -35,11 +35,12 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 
 | Screen | Purpose and key elements |
 | --- | --- |
-| Home | The family's recipes as full-page cards with everyday photos — not a grid of boxes. A quiet "someone is cooking" if it applies. Add, search, and family always reachable. |
+| Home | The family's recipes as full-page cards with everyday photos — not a grid of boxes. A quiet "someone is cooking" if it applies, and "Questions for you" when a step is waiting. Add, search, and family always reachable. |
 | Search | Find a recipe by name, ingredient, or person. Empty state in plain words. |
-| Recipe | One recipe, full screen: photo or card, the note, ingredients, steps, and any videos. Actions: cook this, add to the list, film a step, I'm stuck. |
+| Recipe | One recipe, full screen: photo or card, the note, ingredients, steps, and any videos. If this is an adaptation, a clear credit and link back to the original and who added it. Actions: cook this, add to the list, film a step, ask about a step / I'm stuck. The person who added it sees Edit; everyone else sees "Make my version" instead, not Edit. Report lives in the menu. |
 | New recipe | Title, photo, ingredients, and steps, one focused section at a time. Save is obvious. |
-| Edit recipe | Same as new, with a clear way to remove the recipe from the family. |
+| Edit recipe | Only for the person who added the recipe. Same as new, with a clear way to remove the recipe from the family. |
+| Make my version | A copy of someone else's recipe, ready to review and save as your adaptation. The original title and adder stay visible, and the saved copy keeps a link back to that recipe. You become the owner of the new text. |
 | Original card | The handwritten card, full screen, pinch to zoom, and a way back to the typed recipe. |
 
 ## Import
@@ -67,10 +68,10 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 | --- | --- |
 | Cook | Step-by-step through the dish, large type, with the step's video if it has one. Mark where you are. Start a volley from a step. |
 | Record | Full-screen vertical camera. Step info visible while filming. Flip camera, close, and a large record control (44pt+). |
-| Review take | Play the clip with captions and step info. Keep, retake, or discard. Optional offer to draft better written directions (when that feature is in). |
+| Review take | Play the clip with captions and step info. Keep, retake, or discard. Offer to draft better written directions on the device (hidden if Apple Intelligence isn't available). |
 | Watch | Full-screen playback with captions, step info, and next-step. Reduce Motion: no decorative transitions. |
 
-## Transcript review (when in)
+## Transcript review
 
 | Screen | Purpose and key elements |
 | --- | --- |
@@ -87,7 +88,7 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 
 | Screen | Purpose and key elements |
 | --- | --- |
-| I'm stuck | Confirm the step, pick one family member, and send a short optional note. |
+| I'm stuck | Confirm the step, pick one family member (usually the cook), and send a short optional note. If the camera is refused, offer a short text question instead. |
 | Waiting | Honest status: sent, seen, later, or declined. No nagging copy. |
 | Volley thread | The back-and-forth clips for this step, full-screen and move-through, with record and "this helped." |
 | Pick clips to keep | Choose which volley takes stay on the recipe step. The rest can go. |
@@ -96,11 +97,11 @@ Each screen is one full-screen iPhone page (390×844). One job per page. Control
 
 | Screen | Purpose and key elements |
 | --- | --- |
-| Family | Who's in the circle, a simple invite action, and a way to leave. |
+| Family | Who's in the circle, a simple invite action, a way to leave, and a way to block or remove a member. |
 | Invite | Share a link or show a short code. Expiry explained in one line. |
-| Settings | Notifications, sign out, leave family, and a short about page. Reduce Motion follows the system. No public profile to decorate. |
+| Settings | Notifications, sign out, leave family, "Delete everything," and a short about page. Reduce Motion follows the system. No public profile to decorate. |
 
-**Screen count: 35** across 8 flows (6 onboarding, 6 recipes, 5 import, 4 plan and shop, 4 cook and video, 1 transcript, 2 cook along, 4 volley, 3 family and settings).
+**Screen count: 36** across 8 flows (6 onboarding, 7 recipes, 5 import, 4 plan and shop, 4 cook and video, 1 transcript, 2 cook along, 4 volley, 3 family and settings).
 
 ---
 
@@ -111,9 +112,9 @@ The concept mockups in [design/mockups/](design/mockups/) cover these screens (a
 
 | Mockup | Screens |
 |---|---|
-| 01-palette-plum-copper.jpg | Home, Cook (a recipe step), Shopping list |
+| 01-palette-plum-copper.jpg | Home, Cook (a recipe step), Shopping list (layout only; colors are the old plum and copper) |
 | 02-home-import-shopping-list.jpg | Home, Import choice + Card review, Shopping list |
 | 03-step-record-watch-transcript.jpg | Cook (a recipe step), Record, Watch with Suggested directions |
 | 04-volley-keep-clips-cook-along.jpg | Volley thread, Pick clips to keep, sharing a finished dish (Cook along) |
 
-Everything else has no mockup yet; design it from these patterns and the design system.
+The mockups were made in plum and copper and show layout only. Follow [design/pine-cream-gold-direction.md](design/pine-cream-gold-direction.md) for color. Everything else has no mockup yet; design it from these patterns and the design system.
