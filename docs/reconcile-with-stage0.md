@@ -1,17 +1,15 @@
 # Reconcile this build package with the Stage 0 docs (PR #1)
 
-Two sets of docs were written on the same day from two chats:
+Two sets of docs were written on the same day from two chats, then aligned:
 
-- **PR #1, `docs/stage0-setup`** (Opus, Zusammen/Heirloom Product): docs/plan.md, roadmap, CLAUDE.md, Sonnet log,
-  design system 0.1. Concept "Ask the Cook". Its PR body says "Merged on Graham's go", but it is still **open**, not
-  merged. This PR does not edit or comment on that branch.
-- **This PR, `docs/build-package`** (Grok, Heirloom/Zusammen Grok): product spec, screens, design direction,
-  accessibility, architecture, data model, build plan, open questions, concept mockups.
+- **PR #1, `docs/stage0-setup`** (Opus, then aligned by Grok): docs/plan.md, roadmap, CLAUDE.md, Sonnet log, design
+  system 0.1. Merged to main on December 1, 2026 (merge commit 009944a) after Graham's go (t41u). The Stage 0 plan
+  now matches the decisions below and points at the build package docs for detail.
+- **This PR, `docs/build-package`** (Grok): product spec, screens, design direction, accessibility, architecture,
+  data model, build plan, open questions, concept mockups.
 
-**Graham's mix, decided November 30, 2026** in the Grok chat: keep all seven features in 1.0, fold in Ask the Cook
-and PR #1's safety features, use the pine / cream / gold palette and the three-bowls icon, and put on-device AI in
-1.0 (no cloud AI). The sections below record what that settles and what is still open. Opus should fold the settled
-items into CLAUDE.md, plan.md and the roadmap when those files are updated (on a branch, not by editing PR #1 here).
+**Graham's mix, decided November 30 and December 1, 2026** in the Grok chat, is recorded below. The Stage 0 plan,
+roadmap and CLAUDE.md were updated to match before PR #1 merged. This file remains the decision record.
 
 The repo is **public**.
 
@@ -29,7 +27,7 @@ The repo is **public**.
 | Sharing in 1.0 | One family per person, one `CKShare` per family (the simpler model in this package). Several groups per person, "Kept close" recipes, and PR #1's hybrid zones move to later. Open question 2 is resolved. |
 | Recipe text edits | **Decided December 1, 2026 (open question 3):** only the person who added a recipe can edit its text. Anyone else who wants to change it creates a copy saved as an adaptation, linked back to the original and its adder. Participants are read-only on others' recipes (enforced in the Store; CloudKit still uses one writable family share). |
 | Clip limits | 90 seconds per clip, 1080p HEVC (portrait 1080×1920). Open question 11 is resolved. (PR #1 had proposed 60 seconds at 720p.) |
-| Repo visibility | Public. PR #1's plan.md still says private; Opus should update it there. |
+| Repo visibility | Public. Plan.md and README state that the GitHub repo is public and that family recipes in the app stay private. |
 
 ## Still open (needs Graham, or a later test)
 
@@ -40,7 +38,8 @@ The repo is **public**.
 
 Questions 2, 3, 11 and 16 are resolved above. Volley stays video, with text as the fallback when the camera is refused.
 
-## What this package adds that PR #1 doesn't have
+## What this package adds that the Stage 0 plan does not duplicate
+
 
 Full screen list (36 screens, plus safety actions on existing screens), a checked contrast table and tokens for the
 chosen pine palette, an accessibility test checklist, the video pipeline with the step overlay stored as data, the

@@ -148,4 +148,5 @@ Newest first. Refined decisions only. Everything above that is not in this log i
 - [x] Design: pine / cream / gold, three-bowls icon, Bricolage Grotesque (Graham, 2026-11-30).
 - [x] App Store Connect record and bundle ID registered (do not create different values).
 - [ ] Sonnet: tests in the open technical questions, on a branch, development environment only.
-- [ ] Merge the aligned Stage 0 docs and the build package (PR #1 and PR #2) on Graham's go, 2026-12-01.
+- [x] Merge the aligned Stage 0 docs (PR #1, 2026-12-01).
+- [x] Merge the build package (PR #2) on Graham's go, 2026-12-01.
