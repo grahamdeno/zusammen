@@ -1,25 +1,16 @@
-# Logo and app icon: not decided
+# Logo and app icon
 
-The Zusammen logo and app icon are being designed separately. Three rounds of concept sketches were rejected, so
-there is no direction to follow yet. **Don't design or commit a final icon or logo** in this repo until Graham picks
-one.
+**Status:** PR #1 (Stage 0, from Opus) records an approved app icon in `docs/design-system/README.md`: three nested
+bowls (grandparent, parent, child) with three lines of heat fading as they rise, on pine green `#23402F`, plus
+lockups in Bricolage Grotesque. In the Grok chat the icon was still being designed separately, so this repo's
+concept mockups have no icon.
 
-## Placeholder until then
+- Use the icon and lockups from `docs/design-system/README.md` once PR #1 is merged. Don't design another one here.
+- **Open for Graham:** that icon is on pine, while the screen palette picked in the Grok chat is plum and copper.
+  Either the screens move to pine (and docs/design/plum-copper-direction.md is re-derived), or the icon stays pine as
+  a contrast mark on plum screens, or the icon is recolored. See [../reconcile-with-stage0.md](../reconcile-with-stage0.md).
+- Until the asset catalog has the exported 1024 master, a generated placeholder is fine (a flat square with a serif
+  "Z"), named `AppIcon` so the swap is a file change only and marked `// Placeholder: final icon pending`.
 
-- **App icon:** a flat `plum900` (#2B1828) square with a single serif "Z" in `copper300` (#E6AE7E), centered, about
-  55% of the icon height. Generate it with a small script (as grahamdeno/lineation does with `scripts/make_icon.py`)
-  so it's easy to replace. Name the asset `AppIcon` so swapping in the real icon is a file change only.
-- **Wordmark in the app:** the word "Zusammen" set in the display serif (`pageTitle` style), `onPlum` on plum pages.
-  No custom lettering.
-- Keep both clearly marked as placeholders in code comments (`// Placeholder: final icon pending`).
-
-## Background for whoever designs it
-
-*Zusammen* is German for "together." The app is about generations of one family (grandparents, parents, kids, aunts
-and uncles) passing down recipes and cooking each other's dishes side by side, even from far away. The palette is
-deep plum and copper with cream. Avoid copying any other company's branding or marks.
-
-## When the real one arrives
-
-Add the 1024×1024 master to `App/Zusammen/Assets.xcassets/AppIcon.appiconset/`, keep the source file outside the app
-target (for example `design/icon/`), check it at 29, 40, 60 and 1024 pt, and update this file with the decision.
+Background on the name for any designer: *Zusammen* is German for "together." The app is about generations of one
+family passing down recipes and cooking each other's dishes side by side, even from far away.

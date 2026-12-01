@@ -1,7 +1,7 @@
 # Open questions for Graham
 
-Product questions that change what gets built. Answers go into docs/roadmap.md's decision log as refined decisions,
-then the affected docs are updated. Numbers 1–12 come from the original spec; 13–15 came up while writing the
+Product questions that change what gets built. Answers go into the decision log (docs/plan.md and docs/roadmap.md from PR #1) as refined decisions,
+then the affected docs are updated. Numbers 1–12 come from the original spec; 13–16 came up while writing the
 architecture.
 
 1. Is the name on the home screen **Zusammen**, or should people also see **Cook Zusammen**?
@@ -26,3 +26,5 @@ architecture.
     would send recipe text and transcripts off the phone)?
 15. Logo and app icon: who signs off, and when should the placeholder be replaced (before the first TestFlight
     build, or before release)?
+16. Which 1.0 scope wins: the Stage 0 "Ask the Cook" plan (PR #1) or this package's seven-feature MVP? And plum
+    and copper, or pine with the bowls icon? (See reconcile-with-stage0.md.)

@@ -58,6 +58,9 @@ scripts/privacy_guard.py
 
 ## Sharing and privacy model
 
+- **Check against PR #1 first.** The Stage 0 plan proposes several groups per person, "Kept close" recipes and a
+  hybrid of zones (each cook's recipes shared read-only, plus a group space for questions), to be proven by a Sonnet
+  sharing test. If that test passes and Graham keeps it, it replaces the simpler model below.
 - **One family = one `CKShare`.** The person who creates the family owns the share. `Family` is the root object;
   recipes, steps, clips, shopping lists, cooks and volleys are related to it, so they live in the share's zone.
 - **Joining.** The owner invites through the system share flow (`UICloudSharingController` or a `ShareLink` with

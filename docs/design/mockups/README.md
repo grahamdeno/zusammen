@@ -2,7 +2,7 @@
 
 **These are AI-generated concept images, not final designs and not approved screens.** Every person, face, name and
 dish in them is invented. No real people, photos or family recipes were used. Use them for mood, layout ideas and
-the palette; follow [../../design-system.md](../../design-system.md) and [../../screens.md](../../screens.md) where
+the palette; follow [../plum-copper-direction.md](../plum-copper-direction.md) and [../../screens.md](../../screens.md) where
 they disagree. Images are 1280×720, three iPhone screens each.
 
 | File | Shows | Notes |

@@ -1,9 +1,15 @@
-# Zusammen design system (0.1.0)
+# Zusammen design direction: plum and copper (Grok exploration, 0.1.0)
+
+> **Not yet the chosen design system.** Graham picked plum and copper in the Heirloom/Zusammen Grok chat. PR #1
+> (Stage 0, from Opus) records a different approved brand: a three-bowls icon on pine with pine, cream, gold, ember
+> and hearth red, in `docs/design-system/README.md`. The plan there says Grok's exploration is compared with the first
+> pass and Graham picks. If pine wins, keep the structure here (page kinds, components, contrast rules) and re-derive
+> the colors. See [../reconcile-with-stage0.md](../reconcile-with-stage0.md).
 
 The look: a warm family kitchen at night. Deep plum pages, copper for the one thing to tap, cream pages when you're
 working through a list. Photos are everyday snapshots a family would actually take: a pot on a home stove, a hand
-holding a spoon, slightly imperfect light. Values live in [design-system/tokens.json](design-system/tokens.json).
-Reference concepts: [design/mockups/](design/mockups/) (AI-generated, not final, see the README there).
+holding a spoon, slightly imperfect light. Values live in [plum-copper-tokens.json](plum-copper-tokens.json).
+Reference concepts: [mockups/](mockups/) (AI-generated, not final, see the README there).
 
 ## Principles
 
@@ -154,4 +160,4 @@ buttons and checkboxes.
 
 ## Logo and icon
 
-Not decided. See [design/logo-and-icon.md](design/logo-and-icon.md) for the placeholder to use until Graham picks one.
+Not decided. PR #1 records an approved icon (three nested bowls on pine). See [logo-and-icon.md](logo-and-icon.md).

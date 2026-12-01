@@ -5,7 +5,7 @@ MVP). Each screen is one full-screen iPhone page, designed at 390×844 and laid 
 Type size. One job per page. Controls are large (44×44 pt minimum), captions are available wherever there's video,
 and step info is never communicated by color alone.
 
-**Page kinds** (see [design-system.md](design-system.md)): **Plum** pages for browsing and cooking (Home, Recipe,
+**Page kinds** (see [design/plum-copper-direction.md](design/plum-copper-direction.md)): **Plum** pages for browsing and cooking (Home, Recipe,
 Cook, Watch, Volley thread, Follow along); **Cream** pages for lists and forms (Shopping list, Import review, New and
 Edit recipe, Settings); **Video** pages are full-bleed camera or playback with a plum scrim behind any text.
 

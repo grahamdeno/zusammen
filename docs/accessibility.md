@@ -31,7 +31,7 @@ should both get through the core loop without help. Every PR that touches UI sta
 
 ### Contrast (WCAG AA)
 - Body text 4.5:1, large text (24 pt+, or 19 pt+ bold) and UI shapes 3:1. The checked pairs are in
-  [design-system.md](design-system.md).
+  [design/plum-copper-direction.md](design/plum-copper-direction.md).
 - **No light text on copper buttons.** Primary buttons use `plum900` on `copper400` (5.83:1).
 - Text over photos or video always sits on `videoScrim` (80%) or a gradient checked at its lightest point.
 - Increase Contrast swaps muted text for the main text color and adds outlines to buttons and checkboxes.

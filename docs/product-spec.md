@@ -1,5 +1,8 @@
 # Zusammen product spec
 
+> **Scope differs from the Stage 0 plan (PR #1)**, which keeps meal planning, grocery lists and link imports out
+> of 1.0. Graham picks; see [reconcile-with-stage0.md](reconcile-with-stage0.md).
+
 Version 0.1, November 30, 2026. Former working name: Heirloom. Domain idea: `cookzusammen.com` (placeholder, **not
 registered**). This spec is the base for design and build. It is not a legal clearance, a trademark opinion, or
 permission to register a name, domain, bundle ID, CloudKit container or App Store record.
@@ -8,7 +11,7 @@ permission to register a name, domain, bundle ID, CloudKit container or App Stor
 list pages, everyday snapshot-style photos, modern full-screen pages: not cartoony, not stock Apple, no Liquid Glass,
 not stacked boxes. Language stays plain and warm. Accessibility everywhere: Dynamic Type, VoiceOver, 44 pt touch
 targets, WCAG AA, captions on every video, color never the only signal, and a calmer path when Reduce Motion is on.
-Details: [design-system.md](design-system.md), [accessibility.md](accessibility.md). Screens: [screens.md](screens.md).
+Details: [design/plum-copper-direction.md](design/plum-copper-direction.md), [accessibility.md](accessibility.md). Screens: [screens.md](screens.md).
 
 ---
 

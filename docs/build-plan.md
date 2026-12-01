@@ -1,5 +1,8 @@
 # Zusammen build plan
 
+> **Scope differs from the Stage 0 plan (PR #1).** See [reconcile-with-stage0.md](reconcile-with-stage0.md). Whatever
+> Graham picks, add PR #1's safety epic (report, block, delete everything) to the MVP: App Review 1.2 and 5.1.1(v).
+
 Phased milestones, MVP first. Each milestone becomes one or more roadmap items in the playbook's item format
 (items.md) once Graham approves it; this file is the proposed shape. Acceptance criteria are written Given / When /
 Then so each can map to a test in the PR's table. "Device check" means it needs a real iPhone (camera, CloudKit
@@ -107,9 +110,19 @@ Acceptance:
 - Given A hasn't moved a step in 6 hours, then the note is gone (unit test for `CookLifetime`).
 - Given B turned cook-along notifications off, then B gets none. No notification ever mentions missed days or counts.
 
+## M6b. Safety and control (from PR #1, required for App Review)
+
+- Report on any recipe, clip or volley; block a member; remove a member; delete my content; delete everything.
+
+Acceptance:
+- Given any recipe or clip, when "Report" is tapped, then a mail draft to the support address opens with no video
+  attached unless the person chooses.
+- Given "Delete everything" is confirmed, then all of my records are removed, I leave every family, and the app
+  returns to first run (reviewed in full: deletes shared records).
+
 ### MVP gate
 
-MVP = M0–M6. Before the first TestFlight build: ⚠ App Store Connect record and ⚠ CloudKit schema deployed to
+MVP = M0–M6b. Before the first TestFlight build: ⚠ App Store Connect record and ⚠ CloudKit schema deployed to
 Production, each on Graham's go; then a **test build** go. Run the playbook's first-use audit and UI/UX audit, the
 accessibility checks in accessibility.md, and the core loop on two devices with two Apple Accounts.
 

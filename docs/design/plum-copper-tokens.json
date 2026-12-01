@@ -1,6 +1,6 @@
 {
   "version": "0.1.0",
-  "note": "Zusammen design tokens. Contrast ratios are WCAG 2.x, computed from these hex values. Light appearance only in v1 (plum pages are already dark); see design-system.md.",
+  "note": "Zusammen design tokens. Contrast ratios are WCAG 2.x, computed from these hex values. Light appearance only in v1 (plum pages are already dark); see plum-copper-direction.md.",
   "color": {
     "plum900":     { "hex": "#2B1828", "use": "Main plum page background" },
     "plum800":     { "hex": "#3D2139", "use": "Raised plum surface (sheets, rows on plum)" },
