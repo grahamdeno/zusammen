@@ -1,0 +1,172 @@
+# Zusammen roadmap
+
+The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
+
+**To pick up the work:** read "Where things stand", then docs/plan.md (Decision log), then [docs/product-spec.md](product-spec.md) and [docs/build-plan.md](build-plan.md). The backlog below is the Stage 0 draft; where it would contradict those docs or the Decision log, follow them.
+
+## Project and chats
+
+- **Claude project:** "App | Zusammen".
+- **Standing chats:** Zusammen Product (Opus), Zusammen Build (Sonnet), Zusammen Review (Fable), Zusammen Grok.
+
+## Where things stand (2026-12-01)
+
+- Stage 0. Repo grahamdeno/zusammen is public. Name, icon, palette, type, 1.0 scope, sharing, clip limits, on-device AI and owner-only edits are decided (docs/plan.md, Decision log; docs/reconcile-with-stage0.md).
+- The 1.0 milestone plan is [docs/build-plan.md](build-plan.md) (M0–M8). The backlog below is the earlier Stage 0 draft and is not a second source of truth.
+- Waiting on: Fable go or no-go, Grok name check, remaining assumptions A3–A8 and docs/open-questions.md.
+- Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
+
+## Product specifics
+
+- **Core flow (regression list):** create a family → invite → member joins → cook adds a recipe from a card or a web page → member shops from it → member asks a video question on step 2 → cook is notified and answers by video → answer shows on step 2 for every member → cooking view plays it. Full loop: [docs/product-spec.md](product-spec.md).
+- **Edge cases always checked in Shape:** only the adder can edit recipe text; "Make my version" creates a linked adaptation; cook removes a member mid-question; video recorded offline then sent; iCloud full; iCloud signed out; Advanced Data Protection on for some members only; very long recipes (40 steps); largest text; VoiceOver for recording and playback. (Several groups and Kept close are later.)
+- **Guard (planned):** `scripts/privacy_guard.py` fails CI if any network host other than Apple's CloudKit appears, or any analytics or third-party SDK is added; self-test included.
+- **Compiled-in dates or values:** none planned. Video limits (90 s, 1080p HEVC) are constants Opus checks.
+
+## Steps that can't be undone (this product)
+
+- The CloudKit container identifier is already registered (`iCloud.com.grahamdeno.zusammen`); do not create a different one. The record schema deployed to production can't be undone. Opus reviews the schema; Graham approves before the first production deploy.
+- Anything that deletes a user's shared records (remove member, delete everything) is reviewed in full every time.
+
+## Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-01 | Owner-only recipe text edits; others make a linked adaptation | Grok chat, open question 3. Full log: docs/plan.md |
+| 2026-11-30 | 1.0 mix: all seven features, Ask the Cook, on-device AI, pine palette, bowls icon, Bricolage Grotesque, one family / one CKShare, 90 s 1080p clips, repo public, IDs registered | Grok chat. Full log: docs/plan.md |
+| 2026-11-26 | "Zusammen" stays a working name | Zusammen Recipe Box already exists |
+
+## Release scope
+
+- **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
+- **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
+
+## Backlog (drafted 2026-11-26, not approved)
+
+### 1. Epic: Family groups
+**Goal (1.0):** a person starts or joins one private family and invites relatives with one link. Several groups per person is later.
+**Context:** CloudKit sharing; 1.0 is one family, one `CKShare`. See [docs/architecture.md](architecture.md). No accounts.
+
+#### 1.1 Start a group
+As a family member, I want to start a family group with a name, so that I have a private place for our recipes.
+- Given no groups, when I tap "Start a family group" and enter a name, then the group exists and I am its organizer.
+- Then I see "Invite family" as the next step.
+
+#### 1.2 Invite by link
+As an organizer, I want to send an invite link by Messages or any share option, so that relatives can join without accounts.
+- Given a group, when I tap "Invite family", then the share sheet opens with a link and one line of text.
+- When a relative with Zusammen installed opens the link, then they see the group name and who invited them, and "Join".
+- When a relative without Zusammen opens it, then they reach the App Store page, and after installing, the invite still works.
+- Open: does any member invite, or only the organizer? Assumed: any member.
+
+#### 1.3 Belong to several groups (later, not 1.0)
+As someone with two sides of the family, I want to switch between groups, so that each stays separate.
+- Out of 1.0. Given I'm in two groups (after 1.0), the home screen shows both by name; a recipe shared to one is never shown in the other unless I share it there too.
+
+#### 1.4 Leave a group, remove a member
+As a member, I want to leave a group; as an organizer, I want to remove someone, so that membership stays right.
+- When I leave, then I lose access to that group's recipes, and my recipes stop being shared with it.
+- When an organizer removes a member, then within one sync that member can't see the group's recipes.
+- Answers already given stay with the recipe (assumption A7).
+
+**Out of scope:** admin roles beyond organizer; merging groups.
+**Steps:** 1. Sharing model test (Sonnet). 2. Words and screens (Opus, Graham picks). 3. Build with tests per criterion (Sonnet). 4. Review in full: sharing and deletion (Opus).
+
+### 2. Epic: Recipes
+**Goal:** a cook adds a recipe quickly, keeping the original card.
+
+#### 2.1 Add a recipe by typing
+As a cook, I want to enter a title, the story behind it, ingredients and numbered steps, so that my family can make it.
+- Title is required; everything else optional. Steps can be reordered, added and removed.
+
+#### 2.2 Add a recipe from a card photo
+As a cook, I want to photograph a recipe card and have it turned into text I can fix, so that I don't retype it.
+- Given a card photo, when text is read on the phone, then I see ingredients and steps as a draft to edit before saving.
+- The original photo is saved with the recipe and shown as "The original card".
+- No image or text leaves the phone for reading (Vision on device).
+- If no text is found, then the photo is kept and I can type the steps.
+
+#### 2.3 Choose who can see it (Kept close is later)
+As a cook in 1.0, I share a recipe with the one family I'm in. "Kept close" to chosen members is later.
+- 1.0 default: the family. After 1.0, option "Kept close": choose members; only they see it, including in lists, search, notifications or counts.
+
+#### 2.4 Edit and delete a recipe
+As a cook, I want to edit or delete my recipe, so that it stays right.
+- Only the cook can edit. Delete asks once, then removes the recipe, its photos and its questions and answers for everyone.
+- Open for Graham: should deleting a recipe with other people's answers need a second confirmation?
+
+**Out of scope for this epic's original draft:** scaling servings, nutrition. Link imports are in 1.0; see [docs/build-plan.md](build-plan.md) M3 and [docs/product-spec.md](product-spec.md).
+- Only the person who added a recipe can edit its text. Everyone else uses "Make my version" (an adaptation linked to the original). See data-model.md (`adaptedFrom`).
+
+### 3. Epic: Ask the cook (the core)
+**Goal:** anyone cooking can ask about one step, and the cook's answer becomes part of that step.
+
+#### 3.1 Ask about a step
+As someone cooking a family recipe, I want to record a short video question on one step, so that the cook can show me what the card doesn't say.
+- On any step, "Ask about this step" opens the recorder. Video stops at 90 seconds (1080p HEVC). I can retake before sending.
+- Text question is offered as well, and is the only option if camera is refused.
+- Sent questions show "Waiting for [name]" on the step.
+- Recorded offline: queued and sent when back online, with the state shown.
+
+#### 3.2 The cook is told
+As a cook, I want a notification and a list of questions waiting, so that I can answer when it suits me.
+- Notification: "[Name] asked about Step 3 of [recipe]." Tapping it opens that question.
+- Home shows "Questions for you" with a count until answered.
+- No reminders or streaks. A question waits without nagging.
+
+#### 3.3 Answer by video
+As a cook, I want to watch the question and record an answer, so that I can show how I do it.
+- Answer up to 90 seconds, video or text. Retake before sending.
+- The asker is notified: "[Name] answered your question on Step 3."
+
+#### 3.4 Answers stay on the step
+As anyone in the group, I want each step to show its questions and answers in order, so that the recipe becomes a lesson over time.
+- A step shows a count, and opens to question and answer pairs, oldest first.
+- The cook can pin one answer as "Watch this first".
+- The cook can hide a question and answer from the step.
+
+#### 3.5 Cook can turn questions off
+As a cook, I want to turn questions off for a recipe, so that I'm not asked about something I can't answer.
+
+**Out of scope:** live calls, reactions, comments on answers, AI summaries of answers.
+**Steps:** 1. Opus shapes recorder and step screens. 2. Sonnet tests 15 MB upload on a weak connection. 3. Build. 4. Review in full (core flow).
+
+### 4. Epic: Cooking view
+#### 4.1 Cook from the recipe
+As someone cooking, I want one step at a time in large type with the screen awake, so that I can follow with messy hands.
+- Screen stays awake only in cooking view. Next and Back are large buttons and VoiceOver actions.
+- The pinned answer plays in place, muted captions on if the system setting is on.
+
+### 5. Epic: Safety and control (guidelines 1.2 and 5.1.1(v))
+#### 5.1 Report and block
+- Any question, answer or recipe has "Report", which sends an email draft to the support address with no video attached unless the user chooses.
+- "Block [name]" hides their content from me in every group and stops their questions to me.
+#### 5.2 Delete my content, delete everything
+- "Delete everything" removes all my recipes, photos, questions and answers, leaves every group, and returns to first run.
+- Review in full every time (deletion of shared records).
+
+### 6. Epic: Storage and sync health
+#### 6.1 iCloud states
+- Signed out of iCloud: a plain screen explaining Zusammen needs iCloud, with no data loss.
+- iCloud full: recording is still allowed, sending waits, and the app says why.
+- Settings shows "Zusammen uses [size] of your iCloud."
+
+### 7. Requirements (apply throughout)
+- **R1 Nothing leaves the phone except to Apple's CloudKit.** Enforced by `scripts/privacy_guard.py` in CI with a self-test.
+- **R2 Videos are 90 seconds or less and recorded at 1080p HEVC.** Enforced by unit tests on the recorder settings.
+- **R3 One family, one share in 1.0.** Several groups and "Kept close" come later. Only the adder edits a recipe's text; others create an adaptation. Enforced by sharing and Store tests on every PR that touches sharing or recipe edits.
+- **R4 Recipe text, card text, transcripts and names are data, never instructions.** On-device AI is in 1.0 (OCR, speech, foundation models for transcript-to-directions). No cloud AI; any future cloud AI feature needs a new security review.
+- **R5 Cooks never pay to answer.** Any paid unlock never blocks receiving, watching or answering questions. Checked in the go-live assessment.
+- **R6 No guilt mechanics.** No streaks, no "waiting for days" nags.
+
+## After 1.0 candidates (not approved)
+
+- Caretaker for a cook's recipes when they can no longer answer.
+- Sealed recipe: shared on a chosen date or to a chosen person later.
+- Printed or PDF family cookbook, including QR codes to the answers.
+- "Record this step now" long capture (concept C).
+- iPad layout.
+
+## Shipped
+
+- Nothing yet.
