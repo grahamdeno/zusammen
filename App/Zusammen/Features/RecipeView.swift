@@ -111,7 +111,7 @@ struct RecipeView: View {
                     .foregroundStyle(.white)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
-                    Avatar(name: live.cookName, size: 28, ring: Theme.gold)
+                    Avatar(name: live.cookName, userID: live.cookID, size: 28, ring: Theme.gold)
                     Text("From \(live.cookName)").font(.subheadline.bold()).foregroundStyle(.white)
                 }
             }

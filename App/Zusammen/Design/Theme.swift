@@ -77,24 +77,81 @@ struct Tag: View {
     }
 }
 
-/// A person's initials in a colored circle. The color comes from their name, so it's the same everywhere.
+/// Profile pictures of the family, by iCloud user and by name. Mine is also kept on this iPhone.
+@MainActor
+final class MemberPhotos: ObservableObject {
+    static let shared = MemberPhotos()
+    @Published private(set) var byID: [String: URL] = [:]
+    @Published private(set) var byName: [String: URL] = [:]
+    @Published private(set) var mine: URL?
+    var myID = ""
+    private var images: [URL: UIImage] = [:]
+    private let mineFile: URL
+
+    private init() {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        mineFile = support.appendingPathComponent("my-photo.jpg")
+        mine = FileManager.default.fileExists(atPath: mineFile.path) ? mineFile : nil
+    }
+
+    func set(userID: String, name: String, photo: URL?) {
+        if !userID.isEmpty { byID[userID] = photo }
+        if !name.isEmpty { byName[name] = photo }
+    }
+
+    func setMine(_ jpeg: Data?) {
+        images[mineFile] = nil
+        if let jpeg {
+            try? jpeg.write(to: mineFile)
+            mine = mineFile
+        } else {
+            try? FileManager.default.removeItem(at: mineFile)
+            mine = nil
+        }
+    }
+
+    func image(userID: String?, name: String) -> UIImage? {
+        let url: URL?
+        if let userID, userID == myID, !myID.isEmpty { url = mine }
+        else if let userID, let found = byID[userID] { url = found }
+        else { url = byName[name] }
+        guard let url else { return nil }
+        if let hit = images[url] { return hit }
+        let image = UIImage(contentsOfFile: url.path)
+        images[url] = image
+        return image
+    }
+}
+
+/// A person's picture, or their initials in a colored circle. The color comes from their name, so it's the same everywhere.
 struct Avatar: View {
     let name: String
+    var userID: String? = nil
     var size: CGFloat = 40
     var ring: Color? = nil
+    @ObservedObject private var photos = MemberPhotos.shared
 
     var body: some View {
         let initials = name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
-        Circle()
-            .fill(Self.color(for: name))
-            .frame(width: size, height: size)
-            .overlay(
-                Text(initials.isEmpty ? "?" : initials)
-                    .font(.system(size: size * 0.38, weight: .semibold))
-                    .foregroundStyle(.white)
-            )
-            .overlay(Circle().stroke(ring ?? .clear, lineWidth: size > 50 ? 3 : 2).padding(-3))
-            .accessibilityHidden(true)
+        Group {
+            if let image = photos.image(userID: userID, name: name) {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            } else {
+                Circle()
+                    .fill(Self.color(for: name))
+                    .frame(width: size, height: size)
+                    .overlay(
+                        Text(initials.isEmpty ? "?" : initials)
+                            .font(.system(size: size * 0.38, weight: .semibold))
+                            .foregroundStyle(.white)
+                    )
+            }
+        }
+        .overlay(Circle().stroke(ring ?? .clear, lineWidth: size > 50 ? 3 : 2).padding(-3))
+        .accessibilityHidden(true)
     }
 
     static func color(for name: String) -> Color {
@@ -143,17 +200,21 @@ struct RecipeImage: View {
     @State private var still: UIImage?
 
     var body: some View {
-        ZStack {
-            if let photo, let image = UIImage(contentsOfFile: photo.path) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else if let still {
-                Image(uiImage: still).resizable().scaledToFill()
-            } else {
-                LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
-                AppMark(background: false).padding(28).opacity(0.9)
+        // The picture fills whatever frame it's given and is cropped to it; it never widens the layout.
+        Color.clear
+            .overlay {
+                ZStack {
+                    if let photo, let image = UIImage(contentsOfFile: photo.path) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else if let still {
+                        Image(uiImage: still).resizable().scaledToFill()
+                    } else {
+                        LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
+                        AppMark(background: false).padding(28).opacity(0.9)
+                    }
+                }
             }
-        }
-        .clipped()
+            .clipped()
         .task(id: video) {
             if photo == nil, let video { still = await Thumbnails.shared.image(for: video) }
         }

@@ -41,6 +41,17 @@ enum MediaTools {
         }.value
     }
 
+    /// A square, centered profile picture, 600 points across.
+    static func squareJPEG(_ image: UIImage, side: CGFloat = 600) -> Data? {
+        let shortest = min(image.size.width, image.size.height)
+        guard shortest > 0 else { return nil }
+        let scale = side / shortest
+        let drawn = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let origin = CGPoint(x: (side - drawn.width) / 2, y: (side - drawn.height) / 2)
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side))
+        return renderer.image { _ in image.draw(in: CGRect(origin: origin, size: drawn)) }.jpegData(compressionQuality: 0.85)
+    }
+
     /// Shrinks a card photo before it goes to iCloud.
     static func jpeg(_ data: Data, maxSide: CGFloat = 2000) -> Data? {
         guard let image = UIImage(data: data) else { return nil }
@@ -66,6 +77,32 @@ struct PickedMovie: Transferable {
             try FileManager.default.copyItem(at: received.file, to: copy)
             return PickedMovie(url: copy)
         }
+    }
+}
+
+/// The system camera for one still photo (profile pictures), front camera first.
+struct PhotoCamera: UIViewControllerRepresentable {
+    var onFinish: (UIImage?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.mediaTypes = [UTType.image.identifier]
+        if UIImagePickerController.isCameraDeviceAvailable(.front) { picker.cameraDevice = .front }
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let onFinish: (UIImage?) -> Void
+        init(onFinish: @escaping (UIImage?) -> Void) { self.onFinish = onFinish }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            onFinish(info[.originalImage] as? UIImage)
+        }
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
     }
 }
 

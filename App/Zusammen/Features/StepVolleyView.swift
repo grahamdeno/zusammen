@@ -87,7 +87,7 @@ struct StepVolleyView: View {
     private var clips: [Clip] { Rules.volley(store.clips, stepID: step.id) }
     private var iAmCook: Bool { recipe.cookID == store.myID }
     private var current: Clip? { clips.indices.contains(index) ? clips[index] : nil }
-    private var audience: String { store.familyName.isEmpty ? "Your family" : "Everyone in \(store.familyName)" }
+    private var audience: String { "Everyone in \(store.familyTitle)" }
 
     private var replyTitle: String {
         if clips.isEmpty { return iAmCook ? "Show how" : "Ask \(recipe.cookName)" }
@@ -175,7 +175,7 @@ struct StepVolleyView: View {
 
     private var emptyState: some View {
         VStack(spacing: 14) {
-            Avatar(name: recipe.cookName, size: 84, ring: Theme.gold)
+            Avatar(name: recipe.cookName, userID: recipe.cookID, size: 84, ring: Theme.gold)
             Text(iAmCook ? "Show the family how you do this" : "Ask \(recipe.cookName) about this step")
                 .font(.display(26, relativeTo: .title)).multilineTextAlignment(.center)
             Text(iAmCook ? "Record yourself doing it. It stays on this step for everyone." : "Record a short question. \(recipe.cookName) answers when it suits them, and the answer stays on this step.")
@@ -230,7 +230,7 @@ struct StepVolleyView: View {
         VStack(spacing: 14) {
             if let clip = current {
                 HStack(alignment: .center, spacing: 10) {
-                    Avatar(name: clip.authorName, size: 38, ring: clip.authorID == recipe.cookID ? Theme.gold : nil)
+                    Avatar(name: clip.authorName, userID: clip.authorID, size: 38, ring: clip.authorID == recipe.cookID ? Theme.gold : nil)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(clip.authorID == recipe.cookID ? "\(clip.authorName) answered" : "\(clip.authorName) asked")
                             .font(.headline)
@@ -377,7 +377,7 @@ struct QuestionsView: View {
                        let last = Rules.volley(store.clips, stepID: step.id).last {
                         Button { open = step } label: {
                             HStack(spacing: 14) {
-                                Avatar(name: last.authorName, size: 48)
+                                Avatar(name: last.authorName, userID: last.authorID, size: 48)
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("\(last.authorName) asked about step \(step.position)").font(.headline).foregroundStyle(Theme.ink)
                                     Text(recipe.title).font(.subheadline).foregroundStyle(Theme.muted)

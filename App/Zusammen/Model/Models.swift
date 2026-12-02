@@ -167,6 +167,14 @@ enum Rules {
         return (tokens.prefix(count).joined(separator: " "), tokens.dropFirst(count).joined(separator: " "))
     }
 
+    /// "The DeNoyer Family" from "Graham DeNoyer"; "Graham's family" when there's only one name.
+    static func defaultFamilyName(for person: String) -> String {
+        let parts = person.split(separator: " ").map(String.init)
+        if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
+        if let first = parts.first { return "\(first)'s family" }
+        return "Your family"
+    }
+
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }

@@ -28,5 +28,15 @@ undone**: fields can be added later but never removed or retyped.
 | | `caption` | String | Caption, or the whole note when there's no video |
 | | `video` | Asset | Optional MP4 (HEVC), at most 90 seconds, 1080p |
 
+| `Member` | `userID` | String | iCloud user record name; record name `member-<userID>` |
+| | `name` | String | What the family calls this person |
+| | `photo` | Asset | Optional square JPEG profile picture |
+
+`Member` was added on 2026-12-01 for profile pictures. It needs a second deploy to Production (Graham's go); until then
+the app keeps your picture on your own iPhone and explains that the family will see it after the update.
+
+A person can belong to several families: one zone per family they started (private database) and every family zone
+shared with them (shared database). Each family has its own zone-wide share.
+
 No indexes are needed: the app reads the zone with `recordZoneChanges`, not queries. The app also saves one database
 subscription per person (`family-private` for the founder, `family-shared` for members) for notifications.

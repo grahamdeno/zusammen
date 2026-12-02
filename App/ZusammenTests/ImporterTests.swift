@@ -59,6 +59,12 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(Rules.splitAmount("Salt to taste").amount, "")
     }
 
+    func testDefaultFamilyName() {
+        XCTAssertEqual(Rules.defaultFamilyName(for: "Graham DeNoyer"), "The DeNoyer Family")
+        XCTAssertEqual(Rules.defaultFamilyName(for: "Graham"), "Graham's family")
+        XCTAssertEqual(Rules.defaultFamilyName(for: ""), "Your family")
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

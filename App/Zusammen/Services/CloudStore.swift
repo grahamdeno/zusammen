@@ -26,7 +26,17 @@ final class CloudStore: ObservableObject {
     /// Unit tests run inside the app; they must never touch iCloud.
     static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
+    /// A family this person belongs to: one they started (their private iCloud) or one they joined (shared).
+    struct FamilyRef: Identifiable, Hashable {
+        let zoneID: CKRecordZone.ID
+        let isOwner: Bool
+        var name: String
+        var id: String { (isOwner ? "own|" : "joined|") + zoneID.zoneName + "|" + zoneID.ownerName }
+    }
+
     @Published var phase: Phase = .loading
+    @Published var families: [FamilyRef] = []
+    @Published var currentFamilyID = ""
     @Published var familyName = ""
     @Published var isOwner = false
     @Published var recipes: [Recipe] = []
@@ -51,7 +61,7 @@ final class CloudStore: ObservableObject {
 
     // MARK: Loading
 
-    func load() async {
+    func load(preferring preferred: String? = nil) async {
         guard !Self.isRunningTests else { return }
         do {
             let status = try await container.accountStatus()
@@ -60,25 +70,59 @@ final class CloudStore: ObservableObject {
                 return
             }
             myID = try await container.userRecordID().recordName
-            let privateZones = try await container.privateCloudDatabase.allRecordZones()
-            if let zone = privateZones.first(where: { $0.zoneID.zoneName.hasPrefix("Family-") }) {
-                zoneID = zone.zoneID
-                database = container.privateCloudDatabase
-                isOwner = true
-            } else if let zone = try await container.sharedCloudDatabase.allRecordZones().first {
-                zoneID = zone.zoneID
-                database = container.sharedCloudDatabase
-                isOwner = false
-            } else {
+            MemberPhotos.shared.myID = myID
+            var found: [FamilyRef] = []
+            let privateDB = container.privateCloudDatabase, sharedDB = container.sharedCloudDatabase
+            for zone in try await privateDB.allRecordZones() where zone.zoneID.zoneName.hasPrefix("Family-") {
+                found.append(FamilyRef(zoneID: zone.zoneID, isOwner: true, name: await name(of: zone.zoneID, in: privateDB)))
+            }
+            for zone in try await sharedDB.allRecordZones() {
+                found.append(FamilyRef(zoneID: zone.zoneID, isOwner: false, name: await name(of: zone.zoneID, in: sharedDB)))
+            }
+            families = found
+            guard !found.isEmpty else {
                 phase = .needsFamily
                 return
             }
+            let wanted = preferred ?? UserDefaults.standard.string(forKey: "currentFamily")
+            select(found.first { $0.id == wanted } ?? found[0])
             try await refresh()
             phase = .ready
             await subscribeToChanges()
         } catch {
             phase = .failed(Self.friendly(error))
         }
+    }
+
+    private func select(_ family: FamilyRef) {
+        zoneID = family.zoneID
+        database = family.isOwner ? container.privateCloudDatabase : container.sharedCloudDatabase
+        isOwner = family.isOwner
+        familyName = family.name
+        currentFamilyID = family.id
+        UserDefaults.standard.set(family.id, forKey: "currentFamily")
+    }
+
+    /// Moves to another family this person belongs to.
+    func switchTo(_ family: FamilyRef) async {
+        select(family)
+        recipes = []; steps = []; clips = []; cache = [:]
+        do { try await refresh() } catch { phase = .failed(Self.friendly(error)) }
+    }
+
+    /// The family's name, from its Family record, else the share's title.
+    private func name(of zone: CKRecordZone.ID, in db: CKDatabase) async -> String {
+        if let record = try? await db.record(for: CKRecord.ID(recordName: "family", zoneID: zone)),
+           let name = record["name"] as? String, !name.isEmpty { return name }
+        if let share = try? await db.record(for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone)),
+           let title = share[CKShare.SystemFieldKey.title] as? String, !title.isEmpty { return title }
+        return ""
+    }
+
+    /// What to call the family when it has no name yet: "The DeNoyer Family", from the person's last name.
+    var familyTitle: String {
+        if !familyName.trimmed.isEmpty { return familyName }
+        return Rules.defaultFamilyName(for: displayName)
     }
 
     /// Reads everything in the family's zone. Families are small, so a full read is simple and safe.
@@ -109,7 +153,13 @@ final class CloudStore: ObservableObject {
             let id = record.recordID.recordName
             switch record.recordType {
             case "Family":
-                familyName = record["name"] as? String ?? familyName
+                if let name = record["name"] as? String, !name.isEmpty { familyName = name }
+            case "cloudkit.share":
+                if familyName.isEmpty, let title = record[CKShare.SystemFieldKey.title] as? String { familyName = title }
+            case "Member":
+                let userID = record["userID"] as? String ?? ""
+                let photo = keepAsset(record["photo"] as? CKAsset, name: id + "-" + (record.modificationDate?.timeIntervalSince1970.description ?? "") + ".jpg")
+                MemberPhotos.shared.set(userID: userID, name: record["name"] as? String ?? "", photo: photo)
             case "Recipe":
                 newRecipes.append(Recipe(
                     id: id,
@@ -173,7 +223,7 @@ final class CloudStore: ObservableObject {
         share[CKShare.SystemFieldKey.title] = name as CKRecordValue
         share.publicPermission = .none
         _ = try await db.modifyRecords(saving: [family, share], deleting: [])
-        await load()
+        await load(preferring: FamilyRef(zoneID: zone.zoneID, isOwner: true, name: name).id)
     }
 
     /// The zone-wide share, used to invite people and to see or leave the family.
@@ -184,6 +234,7 @@ final class CloudStore: ObservableObject {
     }
 
     func accept(_ metadata: CKShare.Metadata) async {
+        let before = Set(families.map(\.id))
         do {
             _ = try await container.accept(metadata)
         } catch {
@@ -191,6 +242,7 @@ final class CloudStore: ObservableObject {
             return
         }
         await load()
+        if let joined = families.first(where: { !before.contains($0.id) }) { await switchTo(joined) }
     }
 
     // MARK: Writing
@@ -256,17 +308,79 @@ final class CloudStore: ObservableObject {
         try await refresh()
     }
 
-    /// Changes what the family calls me, on everything I've shared.
+    private func db(for family: FamilyRef) -> CKDatabase {
+        family.isOwner ? container.privateCloudDatabase : container.sharedCloudDatabase
+    }
+
+    private func allRecords(in zone: CKRecordZone.ID, db: CKDatabase) async throws -> [CKRecord] {
+        var token: CKServerChangeToken?
+        var records: [CKRecord] = []
+        var more = true
+        while more {
+            let result = try await db.recordZoneChanges(inZoneWith: zone, since: token)
+            for (_, outcome) in result.modificationResultsByID {
+                if case .success(let modification) = outcome { records.append(modification.record) }
+            }
+            token = result.changeToken
+            more = result.moreComing
+        }
+        return records
+    }
+
+    /// Changes what the family calls me, on everything I've shared, in every family I'm in.
     func rename(me newName: String) async throws {
         displayName = newName
-        var changed: [CKRecord] = []
-        for recipe in recipes where recipe.cookID == myID {
-            if let r = cache[recipe.id] { r["cookName"] = newName as CKRecordValue; changed.append(r) }
+        for family in families {
+            let database = db(for: family)
+            let mine = try await allRecords(in: family.zoneID, db: database).compactMap { record -> CKRecord? in
+                switch record.recordType {
+                case "Recipe" where record["cookID"] as? String == myID:
+                    record["cookName"] = newName as CKRecordValue
+                case "Clip" where record["authorID"] as? String == myID:
+                    record["authorName"] = newName as CKRecordValue
+                case "Member" where record["userID"] as? String == myID:
+                    record["name"] = newName as CKRecordValue
+                default:
+                    return nil
+                }
+                return record
+            }
+            if !mine.isEmpty {
+                _ = try await database.modifyRecords(saving: mine, deleting: [], savePolicy: .changedKeys)
+            }
         }
-        for clip in clips where clip.authorID == myID {
-            if let r = cache[clip.id] { r["authorName"] = newName as CKRecordValue; changed.append(r) }
+        try await refresh()
+    }
+
+    /// Sets or removes my profile picture in every family I'm in. Kept on this iPhone too, so it shows right away.
+    func setMyPhoto(_ jpeg: Data?) async throws {
+        MemberPhotos.shared.setMine(jpeg)
+        var file: URL?
+        if let jpeg {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try jpeg.write(to: url)
+            file = url
         }
-        if !changed.isEmpty { try await save(changed) }
+        for family in families {
+            let database = db(for: family)
+            let id = CKRecord.ID(recordName: "member-" + myID, zoneID: family.zoneID)
+            let record = (try? await database.record(for: id)) ?? CKRecord(recordType: "Member", recordID: id)
+            record["userID"] = myID as CKRecordValue
+            record["name"] = displayName as CKRecordValue
+            record["photo"] = file.map { CKAsset(fileURL: $0) }
+            do {
+                _ = try await database.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys)
+            } catch let error as CKError where error.code == .unknownItem || error.code == .invalidArguments || error.code == .serverRejectedRequest {
+                throw PhotoNotReady()
+            }
+        }
+        try await refresh()
+    }
+
+    struct PhotoNotReady: LocalizedError {
+        var errorDescription: String? {
+            "Your picture is saved on this iPhone. Your family will see it after the next iCloud update to Zusammen."
+        }
     }
 
     /// Only the person who started the family can rename it.
@@ -279,6 +393,8 @@ final class CloudStore: ObservableObject {
             records.append(share)
         }
         try await save(records)
+        familyName = name
+        if let i = families.firstIndex(where: { $0.zoneID == zoneID && $0.isOwner }) { families[i].name = name }
     }
 
     /// Only the cook edits a recipe's text. Removing a step also removes its videos.
@@ -341,14 +457,15 @@ final class CloudStore: ObservableObject {
     // MARK: Notifications
 
     private func subscribeToChanges() async {
-        guard let db = database else { return }
-        let subscription = CKDatabaseSubscription(subscriptionID: isOwner ? "family-private" : "family-shared")
-        let info = CKSubscription.NotificationInfo()
-        info.alertBody = "Your family posted something new in Zusammen."
-        info.soundName = "default"
-        info.shouldSendContentAvailable = true
-        subscription.notificationInfo = info
-        _ = try? await db.save(subscription)
+        for (db, id) in [(container.privateCloudDatabase, "family-private"), (container.sharedCloudDatabase, "family-shared")] {
+            let subscription = CKDatabaseSubscription(subscriptionID: id)
+            let info = CKSubscription.NotificationInfo()
+            info.alertBody = "Your family posted something new in Zusammen."
+            info.soundName = "default"
+            info.shouldSendContentAvailable = true
+            subscription.notificationInfo = info
+            _ = try? await db.save(subscription)
+        }
     }
 
     // MARK: Words

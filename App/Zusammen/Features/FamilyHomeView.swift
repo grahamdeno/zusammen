@@ -1,4 +1,5 @@
 import CloudKit
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -9,6 +10,7 @@ struct FamilyHomeView: View {
     @State private var askName = false
     @State private var cook: String?
     @State private var path = NavigationPath()
+    @State private var startingFamily = false
 
     private var waiting: [Step] {
         Rules.waitingSteps(recipes: store.recipes, steps: store.steps, clips: store.clips, myID: store.myID)
@@ -47,6 +49,7 @@ struct FamilyHomeView: View {
             .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil) }
             .sheet(isPresented: $showingProfile) { ProfileSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
+            .sheet(isPresented: $startingFamily) { NewFamilySheet() }
             .onAppear { askName = store.displayName.trimmed.isEmpty }
         }
     }
@@ -54,16 +57,39 @@ struct FamilyHomeView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("ZUSAMMEN").font(.caption.bold()).tracking(2).foregroundStyle(Theme.goldDeep)
-                Text(store.familyName.isEmpty ? "Your family" : store.familyName)
-                    .font(.display(34))
-                    .foregroundStyle(Theme.pine)
-                    .fixedSize(horizontal: false, vertical: true)
+                Menu {
+                    ForEach(store.families) { family in
+                        Button {
+                            Task { await store.switchTo(family) }
+                        } label: {
+                            if family.id == store.currentFamilyID {
+                                Label(family.name.isEmpty ? "Unnamed family" : family.name, systemImage: "checkmark")
+                            } else {
+                                Text(family.name.isEmpty ? "Unnamed family" : family.name)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Start another family") { startingFamily = true }
+                    Text("To join another family, open the invite link they send you.")
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(store.familyTitle)
+                            .font(.display(34))
+                            .foregroundStyle(Theme.pine)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.down")
+                            .font(.headline.bold())
+                            .foregroundStyle(Theme.pine.opacity(0.7))
+                    }
+                }
+                .accessibilityLabel("\(store.familyTitle). Switch family")
                 Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
             }
             Spacer()
             Button { showingProfile = true } label: {
-                Avatar(name: store.displayName.isEmpty ? "?" : store.displayName, size: 46)
+                Avatar(name: store.displayName.isEmpty ? "?" : store.displayName, userID: store.myID, size: 46)
             }
             .accessibilityLabel("Your profile and family settings")
         }
@@ -175,7 +201,7 @@ struct RecipeCard: View {
                 }
             Text(recipe.title).font(.heading(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(2)
             HStack(spacing: 6) {
-                Avatar(name: recipe.cookName, size: 20)
+                Avatar(name: recipe.cookName, userID: recipe.cookID, size: 20)
                 Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: 0)
                 if !clips.isEmpty {
@@ -225,16 +251,34 @@ struct ProfileSheet: View {
     @State private var family = ""
     @State private var saving = false
     @State private var error: String?
+    @State private var takingPhoto = false
+    @State private var choosingPhoto = false
+    @State private var photoItem: PhotosPickerItem?
+    @ObservedObject private var photos = MemberPhotos.shared
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack {
-                        Spacer()
-                        Avatar(name: name.isEmpty ? "?" : name, size: 92, ring: Theme.gold)
-                        Spacer()
+                    VStack(spacing: 10) {
+                        Avatar(name: name.isEmpty ? "?" : name, userID: store.myID, size: 112, ring: Theme.gold)
+                        Menu {
+                            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                Button("Take a photo") { takingPhoto = true }
+                            }
+                            Button("Choose a photo") { choosingPhoto = true }
+                            if photos.mine != nil {
+                                Button("Remove photo", role: .destructive) { Task { await setPhoto(nil) } }
+                            }
+                        } label: {
+                            Text(photos.mine == nil ? "Add a photo" : "Change photo")
+                                .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                .padding(.horizontal, 16).frame(minHeight: 44)
+                                .background(Theme.paper, in: Capsule())
+                                .overlay(Capsule().stroke(Theme.line))
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                     field("Your name", text: $name, hint: "Shown on every recipe and video you share.")
                     if store.isOwner {
                         field("Family name", text: $family, hint: "You started this family, so you can rename it.")
@@ -275,8 +319,33 @@ struct ProfileSheet: View {
             }
             .onAppear {
                 name = store.displayName
-                family = store.familyName
+                family = store.familyName.isEmpty ? store.familyTitle : store.familyName
             }
+            .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
+            .onChange(of: photoItem) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        await setPhoto(MediaTools.squareJPEG(image))
+                    }
+                    photoItem = nil
+                }
+            }
+            .fullScreenCover(isPresented: $takingPhoto) {
+                PhotoCamera { image in
+                    takingPhoto = false
+                    if let image { Task { await setPhoto(MediaTools.squareJPEG(image)) } }
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
+
+    private func setPhoto(_ jpeg: Data?) async {
+        do {
+            try await store.setMyPhoto(jpeg)
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -312,6 +381,47 @@ struct ProfileSheet: View {
         } catch {
             self.error = CloudStore.friendly(error)
         }
+    }
+}
+
+/// Starting a second family, for example your spouse's side.
+struct NewFamilySheet: View {
+    @EnvironmentObject private var store: CloudStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Start another family").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.pine)
+            Text("For another side of the family, like your in-laws. Each family has its own recipes, videos and people.")
+                .foregroundStyle(Theme.muted)
+            TextField("For example, The Hale Family", text: $name)
+                .padding(16)
+                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            if let error { Text(error).foregroundStyle(Theme.hearth) }
+            Spacer()
+            Button {
+                Task {
+                    working = true
+                    defer { working = false }
+                    do {
+                        try await store.startFamily(named: name.trimmed)
+                        dismiss()
+                    } catch {
+                        self.error = CloudStore.friendly(error)
+                    }
+                }
+            } label: {
+                if working { ProgressView().tint(.white) } else { Text("Start this family") }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(name.trimmed.isEmpty || working)
+            Button("Cancel") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .padding(24)
+        .background(Theme.cream)
     }
 }
 

@@ -67,14 +67,19 @@ struct StartFamilyView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your name").font(.subheadline.bold())
-                    TextField("How your family knows you, like Grandma Ruth", text: $yourName)
+                    TextField("Your first and last name", text: $yourName)
                         .textContentType(.name)
+                        .onChange(of: yourName) { old, new in
+                            if familyName.isEmpty || familyName == Rules.defaultFamilyName(for: old) {
+                                familyName = Rules.defaultFamilyName(for: new)
+                            }
+                        }
                         .padding(14)
                         .background(.white, in: RoundedRectangle(cornerRadius: 12))
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Family name").font(.subheadline.bold())
-                    TextField("For example, The Hale kitchen", text: $familyName)
+                    TextField("For example, The Hale Family", text: $familyName)
                         .padding(14)
                         .background(.white, in: RoundedRectangle(cornerRadius: 12))
                     Text("Only people you invite can see anything in it.")

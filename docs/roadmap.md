@@ -17,6 +17,13 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next build adds web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
 
+### Added 2026-12-01, evening (approved by Graham in Zusammen Product)
+
+- **Story, several families:** As someone with more than one family (my own, my in-laws), I want to switch between them and start another, so that each side keeps its own recipes and people.
+  - Tapping the family name lists every family I belong to and switches between them; "Start another family" makes a new one; joining is by invite link.
+- **Story, family title:** As a family member, I want the home screen to say "The DeNoyer Family", so that it's about us, not the app. Default comes from the founder's last name; the founder can rename it.
+- **Story, profile picture:** As a family member, I want to take or choose a profile picture, so that the family sees my face on my recipes and videos. Needs the `Member` record type in Production (Graham's go).
+
 ### Added 2026-12-01 (approved by Graham in Zusammen Product)
 
 - **Story, import from a website:** As a family member, I want to paste a recipe's web address and have the title, ingredients and steps filled in, so that I don't retype recipes I found online.
