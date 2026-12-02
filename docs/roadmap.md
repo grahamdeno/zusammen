@@ -22,6 +22,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - **Story, several families:** As someone with more than one family (my own, my in-laws), I want to switch between them and start another, so that each side keeps its own recipes and people.
   - Tapping the family name lists every family I belong to and switches between them; "Start another family" makes a new one; joining is by invite link.
 - **Story, family title:** As a family member, I want the home screen to say "The DeNoyer Family", so that it's about us, not the app. Default comes from the founder's last name; the founder can rename it.
+- **Story, food categories and shelves:** As a family member, I want to browse by category (Breakfast, Mains, Soups, Salads, Sides, Breads, Desserts, Drinks) and see "New in the family" and "Most talked about" rows, so that a growing family cookbook stays easy to explore. Categories are worked out on the phone from the recipe name and ingredients; nothing is stored.
 - **Story, profile picture:** As a family member, I want to take or choose a profile picture, so that the family sees my face on my recipes and videos. Needs the `Member` record type in Production (Graham's go).
 
 ### Added 2026-12-01 (approved by Graham in Zusammen Product)

@@ -65,6 +65,20 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(Rules.defaultFamilyName(for: ""), "Your family")
     }
 
+    func testFoodCategory() {
+        func r(_ title: String, _ ingredients: [String] = []) -> Recipe {
+            Recipe(id: title, title: title, story: "", ingredients: ingredients, cookName: "A", cookID: "a", cardPhoto: nil, created: .distantPast)
+        }
+        XCTAssertEqual(FoodCategory.of(r("Tuna Salad")), .salads)
+        XCTAssertEqual(FoodCategory.of(r("Grandma's Potato Salad")), .salads)
+        XCTAssertEqual(FoodCategory.of(r("Chicken Noodle Soup")), .soups)
+        XCTAssertEqual(FoodCategory.of(r("Banana Bread")), .breads)
+        XCTAssertEqual(FoodCategory.of(r("Sunday Pot Roast")), .mains)
+        XCTAssertEqual(FoodCategory.of(r("Pecan Pie")), .desserts)
+        XCTAssertEqual(FoodCategory.of(r("Aunt June's Special", ["2 cups flour", "1 cup sugar", "cake pan"])), .desserts)
+        XCTAssertEqual(FoodCategory.of(r("The thing Dad makes")), .favorites)
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

@@ -9,6 +9,7 @@ struct FamilyHomeView: View {
     @State private var showingProfile = false
     @State private var askName = false
     @State private var cook: String?
+    @State private var category: FoodCategory?
     @State private var path = NavigationPath()
     @State private var startingFamily = false
 
@@ -19,9 +20,24 @@ struct FamilyHomeView: View {
     private var cooks: [(cook: String, recipes: [Recipe])] { Rules.byCook(store.recipes) }
 
     private var shown: [Recipe] {
-        let all = store.recipes.sorted { $0.created > $1.created }
-        guard let cook else { return all }
-        return all.filter { $0.cookName == cook }
+        store.recipes.sorted { $0.created > $1.created }.filter { recipe in
+            (cook == nil || recipe.cookName == cook) && (category == nil || FoodCategory.of(recipe) == category)
+        }
+    }
+
+    private var categories: [FoodCategory] {
+        let present = Set(store.recipes.map(FoodCategory.of))
+        return FoodCategory.allCases.filter { present.contains($0) }
+    }
+
+    private func videoCount(_ recipe: Recipe) -> Int { store.clips.filter { $0.recipeID == recipe.id }.count }
+
+    private var talkedAbout: [Recipe] {
+        store.recipes.filter { videoCount($0) > 0 }.sorted { videoCount($0) > videoCount($1) }.prefix(8).map { $0 }
+    }
+
+    private var newest: [Recipe] {
+        Array(store.recipes.sorted { $0.created > $1.created }.prefix(8))
     }
 
     var body: some View {
@@ -31,6 +47,11 @@ struct FamilyHomeView: View {
                     header
                     if !waiting.isEmpty { questionsCard }
                     if !cooks.isEmpty { cooksRow }
+                    if store.recipes.count >= 3, cook == nil, category == nil {
+                        carousel("New in the family", recipes: newest)
+                        if talkedAbout.count >= 2 { carousel("Most talked about", recipes: talkedAbout) }
+                    }
+                    if categories.count > 1 { categoryTabs }
                     recipesGrid
                 }
                 .padding(.horizontal, 20)
@@ -94,6 +115,15 @@ struct FamilyHomeView: View {
             .accessibilityLabel("Your profile and family settings")
         }
         .padding(.top, 12)
+    }
+
+    private var gridTitle: String {
+        switch (cook, category) {
+        case let (c?, k?): return "\(c)'s \(k.rawValue.lowercased())"
+        case let (c?, nil): return "\(c)'s recipes"
+        case let (nil, k?): return k.rawValue
+        default: return "All recipes"
+        }
     }
 
     private var subtitle: String {
@@ -160,9 +190,57 @@ struct FamilyHomeView: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    /// A sideways row of larger cards, like a magazine shelf.
+    private func carousel(_ title: String, recipes: [Recipe]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.heading(20)).foregroundStyle(Theme.ink)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 14) {
+                    ForEach(recipes) { recipe in
+                        NavigationLink(value: recipe) {
+                            RecipeCard(recipe: recipe, imageHeight: 190).frame(width: 230)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .padding(.horizontal, -20)
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+        }
+    }
+
+    /// Food categories as tabs. Each recipe's category comes from its name and ingredients.
+    private var categoryTabs: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                categoryTab(nil, label: "All")
+                ForEach(categories) { categoryTab($0, label: $0.rawValue) }
+            }
+        }
+        .padding(.horizontal, -20)
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+    }
+
+    private func categoryTab(_ value: FoodCategory?, label: String) -> some View {
+        let selected = category == value
+        return Button { category = value } label: {
+            Text(label)
+                .font(.subheadline.weight(selected ? .bold : .medium))
+                .foregroundStyle(selected ? .white : Theme.pine)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 40)
+                .background(selected ? Theme.pine : Theme.paper, in: Capsule())
+                .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private var recipesGrid: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(cook.map { "\($0)'s recipes" } ?? "Family recipes").font(.heading(20)).foregroundStyle(Theme.ink)
+            Text(gridTitle).font(.heading(20)).foregroundStyle(Theme.ink)
             if shown.isEmpty {
                 VStack(spacing: 10) {
                     AppMark().frame(width: 64, height: 64)
@@ -187,13 +265,14 @@ struct FamilyHomeView: View {
 struct RecipeCard: View {
     @EnvironmentObject private var store: CloudStore
     let recipe: Recipe
+    var imageHeight: CGFloat = 150
 
     var body: some View {
         let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         VStack(alignment: .leading, spacing: 8) {
             RecipeImage(photo: recipe.cardPhoto, video: clips.first(where: { $0.video != nil })?.video)
-                .frame(height: 150)
+                .frame(height: imageHeight)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 20))
                 .overlay(alignment: .topLeading) {

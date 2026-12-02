@@ -32,6 +32,40 @@ struct Clip: Identifiable, Hashable {
     var created: Date
 }
 
+/// Food categories, worked out on the phone from a recipe's title (then its ingredients). No data is stored.
+enum FoodCategory: String, CaseIterable, Identifiable {
+    case breakfast = "Breakfast", mains = "Mains", soups = "Soups", salads = "Salads", sides = "Sides",
+         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Favorites"
+    var id: String { rawValue }
+
+    var keywords: [String] {
+        switch self {
+        case .breakfast: return ["pancake", "waffle", "omelet", "omelette", "breakfast", "granola", "oatmeal", "french toast", "frittata", "quiche", "hash brown"]
+        case .soups: return ["soup", "stew", "chili", "chowder", "gumbo", "bisque", "broth", "pho"]
+        case .salads: return ["salad", "slaw"]
+        case .desserts: return ["cake", "pie", "cookie", "brownie", "pudding", "ice cream", "tart", "fudge", "crumble", "cobbler", "cheesecake", "dessert", "candy", "frosting"]
+        case .breads: return ["bread", "biscuit", "roll", "muffin", "scone", "loaf", "bagel", "cornbread", "pretzel"]
+        case .drinks: return ["punch", "lemonade", "cocktail", "smoothie", "tea", "cider", "eggnog", "coffee"]
+        case .sides: return ["potato", "beans", "rice", "mac and cheese", "gravy", "stuffing", "dressing", "casserole", "vegetables", "corn", "greens", "dip"]
+        case .mains: return ["roast", "chicken", "beef", "pork", "fish", "salmon", "shrimp", "pasta", "lasagna", "meatloaf", "brisket", "taco", "burger", "steak", "ham", "turkey", "sandwich", "pizza", "curry", "noodle"]
+        case .favorites: return []
+        }
+    }
+
+    /// Order matters: "potato salad" is a salad, "chicken soup" is a soup, "banana bread" is a bread.
+    static let checkOrder: [FoodCategory] = [.desserts, .breakfast, .soups, .salads, .breads, .drinks, .sides, .mains]
+
+    static func of(_ recipe: Recipe) -> FoodCategory {
+        func find(in text: String) -> FoodCategory? {
+            let t = " " + text.lowercased() + " "
+            return checkOrder.first { category in
+                category.keywords.contains { t.range(of: "\\b" + $0 + "(s|es)?\\b", options: .regularExpression) != nil }
+            }
+        }
+        return find(in: recipe.title) ?? find(in: recipe.ingredients.joined(separator: " ")) ?? .favorites
+    }
+}
+
 /// Plain rules the views use. Kept free of CloudKit so they can be unit tested.
 enum Rules {
     /// Splits a block of text into trimmed, non-empty lines, dropping list markers like "1.", "-" or "•".
