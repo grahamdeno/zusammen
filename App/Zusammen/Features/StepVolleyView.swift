@@ -375,7 +375,7 @@ struct StepVolleyView: View {
             let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
             error = nil
             if let prepared, let clipID {
-                Task { await caption(clipID: clipID, video: prepared) }
+                Task { await makeCaptions(clipID: clipID, video: prepared) }
             }
         } catch {
             self.error = CloudStore.friendly(error)
@@ -383,7 +383,7 @@ struct StepVolleyView: View {
     }
 
     /// Captions on the phone, then, for the cook, an offer of clearer wording for the step.
-    private func caption(clipID: String, video: URL) async {
+    private func makeCaptions(clipID: String, video: URL) async {
         guard let transcript = await Transcriber.transcribe(video) else { return }
         await store.setTranscript(clipID: clipID, text: transcript)
         if iAmCook, Transcriber.canDraftDirections,
