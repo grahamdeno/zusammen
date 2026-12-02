@@ -79,6 +79,22 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(FoodCategory.of(r("The thing Dad makes")), .favorites)
     }
 
+    func testShoppingQuantities() {
+        XCTAssertEqual(Rules.quantity("1 1/2"), 1.5)
+        XCTAssertEqual(Rules.quantity("½"), 0.5)
+        XCTAssertEqual(Rules.quantity("1½"), 1.5)
+        XCTAssertEqual(Rules.quantity("2-3"), 3)
+        XCTAssertNil(Rules.quantity(""))
+        XCTAssertEqual(Rules.format(1.5), "1½")
+        XCTAssertEqual(Rules.format(1.0 / 3), "⅓")
+        XCTAssertEqual(Rules.format(2), "2")
+    }
+
+    func testShoppingMerge() {
+        let list = Rules.merge(["1 cup sugar", "1/2 cup sugar", "2 tbsp sugar", "1 can tuna, drained", "1 can tuna", "Salt to taste", "salt"])
+        XCTAssertEqual(list.map(Rules.describe), ["1½ cup sugar", "2 tbsp sugar", "2 can tuna", "salt to taste", "salt"])
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

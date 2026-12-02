@@ -32,6 +32,7 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: "Zusammen uses the camera to record videos about a recipe step for your family."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Zusammen records sound with the videos you send your family."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Zusammen turns what's said in a video into captions, on this iPhone."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Zusammen lets you pick a photo of a recipe card or a video you already recorded."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

@@ -9,8 +9,11 @@ struct CookAlongView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let recipe: Recipe
+    /// Set when following someone else's cook; their current step is where this opens.
+    var following: CookSession? = nil
 
     @State private var current = 0
+    @State private var sessionID: String?
     @State private var openStep: Step?
     @State private var timerEnd: Date?
     @State private var timerLabel = ""
@@ -51,7 +54,7 @@ struct CookAlongView: View {
                 }
             }
             .background(Theme.cream)
-            .navigationTitle(recipe.title)
+            .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
@@ -64,8 +67,21 @@ struct CookAlongView: View {
             .safeAreaInset(edge: .bottom) { controls }
             .sheet(isPresented: $showIngredients) { ingredientsSheet }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            if let following {
+                current = Rules.clampStep(following.step - 1, count: steps.count)
+            } else {
+                Task { sessionID = await store.startCooking(recipe) }
+            }
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
+        }
+        .onChange(of: current) { _, index in
+            if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: index + 1) } }
+        }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
         }

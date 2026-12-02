@@ -12,6 +12,9 @@ struct FamilyHomeView: View {
     @State private var category: FoodCategory?
     @State private var path = NavigationPath()
     @State private var startingFamily = false
+    @State private var showingList = false
+    @State private var following: CookSession?
+    @ObservedObject private var shopping = ShoppingList.shared
 
     private var waiting: [Step] {
         Rules.waitingSteps(recipes: store.recipes, steps: store.steps, clips: store.clips, myID: store.myID)
@@ -46,6 +49,24 @@ struct FamilyHomeView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     header
                     if !waiting.isEmpty { questionsCard }
+                    ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
+                        if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
+                            Button { following = session } label: {
+                                HStack(spacing: 12) {
+                                    Avatar(name: session.cookName, userID: session.cookID, size: 40, ring: Theme.gold)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(session.cookName) is cooking \(recipe.title)").font(.headline).foregroundStyle(Theme.ink)
+                                        Text("Step \(session.step) · tap to follow along").font(.subheadline).foregroundStyle(Theme.muted)
+                                    }
+                                    Spacer()
+                                }
+                                .padding(14)
+                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.gold.opacity(0.6)))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                     if !cooks.isEmpty { cooksRow }
                     if store.recipes.count >= 3, cook == nil, category == nil {
                         carousel("New in the family", recipes: newest)
@@ -71,6 +92,12 @@ struct FamilyHomeView: View {
             .sheet(isPresented: $showingProfile) { ProfileSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
             .sheet(isPresented: $startingFamily) { NewFamilySheet() }
+            .sheet(isPresented: $showingList) { ShoppingView() }
+            .fullScreenCover(item: $following) { session in
+                if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
+                    CookAlongView(recipe: recipe, following: session).environmentObject(store)
+                }
+            }
             .onAppear { askName = store.displayName.trimmed.isEmpty }
         }
     }
@@ -109,6 +136,20 @@ struct FamilyHomeView: View {
                 Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
             }
             Spacer()
+            Button { showingList = true } label: {
+                ZStack(alignment: .topTrailing) {
+                    Circle().fill(Theme.paper).frame(width: 46, height: 46)
+                        .overlay(Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine))
+                        .overlay(Circle().stroke(Theme.line))
+                    let open = shopping.items.filter { !$0.checked }.count
+                    if open > 0 {
+                        Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .background(Theme.hearth, in: Capsule())
+                    }
+                }
+            }
+            .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
             Button { showingProfile = true } label: {
                 Avatar(name: store.displayName.isEmpty ? "?" : store.displayName, userID: store.myID, size: 46)
             }
@@ -334,6 +375,10 @@ struct ProfileSheet: View {
     @State private var choosingPhoto = false
     @State private var photoItem: PhotosPickerItem?
     @ObservedObject private var photos = MemberPhotos.shared
+    @ObservedObject private var blocked = BlockList.shared
+    @State private var confirmDelete = false
+    @State private var closeMine = false
+    @State private var deleting = false
 
     var body: some View {
         NavigationStack {
@@ -380,6 +425,35 @@ struct ProfileSheet: View {
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
 
+                    if !blocked.ids.isEmpty {
+                        HStack {
+                            Text(blocked.ids.count == 1 ? "1 person blocked" : "\(blocked.ids.count) people blocked")
+                                .font(.subheadline)
+                            Spacer()
+                            Button("Unblock all") {
+                                blocked.ids.forEach { blocked.remove($0) }
+                                Task { try? await store.refresh() }
+                            }
+                            .font(.subheadline.bold()).frame(minHeight: 44)
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Delete everything").font(.heading(18)).foregroundStyle(Theme.hearth)
+                        Text("Removes every recipe, photo, question and video you've added, in every family, and takes you out of the families you joined.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                        if store.families.contains(where: \.isOwner) {
+                            Toggle("Also close the families I started (removes them for everyone)", isOn: $closeMine)
+                                .font(.callout).tint(Theme.hearth)
+                        }
+                        Button(role: .destructive) { confirmDelete = true } label: {
+                            if deleting { ProgressView() } else { Text("Delete everything") }
+                        }
+                        .font(.headline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+
                     if let error { Text(error).foregroundStyle(Theme.hearth) }
                 }
                 .padding(20)
@@ -399,6 +473,18 @@ struct ProfileSheet: View {
             .onAppear {
                 name = store.displayName
                 family = store.familyName.isEmpty ? store.familyTitle : store.familyName
+            }
+            .confirmationDialog("Delete everything you've added?", isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button("Delete everything", role: .destructive) {
+                    Task {
+                        deleting = true
+                        defer { deleting = false }
+                        do { try await store.deleteEverything(closeMyFamilies: closeMine); dismiss() }
+                        catch { self.error = CloudStore.friendly(error) }
+                    }
+                }
+            } message: {
+                Text(closeMine ? "This can't be undone. Families you started will be closed for everyone." : "This can't be undone.")
             }
             .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) { _, item in

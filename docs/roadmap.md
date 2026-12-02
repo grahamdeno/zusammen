@@ -17,6 +17,15 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next build adds web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
 
+### Added 2026-12-02 (1.0 spec features, under Graham's exception)
+
+- **Plan and shop:** "Add to shopping list" on a recipe with when you're cooking it; a list where the same item in the same unit adds up and different units stay separate; check off, add your own items, clear. Kept on the phone for now.
+- **Safety (App Review 1.2 and 5.1.1(v)):** Report (email draft, nothing attached), Block a person (hidden everywhere on this phone), Delete everything (my content in every family, leave joined families, optionally close families I started).
+- **Ask the Cook controls:** pin "Watch this first", hide a question, turn questions off for a recipe.
+- **Cook along:** "Cook this" posts a quiet note the family sees on home; they can follow along at the cook's step.
+- **Captions and clearer directions:** clips are transcribed on the phone into captions; the cook is offered a clearer wording of the step drafted on the phone (Apple Intelligence), and nothing changes unless they save it.
+- These need the December schema update (docs/cloudkit-schema.md), except plan and shop and safety.
+
 ### Added 2026-12-01, evening (approved by Graham in Zusammen Product)
 
 - **Story, several families:** As someone with more than one family (my own, my in-laws), I want to switch between them and start another, so that each side keeps its own recipes and people.

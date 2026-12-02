@@ -83,8 +83,15 @@ struct StepVolleyView: View {
     @State private var confirmDelete: Clip?
     @State private var sending = false
     @State private var error: String?
+    @State private var showCaptions = true
+    @State private var suggestion: String?
 
-    private var clips: [Clip] { Rules.volley(store.clips, stepID: step.id) }
+    /// Hidden clips stay visible to the cook and to whoever posted them.
+    private var clips: [Clip] {
+        Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || $0.authorID == store.myID }
+    }
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
+    private var canPost: Bool { iAmCook || !live.questionsOff }
     private var iAmCook: Bool { recipe.cookID == store.myID }
     private var current: Clip? { clips.indices.contains(index) ? clips[index] : nil }
     private var audience: String { "Everyone in \(store.familyTitle)" }
@@ -136,6 +143,12 @@ struct StepVolleyView: View {
                 Task { try? await store.updateCaption(clip, to: text) }
             } onCancel: { editing = nil }
         }
+        .sheet(item: Binding(get: { suggestion.map(SuggestionBox.init) }, set: { if $0 == nil { suggestion = nil } })) { box in
+            DirectionsSuggestionSheet(current: step.text, suggested: box.text) { text in
+                suggestion = nil
+                act { try await store.updateStepText(step, to: text, recipe: live) }
+            } onDismiss: { suggestion = nil }
+        }
         .confirmationDialog("Delete this video?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
                 if let clip = confirmDelete { Task { try? await store.deleteClip(clip) } }
@@ -150,6 +163,21 @@ struct StepVolleyView: View {
         ZStack {
             if clip.video != nil {
                 PlayerLayerView(player: playback.player).ignoresSafeArea()
+                if showCaptions, !clip.transcript.isEmpty {
+                    VStack {
+                        Spacer()
+                        Text(clip.transcript)
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(4)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 230)
+                    }
+                    .accessibilityHidden(true)
+                }
             } else {
                 LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
                 Text("“\(clip.caption)”")
@@ -167,7 +195,7 @@ struct StepVolleyView: View {
             .padding(.vertical, 140)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(clip.authorName) \(clip.authorID == recipe.cookID ? "answered" : "asked"). \(clip.caption)")
+        .accessibilityLabel("\(clip.authorName) \(clip.authorID == recipe.cookID ? "answered" : "asked"). \(clip.caption) \(clip.transcript)")
         .accessibilityAction(named: "Next") { show(index + 1) }
         .accessibilityAction(named: "Previous") { show(index - 1) }
         .accessibilityAction(named: "Play or pause") { playback.toggle() }
@@ -239,14 +267,30 @@ struct StepVolleyView: View {
                     }
                     Spacer()
                     Text("\(index + 1) of \(clips.count)").font(.caption.bold()).opacity(0.85)
-                    if clip.authorID == store.myID {
-                        Menu {
+                    Menu {
+                        if clip.authorID == store.myID {
                             Button(clip.video == nil ? "Edit note" : "Edit caption") { editing = clip }
                             Button("Delete", role: .destructive) { confirmDelete = clip }
-                        } label: {
-                            Text("Edit").font(.headline).frame(minWidth: 44, minHeight: 44)
                         }
+                        if iAmCook {
+                            Button(clip.pinned ? "Unpin" : "Pin as Watch this first") { act { try await store.pin(clip, recipe: live) } }
+                            Button(clip.hidden ? "Show on this step" : "Hide from this step") { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
+                        }
+                        if clip.video != nil, !clip.transcript.isEmpty {
+                            Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }
+                        }
+                        if clip.authorID != store.myID {
+                            Button("Report") { Report.compose(what: "a video on \(live.title), step \(step.position)", by: clip.authorName, in: store.familyTitle) }
+                            Button("Block \(clip.authorName)", role: .destructive) { Task { await store.block(clip.authorID) } }
+                        }
+                    } label: {
+                        Text("More").font(.headline).frame(minWidth: 44, minHeight: 44)
                     }
+                }
+                HStack(spacing: 6) {
+                    if clip.pinned { Tag(text: "Watch this first", color: Theme.goldDeep) }
+                    if clip.hidden { Tag(text: "Hidden from the family", color: Theme.muted) }
+                    Spacer(minLength: 0)
                 }
                 if clip.video != nil, !clip.caption.isEmpty {
                     Text(clip.caption).font(.body).frame(maxWidth: .infinity, alignment: .leading)
@@ -257,8 +301,12 @@ struct StepVolleyView: View {
                 Text(error).font(.footnote).foregroundStyle(Theme.gold)
             }
 
+            if !canPost {
+                Text("\(live.cookName) has turned questions off for this recipe.").font(.footnote).opacity(0.9)
+            }
             HStack(alignment: .center) {
                 Button("Write") { writing = true }
+                    .disabled(!canPost)
                     .font(.headline).frame(width: 72, height: 44)
                     .background(.white.opacity(0.15), in: Capsule())
                 Spacer()
@@ -270,6 +318,8 @@ struct StepVolleyView: View {
                             playback.pause()
                             recording = true
                         }
+                        .disabled(!canPost)
+                        .opacity(canPost ? 1 : 0.4)
                         .accessibilityLabel("\(replyTitle) with a video")
                     }
                     Text(sending ? "Sending…" : replyTitle).font(.caption.bold())
@@ -303,7 +353,8 @@ struct StepVolleyView: View {
             if index < clips.count - 1 { show(index + 1) }
         }
         let firstNew = clips.firstIndex { $0.authorID != store.myID && !WatchLog.isWatched($0.id) }
-        show(firstNew ?? 0)
+        let pinned = clips.firstIndex { $0.pinned }
+        show(firstNew ?? pinned ?? 0)
         started = true
     }
 
@@ -321,12 +372,75 @@ struct StepVolleyView: View {
         do {
             var prepared: URL?
             if let video { prepared = try await MediaTools.prepareClip(video) }
-            try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
+            let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
             error = nil
+            if let prepared, let clipID {
+                Task { await caption(clipID: clipID, video: prepared) }
+            }
         } catch {
             self.error = CloudStore.friendly(error)
         }
     }
+
+    /// Captions on the phone, then, for the cook, an offer of clearer wording for the step.
+    private func caption(clipID: String, video: URL) async {
+        guard let transcript = await Transcriber.transcribe(video) else { return }
+        await store.setTranscript(clipID: clipID, text: transcript)
+        if iAmCook, Transcriber.canDraftDirections,
+           let draft = await Transcriber.draftDirections(step: step.text, transcript: transcript) {
+            playback.pause()
+            suggestion = draft
+        }
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            do { try await work(); error = nil } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// The cook sees the step as it is and a clearer version drafted from what they said, and decides.
+struct DirectionsSuggestionSheet: View {
+    let current: String
+    @State var suggested: String
+    let onAccept: (String) -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("From what you said in your video, this step could say more. Nothing changes unless you save it.")
+                        .foregroundStyle(Theme.muted)
+                    Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                    Text(current).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+                    TextField("Suggested wording", text: $suggested, axis: .vertical)
+                        .lineLimit(3...10)
+                        .padding(14)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    Text("Drafted on this iPhone. Nothing was sent anywhere.").font(.footnote).foregroundStyle(Theme.muted)
+                }
+                .padding(20)
+            }
+            .background(Theme.cream)
+            .navigationTitle("Clearer directions?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Not now") { onDismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onAccept(suggested.trimmed) }.disabled(suggested.trimmed.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct SuggestionBox: Identifiable {
+    let text: String
+    var id: String { text }
 }
 
 /// Writing or editing a short note or caption.

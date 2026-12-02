@@ -10,6 +10,9 @@ struct Recipe: Identifiable, Hashable {
     var cookID: String
     var cardPhoto: URL?
     var created: Date
+    var questionsOff = false
+    var sourceURL = ""
+    var adaptedFrom = ""
 }
 
 /// One numbered step of a recipe.
@@ -30,6 +33,23 @@ struct Clip: Identifiable, Hashable {
     var caption: String
     var video: URL?
     var created: Date
+    var pinned = false
+    var hidden = false
+    var transcript = ""
+}
+
+/// Someone in the family saying "I'm cooking this", so others can follow along.
+struct CookSession: Identifiable, Hashable {
+    var id: String
+    var recipeID: String
+    var cookID: String
+    var cookName: String
+    var step: Int
+    var done: Bool
+    var updated: Date
+
+    /// A cook that's finished, or hasn't moved in six hours, no longer shows.
+    var isActive: Bool { !done && updated.timeIntervalSinceNow > -6 * 3600 }
 }
 
 /// Food categories, worked out on the phone from a recipe's title (then its ingredients). No data is stored.
@@ -207,6 +227,94 @@ enum Rules {
         if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
         if let first = parts.first { return "\(first)'s family" }
         return "Your family"
+    }
+
+    // MARK: Shopping
+
+    /// A number from an amount like "1 1/2", "½", "2-3" (the larger) or "1/3".
+    static func quantity(_ amount: String) -> Double? {
+        let glyphs: [Character: Double] = ["½": 0.5, "⅓": 1.0 / 3, "⅔": 2.0 / 3, "¼": 0.25, "¾": 0.75, "⅛": 0.125]
+        var total = 0.0, found = false
+        let cleaned = amount.replacingOccurrences(of: "–", with: "-")
+        let piece = cleaned.split(separator: "-").last.map(String.init) ?? cleaned
+        for token in piece.split(separator: " ") {
+            var t = String(token)
+            if let last = t.last, let g = glyphs[last] {
+                total += g; found = true; t.removeLast()
+            }
+            if t.isEmpty { continue }
+            if t.contains("/") {
+                let parts = t.split(separator: "/").compactMap { Double($0) }
+                if parts.count == 2, parts[1] != 0 { total += parts[0] / parts[1]; found = true }
+            } else if let n = Double(t) {
+                total += n; found = true
+            }
+        }
+        return found ? total : nil
+    }
+
+    /// Writes a quantity the way a cook would: 1½, ⅓, 2.
+    static func format(_ value: Double) -> String {
+        let whole = Int(value)
+        let rest = value - Double(whole)
+        let glyphs: [(Double, String)] = [(0.125, "⅛"), (0.25, "¼"), (1.0 / 3, "⅓"), (0.5, "½"), (2.0 / 3, "⅔"), (0.75, "¾")]
+        if rest < 0.04 { return "\(whole)" }
+        if rest > 0.96 { return "\(whole + 1)" }
+        if let g = glyphs.first(where: { abs($0.0 - rest) < 0.04 }) { return (whole > 0 ? "\(whole)" : "") + g.1 }
+        return String(format: "%.1f", value)
+    }
+
+    private static let unitNames: [String: String] = [
+        "cup": "cup", "cups": "cup", "c": "cup", "tbsp": "tbsp", "tablespoon": "tbsp", "tablespoons": "tbsp", "tbs": "tbsp",
+        "tsp": "tsp", "teaspoon": "tsp", "teaspoons": "tsp", "oz": "oz", "ounce": "oz", "ounces": "oz", "lb": "lb",
+        "lbs": "lb", "pound": "lb", "pounds": "lb", "g": "g", "gram": "g", "grams": "g", "kg": "kg", "ml": "ml", "l": "l",
+        "can": "can", "cans": "can", "clove": "clove", "cloves": "clove", "stick": "stick", "sticks": "stick",
+        "slice": "slice", "slices": "slice", "pinch": "pinch", "dash": "dash", "jar": "jar", "package": "package", "bunch": "bunch",
+    ]
+
+    /// One shopping line read from an ingredient: how much, in what unit, of what.
+    struct Ingredient: Equatable {
+        var quantity: Double?
+        var unit: String
+        var name: String
+        var key: String { name + "|" + unit }
+    }
+
+    static func parseIngredient(_ line: String) -> Ingredient {
+        let parts = splitAmount(line)
+        var amountTokens = parts.amount.split(separator: " ").map(String.init)
+        var unit = ""
+        if let last = amountTokens.last, let u = unitNames[last.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))] {
+            unit = u
+            amountTokens.removeLast()
+        }
+        let name = (parts.item.split(separator: ",").first.map(String.init) ?? parts.item)
+            .replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+            .lowercased()
+        return Ingredient(quantity: quantity(amountTokens.joined(separator: " ")), unit: unit, name: name)
+    }
+
+    /// Adds ingredient lines into a list, merging the same item in the same unit. Different units stay separate lines.
+    static func merge(_ lines: [String], into existing: [Ingredient] = []) -> [Ingredient] {
+        var result = existing
+        for line in lines {
+            let next = parseIngredient(line)
+            guard !next.name.isEmpty else { continue }
+            if let i = result.firstIndex(where: { $0.key == next.key }) {
+                if let a = result[i].quantity, let b = next.quantity { result[i].quantity = a + b }
+                else if result[i].quantity == nil { result[i].quantity = next.quantity }
+            } else {
+                result.append(next)
+            }
+        }
+        return result
+    }
+
+    static func describe(_ item: Ingredient) -> String {
+        var amount = item.quantity.map(format) ?? ""
+        if !item.unit.isEmpty { amount += (amount.isEmpty ? "" : " ") + item.unit }
+        return amount.isEmpty ? item.name : amount + " " + item.name
     }
 
     /// Steps of one recipe in order.

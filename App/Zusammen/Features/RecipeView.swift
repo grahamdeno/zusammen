@@ -15,6 +15,8 @@ struct RecipeView: View {
     @State private var editingRecipe = false
     @State private var checked: Set<String> = []
     @State private var message: String?
+    @State private var planning = false
+    @ObservedObject private var shopping = ShoppingList.shared
 
     /// The latest copy, so edits show straight away.
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
@@ -29,6 +31,11 @@ struct RecipeView: View {
                 VStack(alignment: .leading, spacing: 28) {
                     if !live.story.isEmpty {
                         Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
+                    }
+                    if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }) {
+                        NavigationLink(value: original) {
+                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.hearth)
+                        }
                     }
                     voices
                     if let card = live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
@@ -49,13 +56,25 @@ struct RecipeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    Button(shopping.isPlanned(live) ? "Add to shopping list again" : "Add to shopping list") { planning = true }
                     if isMine {
                         Button("Edit recipe") { editingRecipe = true }
+                        Button(live.questionsOff ? "Turn questions on" : "Turn questions off") {
+                            Task {
+                                do { try await store.setQuestionsOff(!live.questionsOff, recipe: live); message = nil }
+                                catch { message = error.localizedDescription }
+                            }
+                        }
                     } else {
                         Button("Make my version") { Task { await makeMine() } }
                     }
                     if isMine {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
+                    } else {
+                        Button("Report") { Report.compose(what: "the recipe \(live.title)", by: live.cookName, in: store.familyTitle) }
+                        Button("Block \(live.cookName)", role: .destructive) {
+                            Task { await store.block(live.cookID); dismiss() }
+                        }
                     }
                 } label: {
                     Text(isMine ? "Edit" : "More")
@@ -81,6 +100,15 @@ struct RecipeView: View {
             CookAlongView(recipe: live).environmentObject(store)
         }
         .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
+        .sheet(isPresented: $planning) {
+            AddToPlanSheet(recipe: live) { when in
+                planning = false
+                if let when {
+                    shopping.add(live, when: when)
+                    message = "Added to your shopping list for \(when.lowercased())."
+                }
+            }
+        }
         .sheet(isPresented: $showCard) {
             if let card = live.cardPhoto, let image = UIImage(contentsOfFile: card.path) {
                 ScrollView([.vertical, .horizontal]) { Image(uiImage: image) }

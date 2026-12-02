@@ -32,6 +32,25 @@ undone**: fields can be added later but never removed or retyped.
 | | `name` | String | What the family calls this person |
 | | `photo` | Asset | Optional square JPEG profile picture |
 
+### December 2026 update (one deploy, Graham's go)
+
+| Record type | Field | Type | Used for |
+|---|---|---|---|
+| `Member` (new) | `userID`, `name` | String | Profile pictures |
+| | `photo` | Asset | |
+| `CookSession` (new) | `recipe` | Reference | Cook along: "Dad is cooking the pot roast, step 3" |
+| | `cookID`, `cookName` | String | |
+| | `step`, `done` | Int(64) | |
+| `Recipe` (add) | `questionsOff` | Int(64) | The cook turns questions off |
+| | `sourceURL` | String | Imported recipe's web page, kept quietly |
+| | `adaptedFrom` | String | "Make my version" links back to the original |
+| `Clip` (add) | `pinned` | Int(64) | "Watch this first" |
+| | `hidden` | Int(64) | The cook hides a question from the step |
+| | `transcript` | String | Captions, made on the phone |
+
+The app never writes these fields in the same save as the older ones, so everything that worked before keeps working
+until the deploy; the newer features show a plain "needs the next iCloud update" message instead.
+
 `Member` was added on 2026-12-01 for profile pictures. It needs a second deploy to Production (Graham's go); until then
 the app keeps your picture on your own iPhone and explains that the family will see it after the update.
 

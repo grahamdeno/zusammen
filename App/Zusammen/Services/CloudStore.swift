@@ -42,6 +42,7 @@ final class CloudStore: ObservableObject {
     @Published var recipes: [Recipe] = []
     @Published var steps: [Step] = []
     @Published var clips: [Clip] = []
+    @Published var cooking: [CookSession] = []
     @Published var myID = ""
     @Published var displayName: String = UserDefaults.standard.string(forKey: "displayName") ?? "" {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
@@ -148,6 +149,7 @@ final class CloudStore: ObservableObject {
         var newRecipes: [Recipe] = []
         var newSteps: [Step] = []
         var newClips: [Clip] = []
+        var newSessions: [CookSession] = []
         cache = Dictionary(records.map { ($0.recordID.recordName, $0) }, uniquingKeysWith: { a, _ in a })
         for record in records {
             let id = record.recordID.recordName
@@ -169,7 +171,10 @@ final class CloudStore: ObservableObject {
                     cookName: record["cookName"] as? String ?? "Someone",
                     cookID: record["cookID"] as? String ?? "",
                     cardPhoto: keepAsset(record["card"] as? CKAsset, name: id + "-card.jpg"),
-                    created: record.creationDate ?? .distantPast))
+                    created: record.creationDate ?? .distantPast,
+                    questionsOff: (record["questionsOff"] as? Int64 ?? 0) != 0,
+                    sourceURL: record["sourceURL"] as? String ?? "",
+                    adaptedFrom: record["adaptedFrom"] as? String ?? ""))
             case "Step":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSteps.append(Step(
@@ -188,14 +193,29 @@ final class CloudStore: ObservableObject {
                     authorID: record["authorID"] as? String ?? "",
                     caption: record["caption"] as? String ?? "",
                     video: keepAsset(record["video"] as? CKAsset, name: id + ".mp4"),
-                    created: record.creationDate ?? Date()))
+                    created: record.creationDate ?? Date(),
+                    pinned: (record["pinned"] as? Int64 ?? 0) != 0,
+                    hidden: (record["hidden"] as? Int64 ?? 0) != 0,
+                    transcript: record["transcript"] as? String ?? ""))
+            case "CookSession":
+                guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
+                newSessions.append(CookSession(
+                    id: id,
+                    recipeID: recipe.recordID.recordName,
+                    cookID: record["cookID"] as? String ?? "",
+                    cookName: record["cookName"] as? String ?? "Someone",
+                    step: (record["step"] as? Int64).map(Int.init) ?? 1,
+                    done: (record["done"] as? Int64 ?? 0) != 0,
+                    updated: record.modificationDate ?? .distantPast))
             default:
                 continue
             }
         }
-        recipes = newRecipes
+        let blocked = BlockList.shared.ids
+        recipes = newRecipes.filter { !blocked.contains($0.cookID) }
         steps = newSteps
-        clips = newClips
+        clips = newClips.filter { !blocked.contains($0.authorID) }
+        cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
     }
 
     /// CloudKit's downloaded files can be cleared at any time, so keep a copy in the app's caches.
@@ -247,8 +267,10 @@ final class CloudStore: ObservableObject {
 
     // MARK: Writing
 
-    func addRecipe(title: String, story: String, ingredients: [String], steps stepTexts: [String], card: Data?) async throws {
-        guard let db = database, let zoneID else { return }
+    @discardableResult
+    func addRecipe(title: String, story: String, ingredients: [String], steps stepTexts: [String], card: Data?,
+                   sourceURL: String = "", adaptedFrom: String = "") async throws -> String? {
+        guard let db = database, let zoneID else { return nil }
         let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zoneID)
         let recipe = CKRecord(recordType: "Recipe", recordID: recipeID)
         recipe["title"] = title as CKRecordValue
@@ -270,11 +292,19 @@ final class CloudStore: ObservableObject {
             records.append(step)
         }
         _ = try await db.modifyRecords(saving: records, deleting: [])
+        // Newer fields go in a second save, so adding a recipe still works on an iCloud schema that lacks them.
+        if !sourceURL.isEmpty || !adaptedFrom.isEmpty {
+            if !sourceURL.isEmpty { recipe["sourceURL"] = sourceURL as CKRecordValue }
+            if !adaptedFrom.isEmpty { recipe["adaptedFrom"] = adaptedFrom as CKRecordValue }
+            _ = try? await db.modifyRecords(saving: [recipe], deleting: [], savePolicy: .changedKeys)
+        }
         try await refresh()
+        return recipeID.recordName
     }
 
-    func addClip(recipeID: String, stepID: String, video: URL?, caption: String) async throws {
-        guard let db = database, let zoneID else { return }
+    @discardableResult
+    func addClip(recipeID: String, stepID: String, video: URL?, caption: String) async throws -> String? {
+        guard let db = database, let zoneID else { return nil }
         let clip = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: "clip-" + UUID().uuidString, zoneID: zoneID))
         clip["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipeID, zoneID: zoneID), action: .deleteSelf)
         clip["step"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: stepID, zoneID: zoneID), action: .deleteSelf)
@@ -286,6 +316,7 @@ final class CloudStore: ObservableObject {
         }
         _ = try await db.modifyRecords(saving: [clip], deleting: [])
         try await refresh()
+        return clip.recordID.recordName
     }
 
     /// Only the cook can delete a recipe; its steps and videos go with it.
@@ -440,7 +471,7 @@ final class CloudStore: ObservableObject {
                             story: recipe.story.isEmpty ? origin : origin + "\n\n" + recipe.story,
                             ingredients: recipe.ingredients,
                             steps: Rules.steps(steps, recipeID: recipe.id).map(\.text),
-                            card: nil)
+                            card: nil, adaptedFrom: recipe.id)
     }
 
     func updateCaption(_ clip: Clip, to caption: String) async throws {
@@ -452,6 +483,132 @@ final class CloudStore: ObservableObject {
     func deleteClip(_ clip: Clip) async throws {
         guard clip.authorID == myID else { return }
         try await save([], deleting: [clip.id])
+    }
+
+    // MARK: Newer features (fields added in the December 2026 schema update)
+
+    /// These need the newer iCloud fields. On an older schema they fail with this plain message.
+    struct NeedsUpdate: LocalizedError {
+        var errorDescription: String? {
+            "This needs the next iCloud update to Zusammen. Everything else keeps working."
+        }
+    }
+
+    private func saveNewer(_ records: [CKRecord]) async throws {
+        do {
+            try await save(records)
+        } catch let error as CKError where error.code == .invalidArguments || error.code == .serverRejectedRequest || error.code == .unknownItem {
+            throw NeedsUpdate()
+        }
+    }
+
+    /// The cook pins one answer as "Watch this first" on a step (and unpins any other).
+    func pin(_ clip: Clip, recipe: Recipe) async throws {
+        guard recipe.cookID == myID else { return }
+        var records: [CKRecord] = []
+        for other in clips where other.stepID == clip.stepID {
+            guard let r = cache[other.id] else { continue }
+            let value: Int64 = other.id == clip.id && !clip.pinned ? 1 : 0
+            if (r["pinned"] as? Int64 ?? 0) != value { r["pinned"] = value as CKRecordValue; records.append(r) }
+        }
+        if !records.isEmpty { try await saveNewer(records) }
+    }
+
+    /// The cook hides a question or clip from the step; its author still sees it.
+    func setHidden(_ clip: Clip, hidden: Bool, recipe: Recipe) async throws {
+        guard recipe.cookID == myID, let r = cache[clip.id] else { return }
+        r["hidden"] = (hidden ? 1 : 0) as Int64 as CKRecordValue
+        try await saveNewer([r])
+    }
+
+    func setQuestionsOff(_ off: Bool, recipe: Recipe) async throws {
+        guard recipe.cookID == myID, let r = cache[recipe.id] else { return }
+        r["questionsOff"] = (off ? 1 : 0) as Int64 as CKRecordValue
+        try await saveNewer([r])
+    }
+
+    /// Saves what was said in a clip, transcribed on this iPhone, as its captions.
+    func setTranscript(clipID: String, text: String) async {
+        guard let r = cache[clipID], !text.isEmpty else { return }
+        r["transcript"] = text as CKRecordValue
+        try? await saveNewer([r])
+    }
+
+    /// The cook accepts a better wording for a step.
+    func updateStepText(_ step: Step, to text: String, recipe: Recipe) async throws {
+        guard recipe.cookID == myID, let r = cache[step.id] else { return }
+        r["text"] = text as CKRecordValue
+        try await save([r])
+    }
+
+    // MARK: Cook along
+
+    /// "I'm cooking this": a quiet note the family can open. Returns the session's ID.
+    func startCooking(_ recipe: Recipe) async -> String? {
+        guard let db = database, let zoneID else { return nil }
+        let id = CKRecord.ID(recordName: "cook-" + myID + "-" + recipe.id, zoneID: zoneID)
+        let record = (try? await db.record(for: id)) ?? CKRecord(recordType: "CookSession", recordID: id)
+        record["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipe.id, zoneID: zoneID), action: .deleteSelf)
+        record["cookID"] = myID as CKRecordValue
+        record["cookName"] = displayName as CKRecordValue
+        record["step"] = Int64(1) as CKRecordValue
+        record["done"] = Int64(0) as CKRecordValue
+        do {
+            _ = try await db.modifyRecords(saving: [record], deleting: [], savePolicy: .allKeys)
+            return id.recordName
+        } catch {
+            return nil
+        }
+    }
+
+    func updateCooking(sessionID: String, step: Int, done: Bool = false) async {
+        guard let db = database, let zoneID else { return }
+        let id = CKRecord.ID(recordName: sessionID, zoneID: zoneID)
+        guard let record = try? await db.record(for: id) else { return }
+        record["step"] = Int64(step) as CKRecordValue
+        record["done"] = Int64(done ? 1 : 0) as CKRecordValue
+        _ = try? await db.modifyRecords(saving: [record], deleting: [], savePolicy: .changedKeys)
+    }
+
+    // MARK: Safety
+
+    func block(_ userID: String) async {
+        BlockList.shared.add(userID)
+        try? await refresh()
+    }
+
+    /// Removes everything I've added in every family, leaves families I joined, and, if I choose, closes the
+    /// families I started (which removes them for everyone). Returns to first run.
+    func deleteEverything(closeMyFamilies: Bool) async throws {
+        for family in families {
+            let database = db(for: family)
+            if family.isOwner && closeMyFamilies {
+                _ = try await database.modifyRecordZones(saving: [], deleting: [family.zoneID])
+                continue
+            }
+            let mine = try await allRecords(in: family.zoneID, db: database).filter { record in
+                switch record.recordType {
+                case "Recipe": return record["cookID"] as? String == myID
+                case "Clip": return record["authorID"] as? String == myID
+                case "Member": return record["userID"] as? String == myID
+                case "CookSession": return record["cookID"] as? String == myID
+                default: return false
+                }
+            }.map(\.recordID)
+            if !mine.isEmpty {
+                _ = try await database.modifyRecords(saving: [], deleting: mine)
+            }
+            if !family.isOwner {
+                // Deleting a shared zone from my shared database takes me out of that family.
+                _ = try await database.modifyRecordZones(saving: [], deleting: [family.zoneID])
+            }
+        }
+        MemberPhotos.shared.setMine(nil)
+        ShoppingList.shared.clearAll()
+        UserDefaults.standard.removeObject(forKey: "currentFamily")
+        displayName = ""
+        recipes = []; steps = []; clips = []; cooking = []; cache = [:]
+        await load()
     }
 
     // MARK: Notifications
