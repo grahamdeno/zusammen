@@ -27,6 +27,8 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
   - Given "Cook this", then the current step is large, bright and labeled "Now"; every other step is dimmed.
   - Next and Back move the current step, which scrolls to the middle (no animation with Reduce Motion); tapping a dimmed step makes it current.
   - The screen stays awake while cooking; VoiceOver announces the current step.
+  - Flicking up moves to the next step and flicking down to the one before, one step per flick; the current step settles in the middle of the screen (added 2026-12-01).
+  - The current step lists the ingredients it uses, with their amounts, as a checklist to tick off; all ingredients are one tap away in "Ingredients" (added 2026-12-01).
 
 ## Product specifics
 

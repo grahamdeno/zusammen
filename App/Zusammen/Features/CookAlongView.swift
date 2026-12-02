@@ -14,58 +14,113 @@ struct CookAlongView: View {
     @State private var openStep: Step?
     @State private var timerEnd: Date?
     @State private var timerLabel = ""
+    @State private var added: Set<String> = []
+    @State private var showIngredients = false
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if !recipe.ingredients.isEmpty {
-                            DisclosureGroup("Ingredients (\(recipe.ingredients.count))") {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    ForEach(recipe.ingredients, id: \.self) { Text("• " + $0) }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.top, 8)
+            GeometryReader { geo in
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            // Room above the first step and below the last, so every step can sit in the middle.
+                            Color.clear.frame(height: geo.size.height * 0.35)
+                            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                                row(step, index: index)
+                                    .id(step.id)
+                                    .onTapGesture { go(to: index) }
                             }
-                            .font(.headline)
-                            .padding(.bottom, 8)
+                            Color.clear.frame(height: geo.size.height * 0.5)
                         }
-                        ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                            row(step, index: index)
-                                .id(step.id)
-                                .onTapGesture { go(to: index) }
-                        }
+                        .padding(.horizontal, 20)
                     }
-                    .padding(20)
-                    .padding(.bottom, 120)
+                    // One flick, one step: swipe up for the next step, down for the one before.
+                    .scrollDisabled(true)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 24)
+                            .onEnded { value in
+                                let dy = value.predictedEndTranslation.height
+                                if dy < -60 { go(to: current + 1) } else if dy > 60 { go(to: current - 1) }
+                            }
+                    )
+                    .onChange(of: current) { _, index in center(index, proxy: proxy, animated: !reduceMotion) }
+                    .onAppear { center(current, proxy: proxy, animated: false) }
                 }
-                .onChange(of: current) { _, index in
-                    guard steps.indices.contains(index) else { return }
-                    let id = steps[index].id
-                    if reduceMotion {
-                        proxy.scrollTo(id, anchor: .center)
-                    } else {
-                        withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: .center) }
-                    }
-                }
-                .onAppear { if let first = steps.first { proxy.scrollTo(first.id, anchor: .center) } }
             }
             .background(Theme.cream)
             .navigationTitle(recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                if !recipe.ingredients.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Ingredients") { showIngredients = true }
+                    }
+                }
             }
             .safeAreaInset(edge: .bottom) { controls }
+            .sheet(isPresented: $showIngredients) { ingredientsSheet }
         }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
         }
+        .accessibilityAction(named: "Next step") { go(to: current + 1) }
+        .accessibilityAction(named: "Previous step") { go(to: current - 1) }
+    }
+
+    private func center(_ index: Int, proxy: ScrollViewProxy, animated: Bool) {
+        guard steps.indices.contains(index) else { return }
+        let id = steps[index].id
+        if animated {
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { proxy.scrollTo(id, anchor: .center) }
+        } else {
+            proxy.scrollTo(id, anchor: .center)
+        }
+    }
+
+    /// Every ingredient with its amount, to gather before starting.
+    private var ingredientsSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, line in
+                        let key = "gather|" + line
+                        let done = added.contains(key)
+                        let parts = Rules.splitAmount(line)
+                        Button {
+                            if done { added.remove(key) } else { added.insert(key) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3).foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.hearth)
+                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
+                                    .strikethrough(done, color: Theme.muted)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(line)
+                        .accessibilityValue(done ? "Have it" : "Not yet")
+                        Divider().overlay(Theme.line)
+                    }
+                }
+                .padding(20)
+            }
+            .background(Theme.cream)
+            .navigationTitle("Ingredients")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showIngredients = false } } }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     private func row(_ step: Step, index: Int) -> some View {
@@ -81,9 +136,12 @@ struct CookAlongView: View {
                     Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
                 }
                 Text(step.text)
-                    .font(isCurrent ? .heading(26, relativeTo: .title2) : .body)
+                    .font(isCurrent ? .heading(22, relativeTo: .title2) : .body)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+                if isCurrent {
+                    stepIngredients(step)
+                }
                 if isCurrent, let minutes = Rules.minutes(in: step.text), timerEnd == nil {
                     Button {
                         startTimer(minutes: minutes, step: step)
@@ -116,6 +174,46 @@ struct CookAlongView: View {
         .accessibilityLabel("Step \(step.position)\(isCurrent ? ", current step" : ""). \(step.text)")
         .accessibilityAddTraits(isCurrent ? [.isSelected] : [.isButton])
         .accessibilityHint(isCurrent ? "" : "Makes this the current step")
+    }
+
+    /// The ingredients this step uses, with their amounts, to tick off as they go in.
+    @ViewBuilder
+    private func stepIngredients(_ step: Step) -> some View {
+        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+        if !used.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                    .padding(.bottom, 6)
+                ForEach(used, id: \.self) { line in
+                    let key = step.id + "|" + line
+                    let done = added.contains(key)
+                    let parts = Rules.splitAmount(line)
+                    Button {
+                        if done { added.remove(key) } else { added.insert(key) }
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                            (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.hearth)
+                             + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
+                                .font(.body)
+                                .strikethrough(done, color: Theme.muted)
+                                .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(line)
+                    .accessibilityValue(done ? "Added" : "Not added yet")
+                    .accessibilityHint("Tick it off once it's in")
+                }
+            }
+            .padding(14)
+            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 14))
+        }
     }
 
     private var controls: some View {

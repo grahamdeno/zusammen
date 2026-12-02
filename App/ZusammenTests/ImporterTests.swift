@@ -38,6 +38,27 @@ final class ImporterTests: XCTestCase {
         XCTAssertNil(Rules.minutes(in: "Heat to 350 degrees"))
     }
 
+    func testIngredientsUsedInStep() {
+        let ingredients = ["1 can tuna, drained", "1 tbsp lemon juice", "2 tbsp orange juice", "1/4 red onion, diced",
+                           "2 dill pickles, chopped", "1 apple, cubed", "1/2 cup frozen peas", "1 cup jalapeño chips",
+                           "1/3 cup mayonnaise", "1 tsp wasabi", "Salt and pepper to taste"]
+        let step1 = "In a bowl combine tuna, lemon juice, red onion, dill pickles, apple, peas, and jalapeno chips."
+        XCTAssertEqual(Rules.ingredientsUsed(in: step1, ingredients: ingredients),
+                       ["1 can tuna, drained", "1 tbsp lemon juice", "1/4 red onion, diced", "2 dill pickles, chopped",
+                        "1 apple, cubed", "1/2 cup frozen peas", "1 cup jalapeño chips"])
+        XCTAssertEqual(Rules.ingredientsUsed(in: "Mix together mayo and wasabi.", ingredients: ingredients),
+                       ["1/3 cup mayonnaise", "1 tsp wasabi"])
+        XCTAssertEqual(Rules.ingredientsUsed(in: "Season with salt.", ingredients: ingredients), ["Salt and pepper to taste"])
+        XCTAssertEqual(Rules.ingredientsUsed(in: "Toss salad and enjoy!", ingredients: ingredients), [])
+    }
+
+    func testSplitAmount() {
+        XCTAssertEqual(Rules.splitAmount("1 1/2 cups flour, sifted").amount, "1 1/2 cups")
+        XCTAssertEqual(Rules.splitAmount("1 1/2 cups flour, sifted").item, "flour, sifted")
+        XCTAssertEqual(Rules.splitAmount("½ red onion").amount, "½")
+        XCTAssertEqual(Rules.splitAmount("Salt to taste").amount, "")
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

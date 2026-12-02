@@ -95,6 +95,78 @@ enum Rules {
         return total > 0 && total <= 24 * 60 ? total : nil
     }
 
+    // MARK: Ingredients in a step
+
+    private static let fillerWords: Set<String> = [
+        "cup", "cups", "c", "tbsp", "tablespoon", "tablespoons", "tbs", "tsp", "teaspoon", "teaspoons", "oz", "ounce",
+        "ounces", "lb", "lbs", "pound", "pounds", "g", "gram", "grams", "kg", "ml", "l", "liter", "litre", "quart", "pint",
+        "can", "cans", "clove", "cloves", "pinch", "dash", "package", "packages", "pkg", "jar", "bunch", "slice", "slices",
+        "piece", "pieces", "stick", "sticks", "head", "sprig", "sprigs", "handful", "bag", "box", "container",
+        "chopped", "diced", "minced", "sliced", "fresh", "large", "small", "medium", "finely", "roughly", "coarsely",
+        "drained", "divided", "optional", "to", "taste", "of", "and", "or", "for", "the", "a", "an", "cut", "into", "plus",
+        "more", "ground", "whole", "peeled", "softened", "melted", "cold", "warm", "room", "temperature", "about", "inch",
+        "cubes", "cubed", "thinly", "packed", "grated", "shredded", "frozen", "cooked", "uncooked", "boneless", "skinless",
+        "extra", "virgin", "red", "green", "white", "black", "yellow", "brown", "dark", "light", "sweet", "hot", "dry",
+        "dried", "unsalted", "salted", "low", "sodium", "fat", "free", "organic", "rinsed", "trimmed", "halved",
+        "quartered", "beaten", "lightly", "well", "at", "in", "with", "each", "few", "some", "your", "favorite", "x",
+    ]
+
+    /// Words that only identify an ingredient together with another word ("lemon juice", not just "juice").
+    private static let genericWords: Set<String> = [
+        "juice", "oil", "sauce", "powder", "flakes", "seed", "seeds", "leaf", "leaves", "zest", "paste", "stock", "broth",
+        "extract", "vinegar", "cheese", "flour", "sugar", "milk", "cream", "water", "mix", "seasoning", "spice",
+    ]
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { $0.count > 1 }
+            .map(stem)
+    }
+
+    private static func stem(_ word: String) -> String {
+        if word.count > 4, word.hasSuffix("oes") { return String(word.dropLast(2)) }
+        if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") { return String(word.dropLast()) }
+        return word
+    }
+
+    private static func appears(_ word: String, in stepWords: [String]) -> Bool {
+        stepWords.contains { w in
+            w == word || (min(w.count, word.count) >= 4 && (w.hasPrefix(word) || word.hasPrefix(w)))
+        }
+    }
+
+    /// The ingredient lines a step mentions, in the order of the ingredients list, so the cook sees amounts in place.
+    static func ingredientsUsed(in stepText: String, ingredients: [String]) -> [String] {
+        let stepWords = words(stepText)
+        let filler = Set(fillerWords.map(stem))
+        let generic = Set(genericWords.map(stem))
+        return ingredients.filter { line in
+            let significant = words(line).filter { !filler.contains($0) }
+            guard !significant.isEmpty else { return false }
+            if significant.allSatisfy({ appears($0, in: stepWords) }) { return true }
+            let hasGeneric = significant.contains { generic.contains($0) }
+            return !hasGeneric && significant.contains { appears($0, in: stepWords) }
+        }
+    }
+
+    /// Splits "1 1/2 cups flour, sifted" into the amount ("1 1/2 cups") and the rest ("flour, sifted").
+    static func splitAmount(_ line: String) -> (amount: String, item: String) {
+        let units: Set<String> = ["cup", "cups", "c", "tbsp", "tablespoon", "tablespoons", "tbs", "tsp", "teaspoon",
+                                  "teaspoons", "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "g", "gram",
+                                  "grams", "kg", "ml", "l", "can", "cans", "clove", "cloves", "pinch", "dash", "package",
+                                  "jar", "bunch", "slice", "slices", "stick", "sticks", "quart", "pint", "handful"]
+        let tokens = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var count = 0
+        for token in tokens {
+            let bare = token.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".,()"))
+            let isNumber = bare.range(of: #"^[0-9½⅓⅔¼¾⅛/.\-–]+$"#, options: .regularExpression) != nil
+            if isNumber || (count > 0 && units.contains(bare)) { count += 1 } else { break }
+        }
+        guard count > 0, count < tokens.count else { return ("", line) }
+        return (tokens.prefix(count).joined(separator: " "), tokens.dropFirst(count).joined(separator: " "))
+    }
+
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }
