@@ -440,7 +440,9 @@ final class CloudStore: ObservableObject {
     func renameFamily(_ name: String) async throws {
         guard isOwner, let db = database, let zoneID else { return }
         let id = CKRecord.ID(recordName: "family", zoneID: zoneID)
-        let family = cache["family"] ?? (try? await db.record(for: id)) ?? CKRecord(recordType: "Family", recordID: id)
+        var existing = cache["family"]
+        if existing == nil { existing = try? await db.record(for: id) }
+        let family = existing ?? CKRecord(recordType: "Family", recordID: id)
         family["name"] = name as CKRecordValue
         var records = [family]
         if let share = try await familyShare() {
