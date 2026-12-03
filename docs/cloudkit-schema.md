@@ -48,6 +48,21 @@ undone**: fields can be added later but never removed or retyped.
 | | `hidden` | Int(64) | The cook hides a question from the step |
 | | `transcript` | String | Captions, made on the phone |
 
+### Second December update (not deployed yet; needs Graham's go, then Grok)
+
+| Record type | Field | Type | Used for |
+|---|---|---|---|
+| `Recipe` (add) | `dishPhoto` | Asset | Photo of the finished dish, shown at the top |
+| | `cardPages` | Asset (list) | Every page of a scanned card |
+| `ShoppingItem` (new) | `name`, `unit` | String | The family's shared shopping list |
+| | `quantity` | Double | |
+| | `checked` | Int(64) | |
+| | `recipes` | String | Recipe titles joined by "\|" |
+| | `addedByName` | String | |
+
+Until this deploy, the shopping list stays on the phone and says so, and the dish photo and extra card pages show a
+"needs the next iCloud update" message. A single-page card still works as before.
+
 The app never writes these fields in the same save as the older ones, so everything that worked before keeps working
 until the deploy; the newer features show a plain "needs the next iCloud update" message instead.
 

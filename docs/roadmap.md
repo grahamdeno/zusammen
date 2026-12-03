@@ -67,6 +67,22 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 | 2026-11-30 | 1.0 mix: all seven features, Ask the Cook, on-device AI, pine palette, bowls icon, Bricolage Grotesque, one family / one CKShare, 90 s 1080p clips, repo public, IDs registered | Grok chat. Full log: docs/plan.md |
 | 2026-11-26 | "Heirloom" was a working name only | Heirloom Recipe Box already exists |
 
+### Added 2026-12-03 (Graham: add the missing features to 1.0, in this order)
+
+1. Search across recipes, cooks, ingredients and steps.
+2. Works with poor signal: the last family copy shows first, with an offline note.
+3. Hands-free cooking: say "next", "back", "read" or "timer" (on-device speech). Lock screen Live Activity needs a new extension ID (Graham's go).
+4. Notifications for questions to the cook, answers to you and new recipes.
+5. Servings: half, single, double, triple, scaling amounts in the recipe, cook view and shopping list.
+6. Dish photo, multi-page card scan, lines that were hard to read marked "[check]" (schema update 2).
+7. Shared family shopping list (schema update 2).
+8. Import from Safari's Share button: needs a new extension ID (Graham's go).
+9. Copy a recipe to another of your families.
+10. "Kept close" recipes: needs the per-recipe sharing design, Fable's security review and Graham's approval.
+11. Pick which answers to keep (pin, hide, keep for the asker) and the cook replaces a take.
+12. Widgets: need a new extension ID (Graham's go).
+13. Printed cookbook (PDF made on the phone) and simple mode are built. iPad and a German interface are open: iPad changes the iPhone-only rule; German needs Graham to pick who checks the wording.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
