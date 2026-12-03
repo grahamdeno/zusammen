@@ -196,7 +196,10 @@ enum Rules {
         let filler = Set(fillerWords.map(stem))
         let generic = Set(genericWords.map(stem))
         return ingredients.filter { line in
-            let significant = words(line).filter { !filler.contains($0) }
+            // Match on the ingredient itself: notes after a comma or in brackets ("such as canola") are left out.
+            let core = (line.split(separator: ",").first.map(String.init) ?? line)
+                .replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            let significant = words(core).filter { !filler.contains($0) }
             guard !significant.isEmpty else { return false }
             if significant.allSatisfy({ appears($0, in: stepWords) }) { return true }
             let hasGeneric = significant.contains { generic.contains($0) }
