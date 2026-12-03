@@ -32,7 +32,7 @@ undone**: fields can be added later but never removed or retyped.
 | | `name` | String | What the family calls this person |
 | | `photo` | Asset | Optional square JPEG profile picture |
 
-### December 2026 update (one deploy, Graham's go)
+### December 2026 update (deployed to Production 2026-12-03, Graham's go)
 
 | Record type | Field | Type | Used for |
 |---|---|---|---|

@@ -128,6 +128,7 @@ Newest first. Refined decisions only. Everything above that is not in this log i
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-03 | December schema update deployed to Production: Member and CookSession types; questionsOff, sourceURL, adaptedFrom on Recipe; pinned, hidden, transcript on Clip (docs/cloudkit-schema.md) | Graham's go; Grok deployed |
 | 2026-12-01 | CloudKit schema deployed to Production: Family, Recipe, Step, Clip (docs/cloudkit-schema.md), no indexes | Graham's go; Grok deployed. Fields can be added later, never removed |
 | 2026-12-01 | Recipe import from websites is in (confirmed in Zusammen Product); cook view dims every step but the current one | Graham, Zusammen Product |
 | 2026-12-01 | Only the person who added a recipe can edit its text. Anyone else uses "Make my version," saved as an adaptation linked to the original and its adder | Open question 3, Grok chat |
