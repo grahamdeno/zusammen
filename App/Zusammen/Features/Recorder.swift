@@ -197,7 +197,7 @@ struct RecorderView: View {
                     Text(timeText(camera.elapsed) + " of 1:30")
                         .font(.headline.monospacedDigit()).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Theme.hearth, in: Capsule())
+                        .background(Theme.hearthFill, in: Capsule())
                 }
 
                 HStack {
@@ -225,7 +225,7 @@ struct RecorderView: View {
                 TextField("Add a caption (optional)", text: $caption, axis: .vertical)
                     .lineLimit(1...3)
                     .padding(12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                 Text("\(audience) will see this.").font(.footnote).foregroundStyle(.white.opacity(0.85))
                 HStack(spacing: 12) {
                     Button("Retake") { camera.recorded = nil; caption = "" }

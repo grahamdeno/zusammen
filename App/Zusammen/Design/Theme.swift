@@ -4,25 +4,44 @@ import UIKit
 
 /// Zusammen's approved palette (docs/design-system/README.md).
 enum Theme {
-    static let pine = Color(red: 0x23 / 255, green: 0x40 / 255, blue: 0x2F / 255)
-    static let pineDeep = Color(red: 0x17 / 255, green: 0x2C / 255, blue: 0x20 / 255)
-    static let cream = Color(red: 0xF5 / 255, green: 0xEF / 255, blue: 0xE4 / 255)
-    static let paper = Color(red: 0xFB / 255, green: 0xF8 / 255, blue: 0xF2 / 255)
-    static let gold = Color(red: 0xD9 / 255, green: 0xA4 / 255, blue: 0x41 / 255)
-    static let goldDeep = Color(red: 0xA8 / 255, green: 0x74 / 255, blue: 0x1F / 255)
-    static let ember = Color(red: 0xE0 / 255, green: 0x66 / 255, blue: 0x4F / 255)
-    static let hearth = Color(red: 0xA3 / 255, green: 0x32 / 255, blue: 0x2A / 255)
-    static let ink = Color(red: 0x1D / 255, green: 0x1A / 255, blue: 0x16 / 255)
-    static let muted = Color(red: 0x5E / 255, green: 0x58 / 255, blue: 0x4F / 255)
-    static let line = Color(red: 0xE6 / 255, green: 0xDF / 255, blue: 0xD2 / 255)
+    /// A color with a light and a dark version, following the phone's appearance.
+    static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    }
+
+    // Grounds and text
+    static let cream = adaptive(0xF5EFE4, 0x15120F)      // screen background
+    static let paper = adaptive(0xFBF8F2, 0x221E19)      // cards
+    static let field = adaptive(0xFFFFFF, 0x2B2620)      // text fields and the current step
+    static let ink = adaptive(0x1D1A16, 0xF3EDE3)        // main text
+    static let muted = adaptive(0x5E584F, 0xB4AB9E)      // secondary text
+    static let line = adaptive(0xE6DFD2, 0x3B352E)       // hairlines
+
+    // Brand colors used as text or icons: lighter in the dark so they stay readable
+    static let pine = adaptive(0x23402F, 0x9CCBA9)
+    static let hearth = adaptive(0xA3322A, 0xF08C79)
+    static let goldDeep = adaptive(0xA8741F, 0xE0B25A)
+
+    // Brand colors used as fills behind white text: the same in light and dark
+    static let pineFill = Color(UIColor(hex: 0x23402F))
+    static let pineDeep = Color(UIColor(hex: 0x172C20))
+    static let hearthFill = Color(UIColor(hex: 0xA3322A))
+    static let gold = Color(UIColor(hex: 0xD9A441))
+    static let ember = Color(UIColor(hex: 0xE0664F))
+    static let creamFixed = Color(UIColor(hex: 0xF5EFE4))
 
     /// Avatar colors, each dark enough for white initials.
     static let avatarColors: [Color] = [
-        pine, hearth, goldDeep,
-        Color(red: 0x2F / 255, green: 0x4A / 255, blue: 0x5C / 255),
-        Color(red: 0x6A / 255, green: 0x4C / 255, blue: 0x7A / 255),
-        Color(red: 0x7A / 255, green: 0x4A / 255, blue: 0x2E / 255),
+        pineFill, hearthFill, Color(UIColor(hex: 0xA8741F)),
+        Color(UIColor(hex: 0x2F4A5C)), Color(UIColor(hex: 0x6A4C7A)), Color(UIColor(hex: 0x7A4A2E)),
     ]
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                  blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
 }
 
 extension Font {
@@ -39,7 +58,7 @@ extension Font {
 
 /// The main action on a screen: a full-width word button, at least 52 points tall.
 struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.hearth
+    var color: Color = Theme.hearthFill
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -66,7 +85,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// A small rounded label, like "New" or "Kept by Ruth".
 struct Tag: View {
     let text: String
-    var color: Color = Theme.hearth
+    var color: Color = Theme.hearthFill
     var body: some View {
         Text(text)
             .font(.caption.bold())
@@ -209,7 +228,7 @@ struct RecipeImage: View {
                     } else if let still {
                         Image(uiImage: still).resizable().scaledToFill()
                     } else {
-                        LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
                         AppMark(background: false).padding(28).opacity(0.9)
                     }
                 }

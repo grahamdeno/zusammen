@@ -179,10 +179,10 @@ struct StepVolleyView: View {
                     .accessibilityHidden(true)
                 }
             } else {
-                LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
                 Text("“\(clip.caption)”")
                     .font(.display(30, relativeTo: .title))
-                    .foregroundStyle(Theme.cream)
+                    .foregroundStyle(Theme.creamFixed)
                     .multilineTextAlignment(.center)
                     .padding(36)
             }
@@ -288,8 +288,8 @@ struct StepVolleyView: View {
                     }
                 }
                 HStack(spacing: 6) {
-                    if clip.pinned { Tag(text: "Watch this first", color: Theme.goldDeep) }
-                    if clip.hidden { Tag(text: "Hidden from the family", color: Theme.muted) }
+                    if clip.pinned { Tag(text: "Watch this first", color: Color(UIColor(hex: 0xA8741F))) }
+                    if clip.hidden { Tag(text: "Hidden from the family", color: Color(UIColor(hex: 0x5E584F))) }
                     Spacer(minLength: 0)
                 }
                 if clip.video != nil, !clip.caption.isEmpty {
@@ -420,7 +420,7 @@ struct DirectionsSuggestionSheet: View {
                     TextField("Suggested wording", text: $suggested, axis: .vertical)
                         .lineLimit(3...10)
                         .padding(14)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
                     Text("Drafted on this iPhone. Nothing was sent anywhere.").font(.footnote).foregroundStyle(Theme.muted)
                 }
                 .padding(20)
@@ -457,7 +457,7 @@ struct NoteSheet: View {
                 TextField("Type here", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .padding(14)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
                 Text("\(audience) will see this.").font(.footnote).foregroundStyle(Theme.muted)
                 Spacer()
             }
@@ -499,7 +499,7 @@ struct QuestionsView: View {
                                 Spacer()
                                 Text("Answer").font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 36)
-                                    .background(Theme.hearth, in: Capsule())
+                                    .background(Theme.hearthFill, in: Capsule())
                             }
                             .padding(14)
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))

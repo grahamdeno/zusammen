@@ -58,7 +58,7 @@ Three bowls nested inside each other (grandparent, parent, child), with three li
 
 ## Appearance
 
-Light appearance only for now (2026-12-01): the app opts out of Dark Mode (`UIUserInterfaceStyle` Light) because the cream and ink palette has no dark variant yet and mixed system colors were unreadable. Lists and forms sit on cream, never on the system grey. A dark variant is a later item.
+Light and dark (2026-12-03). Grounds, cards, text and hairlines have dark versions (warm near-black ground, lighter text). Brand colors used as text (pine, hearth, deep gold) get lighter versions in the dark so they stay readable; the same colors used as fills behind white text (`pineFill`, `hearthFill`) never change. Gold buttons carry fixed pine text. Videos stay on black in both.
 
 ## Rules (one line each, for CLAUDE.md)
 

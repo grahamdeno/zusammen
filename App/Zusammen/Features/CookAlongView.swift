@@ -189,7 +189,7 @@ struct CookAlongView: View {
             .frame(maxHeight: max(260, viewportHeight * 0.62))
         }
         .padding(18)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 18))
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
     }
 
@@ -208,7 +208,7 @@ struct CookAlongView: View {
                     startTimer(minutes: minutes, step: step)
                 } label: {
                     Text("Start \(minutes)-minute timer")
-                        .font(.headline).foregroundStyle(Theme.pine)
+                        .font(.headline).foregroundStyle(Theme.pineFill)
                         .padding(.horizontal, 16).frame(minHeight: 44)
                         .background(Theme.gold, in: Capsule())
                 }
@@ -281,7 +281,7 @@ struct CookAlongView: View {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
-                    .background(left == 0 ? Theme.hearth : Theme.pine, in: Capsule())
+                    .background(left == 0 ? Theme.hearthFill : Theme.pineFill, in: Capsule())
                     .accessibilityElement(children: .combine)
                 }
             }
