@@ -20,6 +20,8 @@ struct CookAlongView: View {
     @State private var added: Set<String> = []
     @State private var showIngredients = false
     @State private var viewportHeight: CGFloat = 640
+    @StateObject private var handsFree = HandsFree()
+    @ObservedObject private var servings = Servings.shared
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
 
@@ -60,10 +62,24 @@ struct CookAlongView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
-                if !recipe.ingredients.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Ingredients") { showIngredients = true }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button(handsFree.isListening ? "Stop hands-free" : "Hands-free (voice)") { toggleHandsFree() }
+                        if !recipe.ingredients.isEmpty { Button("Ingredients") { showIngredients = true } }
+                        Button("Read this step aloud") { if steps.indices.contains(current) { handsFree.read(steps[current].text) } }
+                    } label: {
+                        Text(handsFree.isListening ? "Listening" : "More").font(.subheadline.bold())
                     }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                if handsFree.isListening || handsFree.problem != nil {
+                    Text(handsFree.problem ?? "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\".")
+                        .font(.footnote.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(handsFree.problem == nil ? Theme.pineFill : Theme.hearthFill)
                 }
             }
             .safeAreaInset(edge: .bottom) { controls }
@@ -78,6 +94,7 @@ struct CookAlongView: View {
             }
         }
         .onDisappear {
+            handsFree.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
         }
@@ -89,6 +106,25 @@ struct CookAlongView: View {
         }
         .accessibilityAction(named: "Next step") { go(to: current + 1) }
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
+    }
+
+    private func toggleHandsFree() {
+        if handsFree.isListening {
+            handsFree.stop()
+            return
+        }
+        handsFree.onCommand = { command in
+            switch command {
+            case .next: go(to: current + 1)
+            case .back: go(to: current - 1)
+            case .read: if steps.indices.contains(current) { handsFree.read(steps[current].text) }
+            case .timer:
+                if steps.indices.contains(current), let minutes = Rules.minutes(in: steps[current].text), timerEnd == nil {
+                    startTimer(minutes: minutes, step: steps[current])
+                }
+            }
+        }
+        Task { await handsFree.start() }
     }
 
     private func updateViewport(_ height: CGFloat) {
@@ -111,8 +147,10 @@ struct CookAlongView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, line in
-                        let key = "gather|" + line
+                    ServingsPicker(recipeID: recipe.id).padding(.bottom, 8)
+                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, original in
+                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
+                        let key = "gather|" + original
                         let done = added.contains(key)
                         let parts = Rules.splitAmount(line)
                         Button {
@@ -235,8 +273,9 @@ struct CookAlongView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
                     .padding(.bottom, 6)
-                ForEach(used, id: \.self) { line in
-                    let key = step.id + "|" + line
+                ForEach(used, id: \.self) { original in
+                    let line = Rules.scaled(original, by: servings.factor(recipe.id))
+                    let key = step.id + "|" + original
                     let done = added.contains(key)
                     let parts = Rules.splitAmount(line)
                     Button {

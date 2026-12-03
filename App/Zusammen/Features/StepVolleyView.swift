@@ -88,7 +88,8 @@ struct StepVolleyView: View {
 
     /// Hidden clips stay visible to the cook and to whoever posted them.
     private var clips: [Clip] {
-        Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || $0.authorID == store.myID }
+        let isAsker = store.asker(ofStep: step.id, recipe: recipe) == store.myID
+        return Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || isAsker || $0.authorID == store.myID }
     }
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
     private var canPost: Bool { iAmCook || !live.questionsOff }
@@ -275,6 +276,17 @@ struct StepVolleyView: View {
                         if iAmCook {
                             Button(clip.pinned ? "Unpin" : "Pin as Watch this first") { act { try await store.pin(clip, recipe: live) } }
                             Button(clip.hidden ? "Show on this step" : "Hide from this step") { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
+                            if clip.authorID == store.myID, clip.video != nil {
+                                Button("Replace this take") {
+                                    act { try await store.setHidden(clip, hidden: true, recipe: live) }
+                                    playback.pause()
+                                    recording = true
+                                }
+                            }
+                        } else if store.asker(ofStep: step.id, recipe: live) == store.myID {
+                            Button(clip.hidden ? "Keep on this step" : "Don't keep on this step") {
+                                act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) }
+                            }
                         }
                         if clip.video != nil, !clip.transcript.isEmpty {
                             Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }

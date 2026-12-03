@@ -17,6 +17,8 @@ struct RecipeView: View {
     @State private var message: String?
     @State private var planning = false
     @ObservedObject private var shopping = ShoppingList.shared
+    @ObservedObject private var servings = Servings.shared
+    @State private var copying = false
 
     /// The latest copy, so edits show straight away.
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
@@ -68,6 +70,9 @@ struct RecipeView: View {
                     } else {
                         Button("Make my version") { Task { await makeMine() } }
                     }
+                    if store.families.count > 1 {
+                        Button("Copy to another family") { copying = true }
+                    }
                     if isMine {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
                     } else {
@@ -100,6 +105,12 @@ struct RecipeView: View {
             CookAlongView(recipe: live).environmentObject(store)
         }
         .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
+        .sheet(isPresented: $copying) {
+            CopyToFamilySheet(recipe: live) { text in
+                copying = false
+                if let text { message = text }
+            }
+        }
         .sheet(isPresented: $planning) {
             AddToPlanSheet(recipe: live) { when in
                 planning = false
@@ -173,9 +184,11 @@ struct RecipeView: View {
                 Spacer()
                 Text("\(live.ingredients.count)").font(.subheadline).foregroundStyle(Theme.muted)
             }
+            ServingsPicker(recipeID: live.id)
             VStack(spacing: 0) {
-                ForEach(Array(live.ingredients.enumerated()), id: \.offset) { index, item in
-                    let key = "\(index)-\(item)"
+                ForEach(Array(live.ingredients.enumerated()), id: \.offset) { index, original in
+                    let item = Rules.scaled(original, by: servings.factor(live.id))
+                    let key = "\(index)-\(original)"
                     let done = checked.contains(key)
                     Button {
                         if done { checked.remove(key) } else { checked.insert(key) }
@@ -263,5 +276,44 @@ struct StepCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
+    }
+}
+
+
+/// Picks another family to copy a recipe into. The recipe and its steps go; videos stay where they were posted.
+struct CopyToFamilySheet: View {
+    @EnvironmentObject private var store: CloudStore
+    let recipe: Recipe
+    let onDone: (String?) -> Void
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Copy to another family").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.pine)
+            Text("Copies \(recipe.title) and its steps. Videos stay here. Everyone in the family you pick will see it.")
+                .foregroundStyle(Theme.muted)
+            ForEach(store.families.filter { $0.id != store.currentFamilyID }) { family in
+                Button(store.title(of: family)) {
+                    Task {
+                        working = true
+                        defer { working = false }
+                        do {
+                            try await store.copy(recipe, to: family)
+                            onDone("Copied to \(store.title(of: family)).")
+                        } catch {
+                            self.error = CloudStore.friendly(error)
+                        }
+                    }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(working)
+            }
+            if working { ProgressView().frame(maxWidth: .infinity) }
+            if let error { Text(error).foregroundStyle(Theme.hearth) }
+            Button("Cancel") { onDone(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .padding(24)
+        .background(Theme.cream)
     }
 }

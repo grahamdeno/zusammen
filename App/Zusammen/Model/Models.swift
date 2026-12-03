@@ -1,7 +1,7 @@
 import Foundation
 
 /// A recipe in the family's shared space. The cook is the person who added it.
-struct Recipe: Identifiable, Hashable {
+struct Recipe: Identifiable, Hashable, Codable {
     var id: String
     var title: String
     var story: String
@@ -16,7 +16,7 @@ struct Recipe: Identifiable, Hashable {
 }
 
 /// One numbered step of a recipe.
-struct Step: Identifiable, Hashable {
+struct Step: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var position: Int
@@ -24,7 +24,7 @@ struct Step: Identifiable, Hashable {
 }
 
 /// One short video (or text note) in a step's volley.
-struct Clip: Identifiable, Hashable {
+struct Clip: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var stepID: String
@@ -39,7 +39,7 @@ struct Clip: Identifiable, Hashable {
 }
 
 /// Someone in the family saying "I'm cooking this", so others can follow along.
-struct CookSession: Identifiable, Hashable {
+struct CookSession: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var cookID: String
@@ -318,6 +318,30 @@ enum Rules {
         var amount = item.quantity.map(format) ?? ""
         if !item.unit.isEmpty { amount += (amount.isEmpty ? "" : " ") + item.unit }
         return amount.isEmpty ? item.name : amount + " " + item.name
+    }
+
+    // MARK: Search and servings
+
+    /// Whether a recipe matches a search: its name, cook, ingredients or steps, ignoring accents and case.
+    static func matches(_ recipe: Recipe, steps: [Step], query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        guard !q.isEmpty else { return true }
+        let text = ([recipe.title, recipe.cookName, recipe.story] + recipe.ingredients
+                    + steps.filter { $0.recipeID == recipe.id }.map(\.text))
+            .joined(separator: " ")
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        return q.split(separator: " ").allSatisfy { text.contains($0) }
+    }
+
+    /// An ingredient line with its amount multiplied ("1 1/2 cups flour" at 2× is "3 cups flour").
+    static func scaled(_ line: String, by factor: Double) -> String {
+        guard factor != 1 else { return line }
+        let parts = splitAmount(line)
+        var tokens = parts.amount.split(separator: " ").map(String.init)
+        var unit: [String] = []
+        while let last = tokens.last, quantity(last) == nil { unit.insert(last, at: 0); tokens.removeLast() }
+        guard let q = quantity(tokens.joined(separator: " ")) else { return line }
+        return ([format(q * factor)] + unit + [parts.item]).joined(separator: " ")
     }
 
     /// Steps of one recipe in order.

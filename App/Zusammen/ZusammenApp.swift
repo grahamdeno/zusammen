@@ -28,8 +28,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        let store = CloudStore.shared
+        if store.families.isEmpty { await store.load() }
+        await Notifier.handleChange(store: store)
         do {
-            try await CloudStore.shared.refresh()
+            try await store.refresh()
             return .newData
         } catch {
             return .failed

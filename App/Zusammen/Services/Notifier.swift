@@ -1,0 +1,74 @@
+import CloudKit
+import Foundation
+import UserNotifications
+
+/// Words notifications for the person they're for. iCloud only says "something changed"; the app reads what's new
+/// and writes, for example, "Dave asked you about step 3 of Pot Roast", only to the cook.
+@MainActor
+enum Notifier {
+    private static let seenKey = "notifiedRecords"
+
+    private static var seen: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue.suffix(5000)), forKey: seenKey) }
+    }
+
+    /// On first run, everything already there counts as seen, so nobody gets a burst of old news.
+    static func seedIfNeeded(store: CloudStore) async {
+        guard UserDefaults.standard.stringArray(forKey: seenKey) == nil,
+              let all = try? await store.everything() else { return }
+        seen = Set(all.flatMap { $0.records.map(\.recordID.recordName) })
+    }
+
+    /// Called when iCloud says something changed.
+    static func handleChange(store: CloudStore) async {
+        guard let all = try? await store.everything() else { return }
+        var known = seen
+        let me = store.myID
+        for (family, records) in all {
+            let recipes = Dictionary(records.filter { $0.recordType == "Recipe" }.map { ($0.recordID.recordName, $0) },
+                                     uniquingKeysWith: { a, _ in a })
+            let steps = Dictionary(records.filter { $0.recordType == "Step" }.map { ($0.recordID.recordName, $0) },
+                                   uniquingKeysWith: { a, _ in a })
+            let clips = records.filter { $0.recordType == "Clip" }
+            for record in records where !known.contains(record.recordID.recordName) {
+                known.insert(record.recordID.recordName)
+                switch record.recordType {
+                case "Clip":
+                    guard let author = record["authorID"] as? String, author != me,
+                          let recipeRef = record["recipe"] as? CKRecord.Reference,
+                          let stepRef = record["step"] as? CKRecord.Reference,
+                          let recipe = recipes[recipeRef.recordID.recordName] else { continue }
+                    let who = record["authorName"] as? String ?? "Someone"
+                    let title = recipe["title"] as? String ?? "a recipe"
+                    let cook = recipe["cookID"] as? String ?? ""
+                    let position = (steps[stepRef.recordID.recordName]?["position"] as? Int64).map(Int.init) ?? 0
+                    let iPostedHere = clips.contains {
+                        ($0["step"] as? CKRecord.Reference)?.recordID == stepRef.recordID && $0["authorID"] as? String == me
+                    }
+                    if cook == me {
+                        post("\(who) asked you about step \(position)", body: title, id: record.recordID.recordName)
+                    } else if iPostedHere {
+                        post("\(who) answered you", body: "\(title), step \(position)", id: record.recordID.recordName)
+                    }
+                case "Recipe":
+                    guard let cook = record["cookID"] as? String, cook != me else { continue }
+                    let who = record["cookName"] as? String ?? "Someone"
+                    post("\(who) added \(record["title"] as? String ?? "a recipe")", body: store.title(ofFamily: family),
+                         id: record.recordID.recordName)
+                default:
+                    continue
+                }
+            }
+        }
+        seen = known
+    }
+
+    private static func post(_ title: String, body: String, id: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+    }
+}

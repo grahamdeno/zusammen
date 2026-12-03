@@ -10,6 +10,7 @@ struct FamilyHomeView: View {
     @State private var askName = false
     @State private var cook: String?
     @State private var category: FoodCategory?
+    @State private var query = ""
     @State private var path = NavigationPath()
     @State private var startingFamily = false
     @State private var showingList = false
@@ -25,6 +26,7 @@ struct FamilyHomeView: View {
     private var shown: [Recipe] {
         store.recipes.sorted { $0.created > $1.created }.filter { recipe in
             (cook == nil || recipe.cookName == cook) && (category == nil || FoodCategory.of(recipe) == category)
+                && Rules.matches(recipe, steps: store.steps, query: query)
         }
     }
 
@@ -48,7 +50,14 @@ struct FamilyHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     header
-                    if !waiting.isEmpty { questionsCard }
+                    if store.isOffline {
+                        Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    searchField
+                    if query.isEmpty, !waiting.isEmpty { questionsCard }
                     ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
                         if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
                             Button { following = session } label: {
@@ -68,7 +77,7 @@ struct FamilyHomeView: View {
                         }
                     }
                     if !cooks.isEmpty { cooksRow }
-                    if store.recipes.count >= 3, cook == nil, category == nil {
+                    if query.isEmpty, store.recipes.count >= 3, cook == nil, category == nil {
                         carousel("New in the family", recipes: newest)
                         if talkedAbout.count >= 2 { carousel("Most talked about", recipes: talkedAbout) }
                     }
@@ -161,7 +170,24 @@ struct FamilyHomeView: View {
         .padding(.top, 12)
     }
 
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted).accessibilityHidden(true)
+            TextField("Search recipes, ingredients or cooks", text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button("Clear") { query = "" }.font(.subheadline).foregroundStyle(Theme.hearth)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 46)
+        .background(Theme.field, in: Capsule())
+        .overlay(Capsule().stroke(Theme.line))
+    }
+
     private var gridTitle: String {
+        if !query.isEmpty { return shown.isEmpty ? "Nothing matches \"\(query)\"" : "Matches for \"\(query)\"" }
         switch (cook, category) {
         case let (c?, k?): return "\(c)'s \(k.rawValue.lowercased())"
         case let (c?, nil): return "\(c)'s recipes"

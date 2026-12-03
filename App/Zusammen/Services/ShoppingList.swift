@@ -107,3 +107,43 @@ final class ShoppingList: ObservableObject {
         persist()
     }
 }
+
+/// How many times a recipe is being made (½×, 1×, 2×, 3×), remembered per recipe on this iPhone.
+@MainActor
+final class Servings: ObservableObject {
+    static let shared = Servings()
+    @Published private var factors: [String: Double] = UserDefaults.standard.dictionary(forKey: "servings") as? [String: Double] ?? [:]
+    static let choices: [Double] = [0.5, 1, 2, 3]
+
+    func factor(_ recipeID: String) -> Double { factors[recipeID] ?? 1 }
+
+    func set(_ factor: Double, for recipeID: String) {
+        factors[recipeID] = factor == 1 ? nil : factor
+        UserDefaults.standard.set(factors, forKey: "servings")
+    }
+
+    static func label(_ factor: Double) -> String { factor == 0.5 ? "½×" : "\(Int(factor))×" }
+}
+
+/// The ½× 1× 2× 3× control.
+struct ServingsPicker: View {
+    let recipeID: String
+    @ObservedObject private var servings = Servings.shared
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
+            ForEach(Servings.choices, id: \.self) { factor in
+                let selected = servings.factor(recipeID) == factor
+                Button(Servings.label(factor)) { servings.set(factor, for: recipeID) }
+                    .font(.subheadline.weight(selected ? .bold : .regular))
+                    .foregroundStyle(selected ? .white : Theme.pine)
+                    .frame(minWidth: 44, minHeight: 36)
+                    .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                    .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                    .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+    }
+}
