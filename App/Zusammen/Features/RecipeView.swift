@@ -40,7 +40,7 @@ struct RecipeView: View {
                         }
                     }
                     voices
-                    if let card = live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
+                    if let card = live.cardPages.first ?? live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
                         Button("See the original card") { showCard = true }
                             .buttonStyle(SecondaryButtonStyle())
                     }
@@ -121,9 +121,24 @@ struct RecipeView: View {
             }
         }
         .sheet(isPresented: $showCard) {
-            if let card = live.cardPhoto, let image = UIImage(contentsOfFile: card.path) {
-                ScrollView([.vertical, .horizontal]) { Image(uiImage: image) }
-                    .accessibilityLabel("Photo of the original recipe card")
+            let pages = live.cardPages.isEmpty ? [live.cardPhoto].compactMap { $0 } : live.cardPages
+            NavigationStack {
+                TabView {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
+                        if let image = UIImage(contentsOfFile: page.path) {
+                            ScrollView([.vertical, .horizontal]) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                                    .frame(width: UIScreen.main.bounds.width - 24)
+                            }
+                            .accessibilityLabel("Original recipe card, page \(index + 1) of \(pages.count)")
+                        }
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .navigationTitle(pages.count > 1 ? "The original card (\(pages.count) pages)" : "The original card")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
             }
         }
         .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -140,7 +155,7 @@ struct RecipeView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            RecipeImage(photo: live.cardPhoto, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video)
+            RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video)
                 .frame(height: 380)
                 .frame(maxWidth: .infinity)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)

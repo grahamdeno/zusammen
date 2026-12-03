@@ -4,6 +4,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 import Vision
+import VisionKit
 
 enum MediaTools {
     /// Longest clip a family member can send.
@@ -25,7 +26,17 @@ enum MediaTools {
         return output
     }
 
-    /// Reads the text of a recipe card photo on the phone. The text is data for the cook to review, never instructions.
+    /// Lines read with low confidence start with this, so the cook checks them before saving.
+    static let checkMark = "[check] "
+
+    /// Reads the text of recipe card photos (one or more pages) on the phone. Lines that were hard to read are marked.
+    /// The text is data for the cook to review, never instructions.
+    static func readPages(_ pages: [Data]) async -> [String] {
+        var lines: [String] = []
+        for page in pages { lines += await readCard(page) }
+        return lines
+    }
+
     static func readCard(_ data: Data) async -> [String] {
         await Task.detached(priority: .userInitiated) { () -> [String] in
             guard let image = UIImage(data: data)?.cgImage else { return [] }
@@ -37,7 +48,10 @@ enum MediaTools {
             } catch {
                 return []
             }
-            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+            return (request.results ?? []).compactMap { observation -> String? in
+                guard let best = observation.topCandidates(1).first else { return nil }
+                return best.confidence < 0.5 ? MediaTools.checkMark + best.string : best.string
+            }
         }.value
     }
 
@@ -60,6 +74,36 @@ enum MediaTools {
         let renderer = UIGraphicsImageRenderer(size: size)
         let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         return resized.jpegData(compressionQuality: 0.8)
+    }
+}
+
+/// Apple's document camera: scans one or more card pages, flattened and cropped.
+struct CardScanner: UIViewControllerRepresentable {
+    var onFinish: ([Data]) -> Void
+
+    static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
+
+    func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
+        let controller = VNDocumentCameraViewController()
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: VNDocumentCameraViewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+    final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+        let onFinish: ([Data]) -> Void
+        init(onFinish: @escaping ([Data]) -> Void) { self.onFinish = onFinish }
+
+        func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
+            let pages = (0..<scan.pageCount).compactMap { MediaTools.jpeg(scan.imageOfPage(at: $0).jpegData(compressionQuality: 0.9) ?? Data()) }
+            onFinish(pages)
+        }
+
+        func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { onFinish([]) }
+
+        func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) { onFinish([]) }
     }
 }
 

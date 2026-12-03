@@ -20,6 +20,12 @@ struct RecipeEditor: View {
     @State private var saving = false
     @State private var error: String?
     @State private var loaded = false
+    @State private var dishItem: PhotosPickerItem?
+    @State private var dishData: Data?
+    @State private var removeDish = false
+    @State private var scanning = false
+    @State private var pages: [Data] = []
+    @State private var note: String?
 
     private var hasCard: Bool { cardData != nil || (editing?.cardPhoto != nil && !removeCard) }
 
@@ -34,7 +40,35 @@ struct RecipeEditor: View {
                         input("The story behind it (optional)", text: $story, lines: 2...6)
                     }
 
+                    section("The finished dish") {
+                        HStack(spacing: 12) {
+                            PhotosPicker(selection: $dishItem, matching: .images) {
+                                Text(dishData != nil || (editing?.dishPhoto != nil && !removeDish) ? "Change dish photo" : "Add a photo of the dish")
+                                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(Theme.paper, in: Capsule())
+                                    .overlay(Capsule().stroke(Theme.line))
+                            }
+                            if dishData != nil || (editing?.dishPhoto != nil && !removeDish) {
+                                Button("Remove") { dishData = nil; dishItem = nil; removeDish = true }
+                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                            }
+                        }
+                        Text("Shown at the top of the recipe. Without one, the card photo is used.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                    }
+
                     section("The original card") {
+                        if CardScanner.isAvailable {
+                            Button {
+                                scanning = true
+                            } label: {
+                                Text(pages.isEmpty ? "Scan the card (any number of pages)" : "Scan again (\(pages.count) \(pages.count == 1 ? "page" : "pages") scanned)")
+                                    .font(.subheadline.bold()).foregroundStyle(.white)
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(Theme.pineFill, in: Capsule())
+                            }
+                        }
                         HStack(spacing: 12) {
                             PhotosPicker(selection: $cardItem, matching: .images) {
                                 Text(hasCard ? "Change photo" : "Add a photo of the card")
@@ -56,7 +90,7 @@ struct RecipeEditor: View {
                             }
                             .frame(minHeight: 44)
                         }
-                        Text("The photo stays with the recipe. Reading it happens on this iPhone; check the text before saving.")
+                        Text("The card stays with the recipe. Reading it happens on this iPhone. Lines marked [check] were hard to read; fix them before saving.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
@@ -71,6 +105,7 @@ struct RecipeEditor: View {
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
+                    if let note { Text(note).font(.footnote).foregroundStyle(Theme.muted) }
                     if let error { Text(error).foregroundStyle(Theme.hearth) }
                 }
                 .padding(20)
@@ -96,6 +131,32 @@ struct RecipeEditor: View {
                 }
             }
             .onAppear(perform: load)
+            .onChange(of: dishItem) { _, item in
+                Task {
+                    if let data = try? await item?.loadTransferable(type: Data.self) {
+                        dishData = MediaTools.jpeg(data)
+                        removeDish = false
+                    }
+                }
+            }
+            .fullScreenCover(isPresented: $scanning) {
+                CardScanner { scanned in
+                    scanning = false
+                    guard !scanned.isEmpty else { return }
+                    pages = scanned
+                    cardData = scanned.first
+                    removeCard = false
+                    Task {
+                        reading = true
+                        let lines = await MediaTools.readPages(scanned)
+                        reading = false
+                        if !lines.isEmpty {
+                            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
+                        }
+                    }
+                }
+                .ignoresSafeArea()
+            }
         }
     }
 
@@ -150,11 +211,14 @@ struct RecipeEditor: View {
         stepsText = Rules.steps(store.steps, recipeID: recipe.id).map(\.text).joined(separator: "\n")
     }
 
+    @State private var sourceURL = ""
+
     private func importFromWeb() async {
         importing = true
         defer { importing = false }
         do {
             let recipe = try await RecipeImporter.importRecipe(from: link)
+            sourceURL = link.trimmed
             title = recipe.title
             story = recipe.story
             ingredients = recipe.ingredients.joined(separator: "\n")
@@ -181,15 +245,27 @@ struct RecipeEditor: View {
         saving = true
         defer { saving = false }
         let card = cardData.flatMap { MediaTools.jpeg($0) }
+        let cleanSteps = Rules.lines(from: stepsText).map { $0.replacingOccurrences(of: MediaTools.checkMark, with: "") }
+        let cleanIngredients = Rules.lines(from: ingredients).map { $0.replacingOccurrences(of: MediaTools.checkMark, with: "") }
         do {
+            var recipeID = editing?.id
             if let recipe = editing {
                 try await store.updateRecipe(recipe, title: title.trimmed, story: story.trimmed,
-                                             ingredients: Rules.lines(from: ingredients), steps: Rules.lines(from: stepsText),
+                                             ingredients: cleanIngredients, steps: cleanSteps,
                                              card: card, removeCard: removeCard)
             } else {
-                try await store.addRecipe(title: title.trimmed, story: story.trimmed,
-                                          ingredients: Rules.lines(from: ingredients), steps: Rules.lines(from: stepsText),
-                                          card: card)
+                recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
+                                                     ingredients: cleanIngredients, steps: cleanSteps,
+                                                     card: card, sourceURL: sourceURL)
+            }
+            if let recipeID, dishData != nil || removeDish || pages.count > 1 {
+                do {
+                    try await store.setPhotos(recipeID: recipeID, dish: dishData, removeDish: removeDish,
+                                              pages: pages.count > 1 ? pages : nil)
+                } catch {
+                    note = error.localizedDescription
+                    return
+                }
             }
             dismiss()
         } catch {

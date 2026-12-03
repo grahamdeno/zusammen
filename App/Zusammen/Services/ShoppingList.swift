@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// The shopping list and the light plan ("cooking soon"). Kept on this iPhone for now; a shared family list needs
-/// a CloudKit record type later.
+/// The shopping list and the light plan ("cooking soon"). The list is shared with the current family through iCloud
+/// once the schema has the ShoppingItem type; until then it stays on this iPhone. The plan stays on this iPhone.
 @MainActor
 final class ShoppingList: ObservableObject {
     static let shared = ShoppingList()
@@ -46,6 +46,28 @@ final class ShoppingList: ObservableObject {
         var planned: [Planned]
     }
 
+    /// Whether the list is the family's shared one.
+    @Published private(set) var isShared = false
+
+    /// The family's list from iCloud replaces the local one once it's shared.
+    func cloudItems(_ cloud: [Item], shared: Bool) {
+        guard shared else { return }
+        isShared = true
+        items = cloud.sorted { !$0.checked && $1.checked }
+        persist()
+    }
+
+    private func push(_ changed: [Item]) {
+        Task {
+            do {
+                try await CloudStore.shared.saveShopping(changed)
+                isShared = true
+            } catch {
+                // Older iCloud schema: the list stays on this phone.
+            }
+        }
+    }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned)) {
             try? data.write(to: file, options: .atomic)
@@ -76,6 +98,7 @@ final class ShoppingList: ObservableObject {
         let updated = open + items.filter { $0.checked }
         items = updated
         persist()
+        push(open)
     }
 
     func removeFromPlan(_ planned: Planned) {
@@ -85,26 +108,32 @@ final class ShoppingList: ObservableObject {
 
     func addManual(_ text: String) {
         let parsed = Rules.parseIngredient(text)
-        items.insert(Item(quantity: parsed.quantity, unit: parsed.unit, name: parsed.name.isEmpty ? text : parsed.name, manual: true),
-                     at: 0)
+        let item = Item(quantity: parsed.quantity, unit: parsed.unit, name: parsed.name.isEmpty ? text : parsed.name, manual: true)
+        items.insert(item, at: 0)
         persist()
+        push([item])
     }
 
     func toggle(_ item: Item) {
         guard let i = items.firstIndex(of: item) else { return }
         items[i].checked.toggle()
         persist()
+        push([items[i]])
     }
 
     func clearChecked() {
+        let gone = items.filter { $0.checked }.map(\.id)
         items.removeAll { $0.checked }
         persist()
+        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
     }
 
     func clearAll() {
+        let gone = items.map(\.id)
         items = []
         planned = []
         persist()
+        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
     }
 }
 

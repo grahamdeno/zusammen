@@ -13,6 +13,11 @@ struct Recipe: Identifiable, Hashable, Codable {
     var questionsOff = false
     var sourceURL = ""
     var adaptedFrom = ""
+    var dishPhoto: URL? = nil
+    var cardPages: [URL] = []
+
+    /// The recipe's picture: the finished dish if there is one, else the original card.
+    var picture: URL? { dishPhoto ?? cardPhoto }
 }
 
 /// One numbered step of a recipe.

@@ -43,6 +43,8 @@ final class CloudStore: ObservableObject {
     @Published var steps: [Step] = []
     @Published var clips: [Clip] = []
     @Published var cooking: [CookSession] = []
+    /// True once this family's shared shopping list works in iCloud (after the schema update).
+    var sharedListReady = false
     @Published var myID = ""
     @Published var displayName: String = UserDefaults.standard.string(forKey: "displayName") ?? "" {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
@@ -208,6 +210,7 @@ final class CloudStore: ObservableObject {
         var newSteps: [Step] = []
         var newClips: [Clip] = []
         var newSessions: [CookSession] = []
+        var newShopping: [ShoppingList.Item] = []
         cache = Dictionary(records.map { ($0.recordID.recordName, $0) }, uniquingKeysWith: { a, _ in a })
         for record in records {
             let id = record.recordID.recordName
@@ -232,7 +235,11 @@ final class CloudStore: ObservableObject {
                     created: record.creationDate ?? .distantPast,
                     questionsOff: (record["questionsOff"] as? Int64 ?? 0) != 0,
                     sourceURL: record["sourceURL"] as? String ?? "",
-                    adaptedFrom: record["adaptedFrom"] as? String ?? ""))
+                    adaptedFrom: record["adaptedFrom"] as? String ?? "",
+                    dishPhoto: keepAsset(record["dishPhoto"] as? CKAsset, name: id + "-dish-" + stamp(record) + ".jpg"),
+                    cardPages: (record["cardPages"] as? [CKAsset] ?? []).enumerated().compactMap { i, asset in
+                        keepAsset(asset, name: id + "-page\(i)-" + stamp(record) + ".jpg")
+                    }))
             case "Step":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSteps.append(Step(
@@ -255,6 +262,15 @@ final class CloudStore: ObservableObject {
                     pinned: (record["pinned"] as? Int64 ?? 0) != 0,
                     hidden: (record["hidden"] as? Int64 ?? 0) != 0,
                     transcript: record["transcript"] as? String ?? ""))
+            case "ShoppingItem":
+                newShopping.append(ShoppingList.Item(
+                    id: id,
+                    quantity: record["quantity"] as? Double,
+                    unit: record["unit"] as? String ?? "",
+                    name: record["name"] as? String ?? "",
+                    checked: (record["checked"] as? Int64 ?? 0) != 0,
+                    manual: false,
+                    recipes: (record["recipes"] as? String ?? "").split(separator: "|").map(String.init).filter { !$0.isEmpty }))
             case "CookSession":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSessions.append(CookSession(
@@ -274,10 +290,16 @@ final class CloudStore: ObservableObject {
         steps = newSteps
         clips = newClips.filter { !blocked.contains($0.authorID) }
         cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
+        if !newShopping.isEmpty { sharedListReady = true }
+        ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady)
         saveSnapshot()
     }
 
     /// CloudKit's downloaded files can be cleared at any time, so keep a copy in the app's caches.
+    private func stamp(_ record: CKRecord) -> String {
+        String(Int(record.modificationDate?.timeIntervalSince1970 ?? 0))
+    }
+
     private func keepAsset(_ asset: CKAsset?, name: String) -> URL? {
         let target = mediaFolder.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: target.path) { return target }
@@ -611,6 +633,42 @@ final class CloudStore: ObservableObject {
         try? await saveNewer([r])
     }
 
+    /// Saves the finished-dish photo and every page of the card. Needs the December update, part two.
+    func setPhotos(recipeID: String, dish: Data?, removeDish: Bool, pages: [Data]?) async throws {
+        guard let r = cache[recipeID] else { return }
+        func asset(_ data: Data) throws -> CKAsset {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try data.write(to: file)
+            return CKAsset(fileURL: file)
+        }
+        if let dish { r["dishPhoto"] = try asset(dish) } else if removeDish { r["dishPhoto"] = nil }
+        if let pages { r["cardPages"] = try pages.map(asset) as CKRecordValue }
+        try await saveNewer([r])
+    }
+
+    // MARK: Shared shopping list
+
+    func saveShopping(_ items: [ShoppingList.Item]) async throws {
+        guard let zoneID, !items.isEmpty else { return }
+        let records: [CKRecord] = items.map { item in
+            let id = CKRecord.ID(recordName: item.id.hasPrefix("shop-") ? item.id : "shop-" + item.id, zoneID: zoneID)
+            let r = cache[id.recordName] ?? CKRecord(recordType: "ShoppingItem", recordID: id)
+            r["name"] = item.name as CKRecordValue
+            r["unit"] = item.unit as CKRecordValue
+            r["quantity"] = item.quantity.map { $0 as CKRecordValue }
+            r["checked"] = Int64(item.checked ? 1 : 0) as CKRecordValue
+            r["recipes"] = item.recipes.joined(separator: "|") as CKRecordValue
+            r["addedByName"] = displayName as CKRecordValue
+            return r
+        }
+        try await saveNewer(records)
+        sharedListReady = true
+    }
+
+    func deleteShopping(_ ids: [String]) async throws {
+        try await save([], deleting: ids.map { $0.hasPrefix("shop-") ? $0 : "shop-" + $0 })
+    }
+
     /// The cook accepts a better wording for a step.
     func updateStepText(_ step: Step, to text: String, recipe: Recipe) async throws {
         guard recipe.cookID == myID, let r = cache[step.id] else { return }
@@ -708,6 +766,7 @@ final class CloudStore: ObservableObject {
                 case "Clip": return record["authorID"] as? String == myID
                 case "Member": return record["userID"] as? String == myID
                 case "CookSession": return record["cookID"] as? String == myID
+                case "ShoppingItem": return record["addedByName"] as? String == displayName
                 default: return false
                 }
             }.map(\.recordID)

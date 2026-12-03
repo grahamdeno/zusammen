@@ -75,7 +75,8 @@ struct ShoppingView: View {
                             }
                             .padding(.horizontal, 16)
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
-                            Text("The same item in the same unit is added together. Different units stay as separate lines.")
+                            Text("The same item in the same unit is added together. Different units stay as separate lines. "
+                                 + (list.isShared ? "Everyone in the family shares this list." : "This list is on this iPhone only for now."))
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }
