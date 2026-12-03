@@ -49,10 +49,11 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 - **Secrets** are never printed or committed.
 - **Family recipes are private by design.** Sharing scope, who can see what, and anything leaving the phone are data
   safety items: Opus reviews, Graham approves, Fable's security review applies.
-- **Nothing leaves the phone except to Apple's CloudKit** (requirement R1). No servers, analytics or third-party SDKs.
-  `scripts/privacy_guard.py` enforces this in CI with a self-test.
-- **One family, one share in 1.0.** Several groups per person and "Kept close" recipes come later. Every PR touching
-  sharing runs the sharing tests and is reviewed in full.
+- **Family data goes only to Apple's CloudKit** (requirement R1). No servers, analytics or third-party SDKs. The one
+  other network use is recipe import: `Services/RecipeImporter.swift` fetches a page the person pasted, with no cookies,
+  and sends nothing about the family. `scripts/privacy_guard.py` enforces both in CI with a self-test.
+- **Several families per person** (Graham, 2026-12-01): each family is its own zone with its own share; the app switches
+  between them. "Kept close" recipes come later. Every PR touching sharing is reviewed in full.
 - **Only the person who added a recipe can edit its text.** Anyone else who wants to change the wording creates an
   adaptation ("Make my version") linked back to the original and its adder.
 - **Cooks never pay to answer** (R5). No paid feature blocks receiving, watching or answering questions.

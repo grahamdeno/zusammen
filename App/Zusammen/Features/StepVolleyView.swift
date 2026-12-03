@@ -1,27 +1,103 @@
-import AVKit
-import PhotosUI
+import AVFoundation
 import SwiftUI
 
-/// A step's video volley: full-screen vertical clips you swipe through, oldest first, with ask and reply.
+/// Plays one clip at a time, reports progress, and tells the view when a clip ends.
+@MainActor
+final class PlaybackController: ObservableObject {
+    @Published var progress: Double = 0
+    @Published var isPlaying = false
+    @Published var rate: Float = 1
+
+    let player = AVPlayer()
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    var onEnd: (() -> Void)?
+
+    init() {
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] time in
+            MainActor.assumeIsolated {
+                guard let self, let item = self.player.currentItem else { return }
+                let total = item.duration.seconds
+                self.progress = total.isFinite && total > 0 ? min(1, time.seconds / total) : 0
+            }
+        }
+    }
+
+    func load(_ url: URL?) {
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        progress = 0
+        guard let url else {
+            player.replaceCurrentItem(with: nil)
+            isPlaying = false
+            return
+        }
+        let item = AVPlayerItem(url: url)
+        player.replaceCurrentItem(with: item)
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.isPlaying = false
+                self?.progress = 1
+                self?.onEnd?()
+            }
+        }
+        play()
+    }
+
+    func play() {
+        player.playImmediately(atRate: rate)
+        isPlaying = true
+    }
+
+    func pause() {
+        player.pause()
+        isPlaying = false
+    }
+
+    func toggle() { isPlaying ? pause() : play() }
+
+    func cycleRate() {
+        rate = rate == 1 ? 1.5 : (rate == 1.5 ? 2 : 1)
+        if isPlaying { player.rate = rate }
+    }
+
+    func stop() {
+        pause()
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+    }
+}
+
+/// A step's video volley, in the style of a video walkie-talkie: full screen, one clip after another,
+/// starting from the first one you haven't seen, with a big button to reply right away.
 struct StepVolleyView: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
     let step: Step
 
-    @State private var activeID: String?
-    @State private var chooseSource = false
+    @StateObject private var playback = PlaybackController()
+    @State private var index = 0
+    @State private var started = false
     @State private var recording = false
-    @State private var libraryItem: PhotosPickerItem?
-    @State private var pickingFromLibrary = false
-    @State private var draft: URL?
-    @State private var writingText = false
+    @State private var writing = false
+    @State private var editing: Clip?
+    @State private var confirmDelete: Clip?
+    @State private var sending = false
+    @State private var error: String?
+    @State private var showCaptions = true
+    @State private var suggestion: String?
 
-    private var clips: [Clip] { Rules.volley(store.clips, stepID: step.id) }
+    /// Hidden clips stay visible to the cook and to whoever posted them.
+    private var clips: [Clip] {
+        Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || $0.authorID == store.myID }
+    }
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
+    private var canPost: Bool { iAmCook || !live.questionsOff }
     private var iAmCook: Bool { recipe.cookID == store.myID }
+    private var current: Clip? { clips.indices.contains(index) ? clips[index] : nil }
+    private var audience: String { "Everyone in \(store.familyTitle)" }
 
-    private var actionTitle: String {
-        if clips.isEmpty { return iAmCook ? "Show how you do this" : "Ask \(recipe.cookName) about this step" }
+    private var replyTitle: String {
+        if clips.isEmpty { return iAmCook ? "Show how" : "Ask \(recipe.cookName)" }
         return iAmCook ? "Answer" : "Reply"
     }
 
@@ -29,194 +105,374 @@ struct StepVolleyView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if clips.isEmpty {
-                VStack(spacing: 12) {
-                    Text("No videos on this step yet.").font(.title3.bold())
-                    Text(iAmCook ? "Record yourself doing it, so the family can see how." : "Stuck here? Ask \(recipe.cookName) to show you.")
-                        .multilineTextAlignment(.center)
-                }
-                .foregroundStyle(.white)
-                .padding(32)
+            if let clip = current {
+                stage(clip)
             } else {
-                ScrollView(.vertical) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(clips) { clip in
-                            ClipPage(clip: clip, isCook: clip.authorID == recipe.cookID, isActive: activeID == clip.id)
-                                .containerRelativeFrame([.horizontal, .vertical])
-                                .id(clip.id)
-                        }
-                    }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $activeID)
-                .ignoresSafeArea()
-                .onAppear { activeID = activeID ?? clips.last?.id }
+                emptyState
             }
 
             VStack(spacing: 0) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Step \(step.position) · \(recipe.title)").font(.footnote.bold())
-                        Text(step.text).font(.callout).lineLimit(3)
-                    }
-                    Spacer()
-                    Button("Close") { dismiss() }
-                        .font(.headline)
-                        .frame(minWidth: 44, minHeight: 44)
-                }
-                .foregroundStyle(.white)
-                .padding(16)
-                .background(.black.opacity(0.45))
-
+                topBar
                 Spacer()
-
-                VStack(spacing: 10) {
-                    Button(actionTitle) { chooseSource = true }
-                        .buttonStyle(PrimaryButtonStyle())
-                    Text("Everyone in \(store.familyName.isEmpty ? "your family" : store.familyName) will see it.")
-                        .font(.footnote).foregroundStyle(.white.opacity(0.85))
-                }
-                .padding(16)
-                .background(.black.opacity(0.45))
+                bottomBar
             }
         }
-        .confirmationDialog(actionTitle, isPresented: $chooseSource, titleVisibility: .visible) {
-            if CameraRecorder.isAvailable {
-                Button("Record a video") { recording = true }
-            }
-            Button("Choose a video") { pickingFromLibrary = true }
-            Button("Write a note instead") { writingText = true }
+        .statusBarHidden()
+        .onAppear(perform: start)
+        .onDisappear { playback.stop() }
+        .onChange(of: clips.count) { old, new in
+            if new > old, started { show(new - 1) }
         }
         .fullScreenCover(isPresented: $recording) {
-            CameraRecorder { url in
+            RecorderView(prompt: "Step \(step.position): \(step.text)", audience: audience) { url, caption in
                 recording = false
-                if let url { draft = url }
-            }
-            .ignoresSafeArea()
-        }
-        .photosPicker(isPresented: $pickingFromLibrary, selection: $libraryItem, matching: .videos)
-        .onChange(of: libraryItem) { _, item in
-            Task {
-                if let movie = try? await item?.loadTransferable(type: PickedMovie.self) { draft = movie.url }
-                libraryItem = nil
+                Task { await send(video: url, caption: caption) }
+            } onCancel: {
+                recording = false
             }
         }
-        .sheet(item: Binding(get: { draft.map(DraftClip.init) }, set: { if $0 == nil { draft = nil } })) { item in
-            SendClipSheet(recipe: recipe, step: step, video: item.url) { draft = nil }
+        .sheet(isPresented: $writing) {
+            NoteSheet(title: "Write a note", text: "", audience: audience) { text in
+                writing = false
+                Task { await send(video: nil, caption: text) }
+            } onCancel: { writing = false }
         }
-        .sheet(isPresented: $writingText) {
-            SendClipSheet(recipe: recipe, step: step, video: nil) { writingText = false }
+        .sheet(item: $editing) { clip in
+            NoteSheet(title: clip.video == nil ? "Edit note" : "Edit caption", text: clip.caption, audience: audience) { text in
+                editing = nil
+                Task { try? await store.updateCaption(clip, to: text) }
+            } onCancel: { editing = nil }
         }
-        .onChange(of: clips.count) { _, _ in activeID = clips.last?.id }
+        .sheet(item: Binding(get: { suggestion.map(SuggestionBox.init) }, set: { if $0 == nil { suggestion = nil } })) { box in
+            DirectionsSuggestionSheet(current: step.text, suggested: box.text) { text in
+                suggestion = nil
+                act { try await store.updateStepText(step, to: text, recipe: live) }
+            } onDismiss: { suggestion = nil }
+        }
+        .confirmationDialog("Delete this video?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
+            Button("Delete for everyone", role: .destructive) {
+                if let clip = confirmDelete { Task { try? await store.deleteClip(clip) } }
+            }
+        }
     }
-}
 
-private struct DraftClip: Identifiable {
-    let url: URL
-    var id: String { url.absoluteString }
-}
+    // MARK: Pieces
 
-/// One full-screen clip. Plays when it's the page on screen, pauses otherwise.
-struct ClipPage: View {
-    let clip: Clip
-    let isCook: Bool
-    let isActive: Bool
-    @State private var player: AVPlayer?
-
-    var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            if let player {
-                VideoPlayer(player: player)
-                    .accessibilityLabel("Video from \(clip.authorName)")
-            } else if clip.video != nil {
-                ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+    @ViewBuilder
+    private func stage(_ clip: Clip) -> some View {
+        ZStack {
+            if clip.video != nil {
+                PlayerLayerView(player: playback.player).ignoresSafeArea()
+                if showCaptions, !clip.transcript.isEmpty {
+                    VStack {
+                        Spacer()
+                        Text(clip.transcript)
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(4)
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+                            .padding(.horizontal, 24)
+                            .padding(.bottom, 230)
+                    }
+                    .accessibilityHidden(true)
+                }
             } else {
-                Text(clip.caption)
-                    .font(.title2.bold())
-                    .foregroundStyle(.white)
-                    .padding(32)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LinearGradient(colors: [Theme.pine, Theme.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                Text("“\(clip.caption)”")
+                    .font(.display(30, relativeTo: .title))
+                    .foregroundStyle(Theme.cream)
+                    .multilineTextAlignment(.center)
+                    .padding(36)
             }
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(isCook ? "\(clip.authorName) answered" : "\(clip.authorName) asked")
-                    .font(.headline)
-                if clip.video != nil, !clip.caption.isEmpty {
-                    Text(clip.caption).font(.body)
-                }
-                Text(clip.created.formatted(date: .abbreviated, time: .shortened))
-                    .font(.footnote).opacity(0.85)
+            // Tap the left third to go back, anywhere else to go on. VoiceOver actions do the same.
+            HStack(spacing: 0) {
+                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index - 1) }
+                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index + 1) }
+                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index + 1) }
             }
-            .foregroundStyle(.white)
-            .padding(16)
-            .padding(.bottom, 130)
-            .shadow(radius: 4)
+            .padding(.vertical, 140)
         }
-        .onAppear {
-            if player == nil, let url = clip.video { player = AVPlayer(url: url) }
-            if isActive { player?.play() }
-        }
-        .onChange(of: isActive) { _, active in
-            if active { player?.play() } else { player?.pause() }
-        }
-        .onDisappear { player?.pause() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(clip.authorName) \(clip.authorID == recipe.cookID ? "answered" : "asked"). \(clip.caption) \(clip.transcript)")
+        .accessibilityAction(named: "Next") { show(index + 1) }
+        .accessibilityAction(named: "Previous") { show(index - 1) }
+        .accessibilityAction(named: "Play or pause") { playback.toggle() }
     }
-}
 
-/// Confirms who will see the clip, adds an optional caption, and sends it.
-struct SendClipSheet: View {
-    @EnvironmentObject private var store: CloudStore
-    let recipe: Recipe
-    let step: Step
-    let video: URL?
-    let onDone: () -> Void
-    @State private var caption = ""
-    @State private var sending = false
-    @State private var error: String?
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Avatar(name: recipe.cookName, userID: recipe.cookID, size: 84, ring: Theme.gold)
+            Text(iAmCook ? "Show the family how you do this" : "Ask \(recipe.cookName) about this step")
+                .font(.display(26, relativeTo: .title)).multilineTextAlignment(.center)
+            Text(iAmCook ? "Record yourself doing it. It stays on this step for everyone." : "Record a short question. \(recipe.cookName) answers when it suits them, and the answer stays on this step.")
+                .multilineTextAlignment(.center).opacity(0.85)
+        }
+        .foregroundStyle(.white)
+        .padding(32)
+    }
 
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Text("Step \(step.position): \(step.text)").font(.callout)
-                }
-                Section {
-                    TextField(video == nil ? "Your note" : "Caption (optional)", text: $caption, axis: .vertical)
-                        .lineLimit(2...6)
-                } footer: {
-                    Text("Everyone in \(store.familyName.isEmpty ? "your family" : store.familyName) will see this. Videos are up to 60 seconds.")
-                }
-                if let error {
-                    Section { Text(error).foregroundStyle(Theme.hearth) }
-                }
-            }
-            .navigationTitle(video == nil ? "Write a note" : "Send video")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { onDone() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    if sending { ProgressView() } else {
-                        Button("Send") { Task { await send() } }
-                            .disabled(video == nil && caption.trimmed.isEmpty)
+    private var topBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if clips.count > 1 {
+                HStack(spacing: 4) {
+                    ForEach(clips.indices, id: \.self) { i in
+                        GeometryReader { geo in
+                            Capsule().fill(.white.opacity(0.3))
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(.white)
+                                        .frame(width: geo.size.width * segmentFill(i))
+                                }
+                        }
+                        .frame(height: 3)
                     }
                 }
+                .accessibilityHidden(true)
+            }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("STEP \(step.position) · \(recipe.title.uppercased())").font(.caption.bold()).opacity(0.85)
+                    Text(step.text).font(.heading(17, relativeTo: .headline)).lineLimit(2)
+                }
+                Spacer()
+                Button("Close") { dismiss() }
+                    .font(.headline)
+                    .frame(minWidth: 44, minHeight: 44)
             }
         }
-        .interactiveDismissDisabled(sending)
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
+        .background(LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
     }
 
-    private func send() async {
+    private func segmentFill(_ i: Int) -> CGFloat {
+        if i < index { return 1 }
+        if i > index { return 0 }
+        return current?.video == nil ? 1 : playback.progress
+    }
+
+    private var bottomBar: some View {
+        VStack(spacing: 14) {
+            if let clip = current {
+                HStack(alignment: .center, spacing: 10) {
+                    Avatar(name: clip.authorName, userID: clip.authorID, size: 38, ring: clip.authorID == recipe.cookID ? Theme.gold : nil)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(clip.authorID == recipe.cookID ? "\(clip.authorName) answered" : "\(clip.authorName) asked")
+                            .font(.headline)
+                        Text(clip.created.formatted(.relative(presentation: .named)))
+                            .font(.caption).opacity(0.85)
+                    }
+                    Spacer()
+                    Text("\(index + 1) of \(clips.count)").font(.caption.bold()).opacity(0.85)
+                    Menu {
+                        if clip.authorID == store.myID {
+                            Button(clip.video == nil ? "Edit note" : "Edit caption") { editing = clip }
+                            Button("Delete", role: .destructive) { confirmDelete = clip }
+                        }
+                        if iAmCook {
+                            Button(clip.pinned ? "Unpin" : "Pin as Watch this first") { act { try await store.pin(clip, recipe: live) } }
+                            Button(clip.hidden ? "Show on this step" : "Hide from this step") { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
+                        }
+                        if clip.video != nil, !clip.transcript.isEmpty {
+                            Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }
+                        }
+                        if clip.authorID != store.myID {
+                            Button("Report") { Report.compose(what: "a video on \(live.title), step \(step.position)", by: clip.authorName, in: store.familyTitle) }
+                            Button("Block \(clip.authorName)", role: .destructive) { Task { await store.block(clip.authorID) } }
+                        }
+                    } label: {
+                        Text("More").font(.headline).frame(minWidth: 44, minHeight: 44)
+                    }
+                }
+                HStack(spacing: 6) {
+                    if clip.pinned { Tag(text: "Watch this first", color: Theme.goldDeep) }
+                    if clip.hidden { Tag(text: "Hidden from the family", color: Theme.muted) }
+                    Spacer(minLength: 0)
+                }
+                if clip.video != nil, !clip.caption.isEmpty {
+                    Text(clip.caption).font(.body).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+
+            if let error {
+                Text(error).font(.footnote).foregroundStyle(Theme.gold)
+            }
+
+            if !canPost {
+                Text("\(live.cookName) has turned questions off for this recipe.").font(.footnote).opacity(0.9)
+            }
+            HStack(alignment: .center) {
+                Button("Write") { writing = true }
+                    .disabled(!canPost)
+                    .font(.headline).frame(width: 72, height: 44)
+                    .background(.white.opacity(0.15), in: Capsule())
+                Spacer()
+                VStack(spacing: 6) {
+                    if sending {
+                        ProgressView().tint(.white).frame(width: 84, height: 84)
+                    } else {
+                        RecordButton(isRecording: false, progress: 0) {
+                            playback.pause()
+                            recording = true
+                        }
+                        .disabled(!canPost)
+                        .opacity(canPost ? 1 : 0.4)
+                        .accessibilityLabel("\(replyTitle) with a video")
+                    }
+                    Text(sending ? "Sending…" : replyTitle).font(.caption.bold())
+                }
+                Spacer()
+                if current?.video != nil {
+                    Button(rateLabel) { playback.cycleRate() }
+                        .font(.headline.monospacedDigit()).frame(width: 72, height: 44)
+                        .background(.white.opacity(0.15), in: Capsule())
+                        .accessibilityLabel("Playback speed \(rateLabel)")
+                } else {
+                    Color.clear.frame(width: 72, height: 44)
+                }
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
+        .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+    }
+
+    private var rateLabel: String {
+        playback.rate == 1 ? "1×" : (playback.rate == 1.5 ? "1.5×" : "2×")
+    }
+
+    // MARK: Behavior
+
+    private func start() {
+        playback.onEnd = { [clips] in
+            if index < clips.count - 1 { show(index + 1) }
+        }
+        let firstNew = clips.firstIndex { $0.authorID != store.myID && !WatchLog.isWatched($0.id) }
+        let pinned = clips.firstIndex { $0.pinned }
+        show(firstNew ?? pinned ?? 0)
+        started = true
+    }
+
+    private func show(_ newIndex: Int) {
+        guard clips.indices.contains(newIndex) else { return }
+        index = newIndex
+        let clip = clips[newIndex]
+        WatchLog.markWatched(clip.id)
+        playback.load(clip.video)
+    }
+
+    private func send(video: URL?, caption: String) async {
         sending = true
         defer { sending = false }
         do {
             var prepared: URL?
             if let video { prepared = try await MediaTools.prepareClip(video) }
-            try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption.trimmed)
-            onDone()
+            let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
+            error = nil
+            if let prepared, let clipID {
+                Task { await makeCaptions(clipID: clipID, video: prepared) }
+            }
         } catch {
             self.error = CloudStore.friendly(error)
         }
+    }
+
+    /// Captions on the phone, then, for the cook, an offer of clearer wording for the step.
+    private func makeCaptions(clipID: String, video: URL) async {
+        guard let transcript = await Transcriber.transcribe(video) else { return }
+        await store.setTranscript(clipID: clipID, text: transcript)
+        if iAmCook, Transcriber.canDraftDirections,
+           let draft = await Transcriber.draftDirections(step: step.text, transcript: transcript) {
+            playback.pause()
+            suggestion = draft
+        }
+    }
+
+    private func act(_ work: @escaping () async throws -> Void) {
+        Task {
+            do { try await work(); error = nil } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// The cook sees the step as it is and a clearer version drafted from what they said, and decides.
+struct DirectionsSuggestionSheet: View {
+    let current: String
+    @State var suggested: String
+    let onAccept: (String) -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("From what you said in your video, this step could say more. Nothing changes unless you save it.")
+                        .foregroundStyle(Theme.muted)
+                    Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                    Text(current).padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+                    TextField("Suggested wording", text: $suggested, axis: .vertical)
+                        .lineLimit(3...10)
+                        .padding(14)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    Text("Drafted on this iPhone. Nothing was sent anywhere.").font(.footnote).foregroundStyle(Theme.muted)
+                }
+                .padding(20)
+            }
+            .background(Theme.cream)
+            .navigationTitle("Clearer directions?")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Not now") { onDismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onAccept(suggested.trimmed) }.disabled(suggested.trimmed.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct SuggestionBox: Identifiable {
+    let text: String
+    var id: String { text }
+}
+
+/// Writing or editing a short note or caption.
+struct NoteSheet: View {
+    let title: String
+    @State var text: String
+    let audience: String
+    let onSave: (String) -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                TextField("Type here", text: $text, axis: .vertical)
+                    .lineLimit(3...8)
+                    .padding(14)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                Text("\(audience) will see this.").font(.footnote).foregroundStyle(Theme.muted)
+                Spacer()
+            }
+            .padding(20)
+            .background(Theme.cream)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { onCancel() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onSave(text.trimmed) }.disabled(text.trimmed.isEmpty)
+                }
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
 
@@ -226,24 +482,35 @@ struct QuestionsView: View {
 
     var body: some View {
         let waiting = Rules.waitingSteps(recipes: store.recipes, steps: store.steps, clips: store.clips, myID: store.myID)
-        List {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Answer whenever it suits you. Your answer stays on the step for the whole family.")
+                    .foregroundStyle(Theme.muted)
                 ForEach(waiting) { step in
                     if let recipe = store.recipes.first(where: { $0.id == step.recipeID }),
                        let last = Rules.volley(store.clips, stepID: step.id).last {
                         Button { open = step } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("\(recipe.title) · Step \(step.position)").font(.headline).foregroundStyle(Theme.ink)
-                                Text("\(last.authorName) is waiting on you").font(.subheadline).foregroundStyle(Theme.muted)
+                            HStack(spacing: 14) {
+                                Avatar(name: last.authorName, userID: last.authorID, size: 48)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text("\(last.authorName) asked about step \(step.position)").font(.headline).foregroundStyle(Theme.ink)
+                                    Text(recipe.title).font(.subheadline).foregroundStyle(Theme.muted)
+                                }
+                                Spacer()
+                                Text("Answer").font(.subheadline.bold()).foregroundStyle(.white)
+                                    .padding(.horizontal, 14).frame(minHeight: 36)
+                                    .background(Theme.hearth, in: Capsule())
                             }
-                            .padding(.vertical, 4)
+                            .padding(14)
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
                         }
+                        .buttonStyle(.plain)
                     }
                 }
-            } footer: {
-                Text("Answer whenever it suits you. Your answer stays on the step for the whole family.")
             }
+            .padding(20)
         }
+        .background(Theme.cream)
         .navigationTitle("Questions for you")
         .fullScreenCover(item: $open) { step in
             if let recipe = store.recipes.first(where: { $0.id == step.recipeID }) {

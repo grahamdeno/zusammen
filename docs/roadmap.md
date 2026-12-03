@@ -14,8 +14,38 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Stage 0. Repo grahamdeno/zusammen is public. Name, icon, palette, type, 1.0 scope, sharing, clip limits, on-device AI and owner-only edits are decided (docs/plan.md, Decision log; docs/reconcile-with-stage0.md).
 - The 1.0 milestone plan is [docs/build-plan.md](build-plan.md) (M0–M8). The backlog below is the earlier Stage 0 draft and is not a second source of truth.
 - Waiting on: Fable go or no-go, Grok name check, remaining assumptions A3–A8 and docs/open-questions.md.
-- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next: web import and the focused cook view.
+- **Test builds under the 2026-11-30 exception:** 0.1 (1001) on TestFlight, internal group "Family": family circle, recipes by cook, card reading, full-screen step video volleys, questions for the cook. Next build adds web import and the focused cook view.
 - Hand-offs waiting: the "heirloom/handoffs.md" doc in the Claude project.
+
+### Added 2026-12-02 (1.0 spec features, under Graham's exception)
+
+- **Plan and shop:** "Add to shopping list" on a recipe with when you're cooking it; a list where the same item in the same unit adds up and different units stay separate; check off, add your own items, clear. Kept on the phone for now.
+- **Safety (App Review 1.2 and 5.1.1(v)):** Report (email draft, nothing attached), Block a person (hidden everywhere on this phone), Delete everything (my content in every family, leave joined families, optionally close families I started).
+- **Ask the Cook controls:** pin "Watch this first", hide a question, turn questions off for a recipe.
+- **Cook along:** "Cook this" posts a quiet note the family sees on home; they can follow along at the cook's step.
+- **Captions and clearer directions:** clips are transcribed on the phone into captions; the cook is offered a clearer wording of the step drafted on the phone (Apple Intelligence), and nothing changes unless they save it.
+- These need the December schema update (docs/cloudkit-schema.md), except plan and shop and safety.
+
+### Added 2026-12-01, evening (approved by Graham in Zusammen Product)
+
+- **Story, several families:** As someone with more than one family (my own, my in-laws), I want to switch between them and start another, so that each side keeps its own recipes and people.
+  - Tapping the family name lists every family I belong to and switches between them; "Start another family" makes a new one; joining is by invite link.
+- **Story, family title:** As a family member, I want the home screen to say "The DeNoyer Family", so that it's about us, not the app. Default comes from the founder's last name; the founder can rename it.
+- **Story, food categories and shelves:** As a family member, I want to browse by category (Breakfast, Mains, Soups, Salads, Sides, Breads, Desserts, Drinks) and see "New in the family" and "Most talked about" rows, so that a growing family cookbook stays easy to explore. Categories are worked out on the phone from the recipe name and ingredients; nothing is stored.
+- **Story, profile picture:** As a family member, I want to take or choose a profile picture, so that the family sees my face on my recipes and videos. Needs the `Member` record type in Production (Graham's go).
+
+### Added 2026-12-01 (approved by Graham in Zusammen Product)
+
+- **Story, import from a website:** As a family member, I want to paste a recipe's web address and have the title, ingredients and steps filled in, so that I don't retype recipes I found online.
+  - Given a page that describes its recipe with schema.org Recipe data, when I tap "Import from the website", then the form fills in and I can edit it before sharing.
+  - Given a page without that data, then I see a plain message and can type the recipe instead.
+  - The request sends no cookies and nothing about the family (privacy guard, R1).
+- **Story, focused cook view:** As someone following a recipe, I want the step I'm on to stand out and every other step dimmed, so that I can find my place at a glance while cooking.
+  - Given "Cook this", then the current step is large, bright and labeled "Now"; every other step is dimmed.
+  - Next and Back move the current step, which scrolls to the middle (no animation with Reduce Motion); tapping a dimmed step makes it current.
+  - The screen stays awake while cooking; VoiceOver announces the current step.
+  - Flicking up moves to the next step and flicking down to the one before, one step per flick; the current step settles in the middle of the screen (added 2026-12-01).
+  - The current step lists the ingredients it uses, with their amounts, as a checklist to tick off; all ingredients are one tap away in "Ingredients" (added 2026-12-01).
 
 ## Product specifics
 
@@ -40,7 +70,7 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
-- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`. CloudKit schema deployed to Production 2026-12-01.
+- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`; 0.1 (1002) uploaded 2026-12-01 from `app/import-and-cook` (web import, focused cook view, 90 s clips); 0.1 (1003) the same day with light appearance only for readability; 0.1 (1004) the same day with the redesign and editing (docs/design/redesign-2026-12.md); 0.1 (1005) with the step ingredient checklist, one-flick cook view, several families, family title, profile pictures, categories and shelves; 0.1 (1006) on 2026-12-02 with plan and shop, safety, Ask the Cook controls, cook along, captions and suggested directions. CloudKit schema deployed to Production 2026-12-01.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)

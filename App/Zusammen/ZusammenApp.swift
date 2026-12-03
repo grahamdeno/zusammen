@@ -13,6 +13,7 @@ struct ZusammenApp: App {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.hearth)
+                .preferredColorScheme(.light)
         }
     }
 }

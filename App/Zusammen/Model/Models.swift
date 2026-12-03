@@ -10,6 +10,9 @@ struct Recipe: Identifiable, Hashable {
     var cookID: String
     var cardPhoto: URL?
     var created: Date
+    var questionsOff = false
+    var sourceURL = ""
+    var adaptedFrom = ""
 }
 
 /// One numbered step of a recipe.
@@ -30,6 +33,57 @@ struct Clip: Identifiable, Hashable {
     var caption: String
     var video: URL?
     var created: Date
+    var pinned = false
+    var hidden = false
+    var transcript = ""
+}
+
+/// Someone in the family saying "I'm cooking this", so others can follow along.
+struct CookSession: Identifiable, Hashable {
+    var id: String
+    var recipeID: String
+    var cookID: String
+    var cookName: String
+    var step: Int
+    var done: Bool
+    var updated: Date
+
+    /// A cook that's finished, or hasn't moved in six hours, no longer shows.
+    var isActive: Bool { !done && updated.timeIntervalSinceNow > -6 * 3600 }
+}
+
+/// Food categories, worked out on the phone from a recipe's title (then its ingredients). No data is stored.
+enum FoodCategory: String, CaseIterable, Identifiable {
+    case breakfast = "Breakfast", mains = "Mains", soups = "Soups", salads = "Salads", sides = "Sides",
+         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Favorites"
+    var id: String { rawValue }
+
+    var keywords: [String] {
+        switch self {
+        case .breakfast: return ["pancake", "waffle", "omelet", "omelette", "breakfast", "granola", "oatmeal", "french toast", "frittata", "quiche", "hash brown"]
+        case .soups: return ["soup", "stew", "chili", "chowder", "gumbo", "bisque", "broth", "pho"]
+        case .salads: return ["salad", "slaw"]
+        case .desserts: return ["cake", "pie", "cookie", "brownie", "pudding", "ice cream", "tart", "fudge", "crumble", "cobbler", "cheesecake", "dessert", "candy", "frosting"]
+        case .breads: return ["bread", "biscuit", "roll", "muffin", "scone", "loaf", "bagel", "cornbread", "pretzel"]
+        case .drinks: return ["punch", "lemonade", "cocktail", "smoothie", "tea", "cider", "eggnog", "coffee"]
+        case .sides: return ["potato", "beans", "rice", "mac and cheese", "gravy", "stuffing", "dressing", "casserole", "vegetables", "corn", "greens", "dip"]
+        case .mains: return ["roast", "chicken", "beef", "pork", "fish", "salmon", "shrimp", "pasta", "lasagna", "meatloaf", "brisket", "taco", "burger", "steak", "ham", "turkey", "sandwich", "pizza", "curry", "noodle"]
+        case .favorites: return []
+        }
+    }
+
+    /// Order matters: "potato salad" is a salad, "chicken soup" is a soup, "banana bread" is a bread.
+    static let checkOrder: [FoodCategory] = [.desserts, .breakfast, .soups, .salads, .breads, .drinks, .sides, .mains]
+
+    static func of(_ recipe: Recipe) -> FoodCategory {
+        func find(in text: String) -> FoodCategory? {
+            let t = " " + text.lowercased() + " "
+            return checkOrder.first { category in
+                category.keywords.contains { t.range(of: "\\b" + $0 + "(s|es)?\\b", options: .regularExpression) != nil }
+            }
+        }
+        return find(in: recipe.title) ?? find(in: recipe.ingredients.joined(separator: " ")) ?? .favorites
+    }
 }
 
 /// Plain rules the views use. Kept free of CloudKit so they can be unit tested.
@@ -71,6 +125,196 @@ enum Rules {
         Dictionary(grouping: recipes, by: \.cookName)
             .map { (cook: $0.key, recipes: $0.value.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) }
             .sorted { $0.cook.localizedCaseInsensitiveCompare($1.cook) == .orderedAscending }
+    }
+
+    /// Keeps the cook view's current step inside the recipe.
+    static func clampStep(_ index: Int, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        return min(max(index, 0), count - 1)
+    }
+
+    /// The cooking time a step mentions, in minutes ("simmer 20 minutes", "bake 1 to 2 hours" gives the longer).
+    static func minutes(in text: String) -> Int? {
+        let pattern = #"(\d+)\s*(?:-|–|to)?\s*(\d+)?\s*(minutes?|mins?|hours?|hrs?)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let m = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+        func number(_ i: Int) -> Int? {
+            guard let r = Range(m.range(at: i), in: text) else { return nil }
+            return Int(text[r])
+        }
+        guard let first = number(1), let unitRange = Range(m.range(at: 3), in: text) else { return nil }
+        let value = max(first, number(2) ?? 0)
+        let isHours = text[unitRange].lowercased().hasPrefix("h")
+        let total = isHours ? value * 60 : value
+        return total > 0 && total <= 24 * 60 ? total : nil
+    }
+
+    // MARK: Ingredients in a step
+
+    private static let fillerWords: Set<String> = [
+        "cup", "cups", "c", "tbsp", "tablespoon", "tablespoons", "tbs", "tsp", "teaspoon", "teaspoons", "oz", "ounce",
+        "ounces", "lb", "lbs", "pound", "pounds", "g", "gram", "grams", "kg", "ml", "l", "liter", "litre", "quart", "pint",
+        "can", "cans", "clove", "cloves", "pinch", "dash", "package", "packages", "pkg", "jar", "bunch", "slice", "slices",
+        "piece", "pieces", "stick", "sticks", "head", "sprig", "sprigs", "handful", "bag", "box", "container",
+        "chopped", "diced", "minced", "sliced", "fresh", "large", "small", "medium", "finely", "roughly", "coarsely",
+        "drained", "divided", "optional", "to", "taste", "of", "and", "or", "for", "the", "a", "an", "cut", "into", "plus",
+        "more", "ground", "whole", "peeled", "softened", "melted", "cold", "warm", "room", "temperature", "about", "inch",
+        "cubes", "cubed", "thinly", "packed", "grated", "shredded", "frozen", "cooked", "uncooked", "boneless", "skinless",
+        "extra", "virgin", "red", "green", "white", "black", "yellow", "brown", "dark", "light", "sweet", "hot", "dry",
+        "dried", "unsalted", "salted", "low", "sodium", "fat", "free", "organic", "rinsed", "trimmed", "halved",
+        "quartered", "beaten", "lightly", "well", "at", "in", "with", "each", "few", "some", "your", "favorite", "x",
+    ]
+
+    /// Words that only identify an ingredient together with another word ("lemon juice", not just "juice").
+    private static let genericWords: Set<String> = [
+        "juice", "oil", "sauce", "powder", "flakes", "seed", "seeds", "leaf", "leaves", "zest", "paste", "stock", "broth",
+        "extract", "vinegar", "cheese", "flour", "sugar", "milk", "cream", "water", "mix", "seasoning", "spice",
+    ]
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.letters.inverted)
+            .filter { $0.count > 1 }
+            .map(stem)
+    }
+
+    private static func stem(_ word: String) -> String {
+        if word.count > 4, word.hasSuffix("oes") { return String(word.dropLast(2)) }
+        if word.count > 3, word.hasSuffix("s"), !word.hasSuffix("ss") { return String(word.dropLast()) }
+        return word
+    }
+
+    private static func appears(_ word: String, in stepWords: [String]) -> Bool {
+        stepWords.contains { w in
+            w == word || (min(w.count, word.count) >= 4 && (w.hasPrefix(word) || word.hasPrefix(w)))
+        }
+    }
+
+    /// The ingredient lines a step mentions, in the order of the ingredients list, so the cook sees amounts in place.
+    static func ingredientsUsed(in stepText: String, ingredients: [String]) -> [String] {
+        let stepWords = words(stepText)
+        let filler = Set(fillerWords.map(stem))
+        let generic = Set(genericWords.map(stem))
+        return ingredients.filter { line in
+            let significant = words(line).filter { !filler.contains($0) }
+            guard !significant.isEmpty else { return false }
+            if significant.allSatisfy({ appears($0, in: stepWords) }) { return true }
+            let hasGeneric = significant.contains { generic.contains($0) }
+            return !hasGeneric && significant.contains { appears($0, in: stepWords) }
+        }
+    }
+
+    /// Splits "1 1/2 cups flour, sifted" into the amount ("1 1/2 cups") and the rest ("flour, sifted").
+    static func splitAmount(_ line: String) -> (amount: String, item: String) {
+        let units: Set<String> = ["cup", "cups", "c", "tbsp", "tablespoon", "tablespoons", "tbs", "tsp", "teaspoon",
+                                  "teaspoons", "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "g", "gram",
+                                  "grams", "kg", "ml", "l", "can", "cans", "clove", "cloves", "pinch", "dash", "package",
+                                  "jar", "bunch", "slice", "slices", "stick", "sticks", "quart", "pint", "handful"]
+        let tokens = line.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        var count = 0
+        for token in tokens {
+            let bare = token.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".,()"))
+            let isNumber = bare.range(of: #"^[0-9½⅓⅔¼¾⅛/.\-–]+$"#, options: .regularExpression) != nil
+            if isNumber || (count > 0 && units.contains(bare)) { count += 1 } else { break }
+        }
+        guard count > 0, count < tokens.count else { return ("", line) }
+        return (tokens.prefix(count).joined(separator: " "), tokens.dropFirst(count).joined(separator: " "))
+    }
+
+    /// "The DeNoyer Family" from "Graham DeNoyer"; "Graham's family" when there's only one name.
+    static func defaultFamilyName(for person: String) -> String {
+        let parts = person.split(separator: " ").map(String.init)
+        if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
+        if let first = parts.first { return "\(first)'s family" }
+        return "Your family"
+    }
+
+    // MARK: Shopping
+
+    /// A number from an amount like "1 1/2", "½", "2-3" (the larger) or "1/3".
+    static func quantity(_ amount: String) -> Double? {
+        let glyphs: [Character: Double] = ["½": 0.5, "⅓": 1.0 / 3, "⅔": 2.0 / 3, "¼": 0.25, "¾": 0.75, "⅛": 0.125]
+        var total = 0.0, found = false
+        let cleaned = amount.replacingOccurrences(of: "–", with: "-")
+        let piece = cleaned.split(separator: "-").last.map(String.init) ?? cleaned
+        for token in piece.split(separator: " ") {
+            var t = String(token)
+            if let last = t.last, let g = glyphs[last] {
+                total += g; found = true; t.removeLast()
+            }
+            if t.isEmpty { continue }
+            if t.contains("/") {
+                let parts = t.split(separator: "/").compactMap { Double($0) }
+                if parts.count == 2, parts[1] != 0 { total += parts[0] / parts[1]; found = true }
+            } else if let n = Double(t) {
+                total += n; found = true
+            }
+        }
+        return found ? total : nil
+    }
+
+    /// Writes a quantity the way a cook would: 1½, ⅓, 2.
+    static func format(_ value: Double) -> String {
+        let whole = Int(value)
+        let rest = value - Double(whole)
+        let glyphs: [(Double, String)] = [(0.125, "⅛"), (0.25, "¼"), (1.0 / 3, "⅓"), (0.5, "½"), (2.0 / 3, "⅔"), (0.75, "¾")]
+        if rest < 0.04 { return "\(whole)" }
+        if rest > 0.96 { return "\(whole + 1)" }
+        if let g = glyphs.first(where: { abs($0.0 - rest) < 0.04 }) { return (whole > 0 ? "\(whole)" : "") + g.1 }
+        return String(format: "%.1f", value)
+    }
+
+    private static let unitNames: [String: String] = [
+        "cup": "cup", "cups": "cup", "c": "cup", "tbsp": "tbsp", "tablespoon": "tbsp", "tablespoons": "tbsp", "tbs": "tbsp",
+        "tsp": "tsp", "teaspoon": "tsp", "teaspoons": "tsp", "oz": "oz", "ounce": "oz", "ounces": "oz", "lb": "lb",
+        "lbs": "lb", "pound": "lb", "pounds": "lb", "g": "g", "gram": "g", "grams": "g", "kg": "kg", "ml": "ml", "l": "l",
+        "can": "can", "cans": "can", "clove": "clove", "cloves": "clove", "stick": "stick", "sticks": "stick",
+        "slice": "slice", "slices": "slice", "pinch": "pinch", "dash": "dash", "jar": "jar", "package": "package", "bunch": "bunch",
+    ]
+
+    /// One shopping line read from an ingredient: how much, in what unit, of what.
+    struct Ingredient: Equatable {
+        var quantity: Double?
+        var unit: String
+        var name: String
+        var key: String { name + "|" + unit }
+    }
+
+    static func parseIngredient(_ line: String) -> Ingredient {
+        let parts = splitAmount(line)
+        var amountTokens = parts.amount.split(separator: " ").map(String.init)
+        var unit = ""
+        if let last = amountTokens.last, let u = unitNames[last.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))] {
+            unit = u
+            amountTokens.removeLast()
+        }
+        let name = (parts.item.split(separator: ",").first.map(String.init) ?? parts.item)
+            .replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+            .lowercased()
+        return Ingredient(quantity: quantity(amountTokens.joined(separator: " ")), unit: unit, name: name)
+    }
+
+    /// Adds ingredient lines into a list, merging the same item in the same unit. Different units stay separate lines.
+    static func merge(_ lines: [String], into existing: [Ingredient] = []) -> [Ingredient] {
+        var result = existing
+        for line in lines {
+            let next = parseIngredient(line)
+            guard !next.name.isEmpty else { continue }
+            if let i = result.firstIndex(where: { $0.key == next.key }) {
+                if let a = result[i].quantity, let b = next.quantity { result[i].quantity = a + b }
+                else if result[i].quantity == nil { result[i].quantity = next.quantity }
+            } else {
+                result.append(next)
+            }
+        }
+        return result
+    }
+
+    static func describe(_ item: Ingredient) -> String {
+        var amount = item.quantity.map(format) ?? ""
+        if !item.unit.isEmpty { amount += (amount.isEmpty ? "" : " ") + item.unit }
+        return amount.isEmpty ? item.name : amount + " " + item.name
     }
 
     /// Steps of one recipe in order.

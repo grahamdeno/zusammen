@@ -1,76 +1,124 @@
 import SwiftUI
 import UIKit
 
+/// A recipe, laid out like a good cookbook page: big picture, the people behind it, ingredients you can tick off,
+/// and steps that show who has explained them on video.
 struct RecipeView: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
+
     @State private var openStep: Step?
     @State private var showCard = false
     @State private var confirmDelete = false
+    @State private var cooking = false
+    @State private var editingRecipe = false
+    @State private var checked: Set<String> = []
+    @State private var message: String?
+    @State private var planning = false
+    @ObservedObject private var shopping = ShoppingList.shared
 
+    /// The latest copy, so edits show straight away.
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
+    private var clips: [Clip] { store.clips.filter { $0.recipeID == recipe.id } }
+    private var isMine: Bool { live.cookID == store.myID }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(recipe.title).font(.largeTitle.bold()).foregroundStyle(Theme.pine)
-                    Text("From \(recipe.cookName)").font(.subheadline).foregroundStyle(Theme.muted)
-                }
-                if !recipe.story.isEmpty {
-                    Text(recipe.story).font(.body).foregroundStyle(Theme.ink)
-                }
-                if let card = recipe.cardPhoto, let image = UIImage(contentsOfFile: card.path) {
-                    Button { showCard = true } label: {
-                        HStack(spacing: 12) {
-                            Image(uiImage: image).resizable().scaledToFill()
-                                .frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 8))
-                            Text("The original card").font(.headline).foregroundStyle(Theme.ink)
-                            Spacer()
-                        }
-                        .padding(10)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 0) {
+                hero
+                VStack(alignment: .leading, spacing: 28) {
+                    if !live.story.isEmpty {
+                        Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
                     }
-                    .sheet(isPresented: $showCard) {
-                        ScrollView([.vertical, .horizontal]) { Image(uiImage: image) }
-                            .accessibilityLabel("Photo of the original recipe card")
-                    }
-                }
-                if !recipe.ingredients.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Ingredients").font(.title3.bold())
-                        ForEach(recipe.ingredients, id: \.self) { item in
-                            Text("• " + item).font(.body)
+                    if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }) {
+                        NavigationLink(value: original) {
+                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.hearth)
                         }
                     }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Steps").font(.title3.bold())
-                    Text("Tap a step to watch its videos or ask \(recipe.cookID == store.myID ? "for help" : recipe.cookName) about it.")
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                    ForEach(steps) { step in
-                        Button { openStep = step } label: { StepRow(step: step, recipe: recipe) }
-                            .buttonStyle(.plain)
+                    voices
+                    if let card = live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
+                        Button("See the original card") { showCard = true }
+                            .buttonStyle(SecondaryButtonStyle())
                     }
+                    if !live.ingredients.isEmpty { ingredientsSection }
+                    stepsSection
+                    if let message { Text(message).font(.footnote).foregroundStyle(Theme.muted) }
                 }
-                if recipe.cookID == store.myID {
-                    Button("Delete this recipe", role: .destructive) { confirmDelete = true }
-                        .padding(.top, 12)
+                .padding(20)
+                .padding(.bottom, 100)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .background(Theme.cream)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button(shopping.isPlanned(live) ? "Add to shopping list again" : "Add to shopping list") { planning = true }
+                    if isMine {
+                        Button("Edit recipe") { editingRecipe = true }
+                        Button(live.questionsOff ? "Turn questions on" : "Turn questions off") {
+                            Task {
+                                do { try await store.setQuestionsOff(!live.questionsOff, recipe: live); message = nil }
+                                catch { message = error.localizedDescription }
+                            }
+                        }
+                    } else {
+                        Button("Make my version") { Task { await makeMine() } }
+                    }
+                    if isMine {
+                        Button("Delete recipe", role: .destructive) { confirmDelete = true }
+                    } else {
+                        Button("Report") { Report.compose(what: "the recipe \(live.title)", by: live.cookName, in: store.familyTitle) }
+                        Button("Block \(live.cookName)", role: .destructive) {
+                            Task { await store.block(live.cookID); dismiss() }
+                        }
+                    }
+                } label: {
+                    Text(isMine ? "Edit" : "More")
+                        .font(.subheadline.bold())
+                        .foregroundStyle(Theme.pine)
+                        .padding(.horizontal, 14).frame(minHeight: 36)
+                        .background(.ultraThinMaterial, in: Capsule())
                 }
             }
-            .padding(20)
         }
-        .background(Theme.cream)
-        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .bottom) {
+            if !steps.isEmpty {
+                Button("Cook this") { cooking = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 6)
+            }
+        }
         .fullScreenCover(item: $openStep) { step in
-            StepVolleyView(recipe: recipe, step: step)
-                .environmentObject(store)
+            StepVolleyView(recipe: live, step: step).environmentObject(store)
         }
-        .confirmationDialog("Delete \(recipe.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
+        .fullScreenCover(isPresented: $cooking) {
+            CookAlongView(recipe: live).environmentObject(store)
+        }
+        .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
+        .sheet(isPresented: $planning) {
+            AddToPlanSheet(recipe: live) { when in
+                planning = false
+                if let when {
+                    shopping.add(live, when: when)
+                    message = "Added to your shopping list for \(when.lowercased())."
+                }
+            }
+        }
+        .sheet(isPresented: $showCard) {
+            if let card = live.cardPhoto, let image = UIImage(contentsOfFile: card.path) {
+                ScrollView([.vertical, .horizontal]) { Image(uiImage: image) }
+                    .accessibilityLabel("Photo of the original recipe card")
+            }
+        }
+        .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
                 Task {
-                    try? await store.deleteRecipe(recipe)
+                    try? await store.deleteRecipe(live)
                     dismiss()
                 }
             }
@@ -78,9 +126,107 @@ struct RecipeView: View {
             Text("The recipe, its steps and every video on it are removed for the whole family.")
         }
     }
+
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            RecipeImage(photo: live.cardPhoto, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video)
+                .frame(height: 380)
+                .frame(maxWidth: .infinity)
+            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 8) {
+                Text(live.title)
+                    .font(.display(36))
+                    .foregroundStyle(.white)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Avatar(name: live.cookName, userID: live.cookID, size: 28, ring: Theme.gold)
+                    Text("From \(live.cookName)").font(.subheadline.bold()).foregroundStyle(.white)
+                }
+            }
+            .padding(20)
+        }
+        .frame(height: 380)
+    }
+
+    private var voices: some View {
+        let names = Array(Set(clips.map(\.authorName))).sorted()
+        return Group {
+            if !names.isEmpty {
+                HStack(spacing: 12) {
+                    FacePile(names: names, size: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(clips.count) \(clips.count == 1 ? "video" : "videos") on this recipe").font(.subheadline.bold())
+                        Text(names.joined(separator: ", ")).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+            }
+        }
+    }
+
+    private var ingredientsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Ingredients").font(.heading(22)).foregroundStyle(Theme.ink)
+                Spacer()
+                Text("\(live.ingredients.count)").font(.subheadline).foregroundStyle(Theme.muted)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(live.ingredients.enumerated()), id: \.offset) { index, item in
+                    let key = "\(index)-\(item)"
+                    let done = checked.contains(key)
+                    Button {
+                        if done { checked.remove(key) } else { checked.insert(key) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                .font(.title3).foregroundStyle(done ? Theme.pine : Theme.line)
+                            Text(item).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
+                                .strikethrough(done, color: Theme.muted)
+                                .multilineTextAlignment(.leading)
+                            Spacer()
+                        }
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item)
+                    .accessibilityValue(done ? "Have it" : "Not yet")
+                    if index < live.ingredients.count - 1 { Divider().overlay(Theme.line) }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+        }
+    }
+
+    private var stepsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink)
+            Text(isMine ? "Tap a step to show how you do it, or to answer the family."
+                        : "Tap a step to watch the videos or ask \(live.cookName) about it.")
+                .font(.footnote).foregroundStyle(Theme.muted)
+            ForEach(steps) { step in
+                Button { openStep = step } label: { StepCard(step: step, recipe: live) }
+                    .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func makeMine() async {
+        do {
+            try await store.makeMyVersion(of: live)
+            message = "Your version is saved under your name."
+        } catch {
+            message = CloudStore.friendly(error)
+        }
+    }
 }
 
-struct StepRow: View {
+struct StepCard: View {
     @EnvironmentObject private var store: CloudStore
     let step: Step
     let recipe: Recipe
@@ -88,20 +234,32 @@ struct StepRow: View {
     var body: some View {
         let clips = Rules.volley(store.clips, stepID: step.id)
         let waiting = Rules.isWaitingForCook(store.clips, stepID: step.id, cookID: recipe.cookID)
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(step.position)").font(.title3.bold()).foregroundStyle(Theme.pine).frame(minWidth: 24)
-            VStack(alignment: .leading, spacing: 8) {
+        let new = WatchLog.unwatched(clips, myID: store.myID).count
+        HStack(alignment: .top, spacing: 14) {
+            Text("\(step.position)")
+                .font(.heading(17, relativeTo: .headline))
+                .foregroundStyle(.white)
+                .frame(width: 34, height: 34)
+                .background(Theme.pine, in: Circle())
+            VStack(alignment: .leading, spacing: 10) {
                 Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                if !clips.isEmpty {
-                    Label(waiting ? "\(clips.count) videos · waiting for \(recipe.cookName)" : (clips.count == 1 ? "1 video" : "\(clips.count) videos"),
-                          systemImage: "play.rectangle")
-                        .font(.footnote.bold())
-                        .foregroundStyle(waiting ? Theme.hearth : Theme.pine)
+                    .fixedSize(horizontal: false, vertical: true)
+                if clips.isEmpty {
+                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.hearth)
+                } else {
+                    HStack(spacing: 8) {
+                        FacePile(names: clips.map(\.authorName), size: 24)
+                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        if new > 0 { Tag(text: "\(new) new") }
+                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Theme.goldDeep) }
+                    }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 12)
+        .padding(16)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
