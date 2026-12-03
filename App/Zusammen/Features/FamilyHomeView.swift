@@ -10,6 +10,7 @@ struct FamilyHomeView: View {
     @State private var askName = false
     @State private var cook: String?
     @State private var category: FoodCategory?
+    @AppStorage("simpleMode") private var simpleMode = false
     @State private var query = ""
     @State private var path = NavigationPath()
     @State private var startingFamily = false
@@ -77,11 +78,11 @@ struct FamilyHomeView: View {
                         }
                     }
                     if !cooks.isEmpty { cooksRow }
-                    if query.isEmpty, store.recipes.count >= 3, cook == nil, category == nil {
+                    if !simpleMode, query.isEmpty, store.recipes.count >= 3, cook == nil, category == nil {
                         carousel("New in the family", recipes: newest)
                         if talkedAbout.count >= 2 { carousel("Most talked about", recipes: talkedAbout) }
                     }
-                    if categories.count > 1 { categoryTabs }
+                    if !simpleMode, categories.count > 1 { categoryTabs }
                     recipesGrid
                 }
                 .padding(.horizontal, 20)
@@ -408,6 +409,8 @@ struct ProfileSheet: View {
     @State private var confirmDelete = false
     @State private var closeMine = false
     @State private var deleting = false
+    @State private var cookbook: URL?
+    @AppStorage("simpleMode") private var simpleMode = false
 
     var body: some View {
         NavigationStack {
@@ -445,6 +448,32 @@ struct ProfileSheet: View {
                         Task { await openSharing() }
                     }
                     .buttonStyle(SecondaryButtonStyle())
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle("Simple mode", isOn: $simpleMode).font(.headline).tint(Theme.pineFill)
+                        Text("Bigger text and a calmer home screen with just the recipes. Good for anyone who finds the app busy.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("A printed cookbook").font(.heading(18)).foregroundStyle(Theme.ink)
+                        Text("Makes a PDF of this family's recipes on your iPhone, ready to print or keep. You choose where it goes.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                        if let cookbook {
+                            ShareLink(item: cookbook) { Text("Share or print the cookbook") }
+                                .buttonStyle(SecondaryButtonStyle())
+                        } else {
+                            Button("Make the cookbook") {
+                                cookbook = Cookbook.make(title: store.familyTitle, recipes: store.recipes.sorted { $0.title < $1.title }, steps: store.steps)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(store.recipes.isEmpty)
+                        }
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)

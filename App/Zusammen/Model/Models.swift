@@ -93,6 +93,13 @@ enum FoodCategory: String, CaseIterable, Identifiable {
 
 /// Plain rules the views use. Kept free of CloudKit so they can be unit tested.
 enum Rules {
+    /// A safe file name from a title: letters, numbers and spaces only, never empty.
+    static func fileName(_ title: String) -> String {
+        let kept = title.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " }
+        let name = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "Family cookbook" : String(name.prefix(60))
+    }
+
     /// Splits a block of text into trimmed, non-empty lines, dropping list markers like "1.", "-" or "•".
     static func lines(from text: String) -> [String] {
         text.split(whereSeparator: \.isNewline)
