@@ -1,4 +1,6 @@
 import AVFoundation
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import CoreTransferable
 import SwiftUI
 import UIKit
@@ -74,6 +76,40 @@ enum MediaTools {
         let renderer = UIGraphicsImageRenderer(size: size)
         let resized = renderer.image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         return resized.jpegData(compressionQuality: 0.8)
+    }
+
+    /// Makes a dish photo look its best, on this iPhone: Apple's automatic light and color fixes, and optionally the
+    /// dish lifted onto a plain warm-white background. Returns the original if anything fails.
+    static func enhanceDish(_ data: Data, betterLight: Bool, plainBackground: Bool) async -> Data {
+        await Task.detached(priority: .userInitiated) {
+            guard betterLight || plainBackground, let source = CIImage(data: data, options: [.applyOrientationProperty: true])
+            else { return data }
+            var image = source
+            if betterLight {
+                for filter in image.autoAdjustmentFilters(options: [.redEye: false]) {
+                    filter.setValue(image, forKey: kCIInputImageKey)
+                    if let output = filter.outputImage { image = output }
+                }
+            }
+            if plainBackground {
+                let request = VNGenerateForegroundInstanceMaskRequest()
+                let handler = VNImageRequestHandler(ciImage: image)
+                if (try? handler.perform([request])) != nil, let result = request.results?.first,
+                   let maskBuffer = try? result.generateScaledMaskForImage(forInstances: result.allInstances, from: handler) {
+                    let mask = CIImage(cvPixelBuffer: maskBuffer)
+                    let backdrop = CIImage(color: CIColor(red: 0.98, green: 0.97, blue: 0.98)).cropped(to: image.extent)
+                    let blend = CIFilter.blendWithMask()
+                    blend.inputImage = image
+                    blend.backgroundImage = backdrop
+                    blend.maskImage = mask
+                    if let output = blend.outputImage { image = output }
+                }
+            }
+            let context = CIContext()
+            guard let cg = context.createCGImage(image, from: image.extent),
+                  let out = UIImage(cgImage: cg).jpegData(compressionQuality: 0.85) else { return data }
+            return out
+        }.value
     }
 }
 

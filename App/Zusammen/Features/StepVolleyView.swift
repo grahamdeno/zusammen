@@ -428,7 +428,7 @@ struct DirectionsSuggestionSheet: View {
                     Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
                     Text(current).padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
-                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
                     TextField("Suggested wording", text: $suggested, axis: .vertical)
                         .lineLimit(3...10)
                         .padding(14)

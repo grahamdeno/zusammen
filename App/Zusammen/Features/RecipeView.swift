@@ -36,7 +36,7 @@ struct RecipeView: View {
                     }
                     if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }) {
                         NavigationLink(value: original) {
-                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.hearth)
+                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         }
                     }
                     voices
@@ -155,7 +155,7 @@ struct RecipeView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video)
+            RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
                 .frame(height: 380)
                 .frame(maxWidth: .infinity)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
@@ -272,8 +272,20 @@ struct StepCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+                    .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
+                if !used.isEmpty {
+                    Text(used.joined(separator: "  ·  "))
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let minutes = Rules.minutes(in: step.text) {
+                    Label(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min",
+                          systemImage: "timer")
+                        .font(.footnote.bold()).foregroundStyle(Theme.pine)
+                }
                 if clips.isEmpty {
-                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.hearth)
+                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.pine)
                 } else {
                     HStack(spacing: 8) {
                         FacePile(names: clips.map(\.authorName), size: 24)

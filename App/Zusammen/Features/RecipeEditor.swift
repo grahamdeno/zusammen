@@ -23,6 +23,8 @@ struct RecipeEditor: View {
     @State private var dishItem: PhotosPickerItem?
     @State private var dishData: Data?
     @State private var removeDish = false
+    @State private var betterLight = true
+    @State private var plainBackground = false
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
@@ -54,7 +56,11 @@ struct RecipeEditor: View {
                                     .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
                             }
                         }
-                        Text("Shown at the top of the recipe. Without one, the card photo is used.")
+                        if dishData != nil {
+                            Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
+                            Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
+                        }
+                        Text("Tip: near a window, no flash, from above. Fixes happen on this iPhone. Without a photo, the card or the cook's face is shown.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
@@ -260,7 +266,12 @@ struct RecipeEditor: View {
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {
                 do {
-                    try await store.setPhotos(recipeID: recipeID, dish: dishData, removeDish: removeDish,
+                    var dish = dishData
+                    if let original = dishData {
+                        let fixed = await MediaTools.enhanceDish(original, betterLight: betterLight, plainBackground: plainBackground)
+                        dish = MediaTools.jpeg(fixed) ?? original
+                    }
+                    try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,
                                               pages: pages.count > 1 ? pages : nil)
                 } catch {
                     note = error.localizedDescription

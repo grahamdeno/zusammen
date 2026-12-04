@@ -178,7 +178,7 @@ struct FamilyHomeView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !query.isEmpty {
-                Button("Clear") { query = "" }.font(.subheadline).foregroundStyle(Theme.hearth)
+                Button("Clear") { query = "" }.font(.subheadline).foregroundStyle(Theme.pine)
             }
         }
         .padding(.horizontal, 14)
@@ -342,7 +342,7 @@ struct RecipeCard: View {
         let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         VStack(alignment: .leading, spacing: 8) {
-            RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video)
+            RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video, cookName: recipe.cookName, cookID: recipe.cookID)
                 .frame(height: imageHeight)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 14))

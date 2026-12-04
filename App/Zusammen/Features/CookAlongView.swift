@@ -20,6 +20,8 @@ struct CookAlongView: View {
     @State private var added: Set<String> = []
     @State private var showIngredients = false
     @State private var viewportHeight: CGFloat = 640
+    @State private var gettingReady = true
+    @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
     @ObservedObject private var servings = Servings.shared
 
@@ -27,6 +29,10 @@ struct CookAlongView: View {
 
     var body: some View {
         NavigationStack {
+            Group {
+            if gettingReady && following == nil && !recipe.ingredients.isEmpty {
+                getReady
+            } else {
             GeometryReader { geo in
                 let _ = updateViewport(geo.size.height)
                 ScrollViewReader { proxy in
@@ -56,6 +62,8 @@ struct CookAlongView: View {
                     .onChange(of: current) { _, index in center(index, proxy: proxy, animated: !reduceMotion) }
                     .onAppear { center(current, proxy: proxy, animated: false) }
                 }
+            }
+            }
             }
             .background(Theme.cream)
             .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
@@ -106,6 +114,52 @@ struct CookAlongView: View {
         }
         .accessibilityAction(named: "Next step") { go(to: current + 1) }
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
+    }
+
+    /// Before step 1: everything the recipe needs, scaled, as a checklist to set out.
+    private var getReady: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Get ready").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                Text("Set these out before step 1.").foregroundStyle(Theme.muted)
+                ServingsPicker(recipeID: recipe.id)
+                VStack(spacing: 0) {
+                    ForEach(recipe.ingredients, id: \.self) { original in
+                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
+                        let done = readied.contains(original)
+                        let parts = Rules.splitAmount(line)
+                        Button {
+                            if done { readied.remove(original) } else { readied.insert(original) }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
+                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
+                                    .strikethrough(done, color: Theme.muted)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 11)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(line)
+                        .accessibilityValue(done ? "Set out" : "Not yet")
+                        Divider()
+                    }
+                }
+                .padding(.horizontal, 16)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                Button("Start with step 1") { gettingReady = false }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.top, 6)
+                Text(readied.count == recipe.ingredients.count ? "Everything is out." : "You can start any time; nothing here is required.")
+                    .font(.footnote).foregroundStyle(Theme.muted)
+            }
+            .padding(20)
+        }
     }
 
     private func toggleHandsFree() {
@@ -159,7 +213,7 @@ struct CookAlongView: View {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
                                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                     .font(.title3).foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.hearth)
+                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
                                  + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
                                     .strikethrough(done, color: Theme.muted)
                                     .multilineTextAlignment(.leading)
@@ -234,7 +288,7 @@ struct CookAlongView: View {
     private func currentContent(_ step: Step) -> some View {
         let videos = Rules.volley(store.clips, stepID: step.id).count
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Now · step \(step.position) of \(steps.count)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+            Text("Now · step \(step.position) of \(steps.count)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
             Text(step.text)
                 .font(.heading(21, relativeTo: .title2))
                 .foregroundStyle(Theme.ink)
@@ -285,7 +339,7 @@ struct CookAlongView: View {
                             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                 .font(.title3)
                                 .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                            (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.hearth)
+                            (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
                              + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
                                 .font(.body)
                                 .strikethrough(done, color: Theme.muted)

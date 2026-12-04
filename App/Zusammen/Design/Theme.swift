@@ -234,6 +234,9 @@ final class Thumbnails: ObservableObject {
 struct RecipeImage: View {
     let photo: URL?
     let video: URL?
+    /// With no photo or video, the cook's face stands in for the dish.
+    var cookName: String? = nil
+    var cookID: String? = nil
     @State private var still: UIImage?
 
     var body: some View {
@@ -245,9 +248,17 @@ struct RecipeImage: View {
                         Image(uiImage: image).resizable().scaledToFill()
                     } else if let still {
                         Image(uiImage: still).resizable().scaledToFill()
+                    } else if let cookName, !cookName.isEmpty {
+                        Theme.field
+                        VStack(spacing: 6) {
+                            Avatar(name: cookName, userID: cookID, size: 64)
+                            Text("\(cookName)'s recipe").font(.caption.bold()).foregroundStyle(Theme.muted)
+                                .lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .padding(8)
                     } else {
-                        LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
-                        AppMark(background: false).padding(28).opacity(0.9)
+                        Theme.field
+                        AppMark(background: false).padding(28).opacity(0.5)
                     }
                 }
             }
