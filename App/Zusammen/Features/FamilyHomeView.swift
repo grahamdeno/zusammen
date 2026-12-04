@@ -410,6 +410,10 @@ struct ProfileSheet: View {
     @State private var closeMine = false
     @State private var deleting = false
     @State private var cookbook: URL?
+    @State private var iconName = UIApplication.shared.alternateIconName ?? ""
+    @State private var cookbookStyle = Cookbook.Style.modern
+    @State private var cookbookPhotos = true
+    @State private var cookbookStories = true
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
     @AppStorage("simpleMode") private var simpleMode = false
@@ -459,6 +463,17 @@ struct ProfileSheet: View {
                         .pickerStyle(.segmented)
                         Text("Dark is easier on the eyes in a dim kitchen.")
                             .font(.callout).foregroundStyle(Theme.muted)
+                        Text("App icon").font(.subheadline.bold()).padding(.top, 4)
+                        Picker("App icon", selection: $iconName) {
+                            Text("Lilac").tag("")
+                            Text("Deep plum").tag("AppIcon-DeepPlum")
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: iconName) { _, name in
+                            UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name)
+                        }
+                        Text("Lilac switches to deep plum when your iPhone's home screen is dark.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
                         Text("Dark color").font(.subheadline.bold()).padding(.top, 4)
                         Picker("Dark color", selection: $darkTone) {
                             ForEach(Theme.DarkTone.allCases) { Text($0.label).tag($0.rawValue) }
@@ -480,12 +495,21 @@ struct ProfileSheet: View {
                         Text("A printed cookbook").font(.heading(18)).foregroundStyle(Theme.ink)
                         Text("Makes a PDF of this family's recipes on your iPhone, ready to print or keep. You choose where it goes.")
                             .font(.callout).foregroundStyle(Theme.muted)
+                        Picker("Style", selection: $cookbookStyle) {
+                            ForEach(Cookbook.Style.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: cookbookStyle) { cookbook = nil }
+                        Toggle("Photos", isOn: $cookbookPhotos).tint(Theme.pineFill).onChange(of: cookbookPhotos) { cookbook = nil }
+                        Toggle("Stories", isOn: $cookbookStories).tint(Theme.pineFill).onChange(of: cookbookStories) { cookbook = nil }
                         if let cookbook {
                             ShareLink(item: cookbook) { Text("Share or print the cookbook") }
                                 .buttonStyle(SecondaryButtonStyle())
                         } else {
                             Button("Make the cookbook") {
-                                cookbook = Cookbook.make(title: store.familyTitle, recipes: store.recipes.sorted { $0.title < $1.title }, steps: store.steps)
+                                cookbook = Cookbook.make(title: store.familyTitle, recipes: store.recipes.sorted { $0.title < $1.title },
+                                                         steps: store.steps, style: cookbookStyle,
+                                                         photos: cookbookPhotos, stories: cookbookStories)
                             }
                             .buttonStyle(SecondaryButtonStyle())
                             .disabled(store.recipes.isEmpty)

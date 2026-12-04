@@ -71,17 +71,25 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 
 1. Search across recipes, cooks, ingredients and steps.
 2. Works with poor signal: the last family copy shows first, with an offline note.
-3. Hands-free cooking: say "next", "back", "read" or "timer" (on-device speech). Lock screen Live Activity needs a new extension ID (Graham's go).
+3. Hands-free cooking: say "next", "back", "read" or "timer" (on-device speech). The lock screen Live Activity moved to 1.1 (Graham, 2026-12-03).
 4. Notifications for questions to the cook, answers to you and new recipes.
 5. Servings: half, single, double, triple, scaling amounts in the recipe, cook view and shopping list.
 6. Dish photo, multi-page card scan, lines that were hard to read marked "[check]" (schema update 2).
 7. Shared family shopping list (schema update 2).
-8. Import from Safari's Share button: needs a new extension ID (Graham's go).
+8. Import from Safari's Share button: moved to 1.1 (Graham, 2026-12-03).
 9. Copy a recipe to another of your families.
 10. "Kept close" recipes: needs the per-recipe sharing design, Fable's security review and Graham's approval.
 11. Pick which answers to keep (pin, hide, keep for the asker) and the cook replaces a take.
-12. Widgets: need a new extension ID (Graham's go).
+12. Widgets: moved to 1.1 (Graham, 2026-12-03).
 13. Printed cookbook (PDF made on the phone) and simple mode are built. iPad and a German interface are open: iPad changes the iPhone-only rule; German needs Graham to pick who checks the wording.
+
+### Decisions 2026-12-03 (evening)
+
+- PRs #5 and #6: merge go given.
+- CloudKit schema update 2 (Recipe `dishPhoto`, `cardPages`; new `ShoppingItem`): Graham said yes; Grok deploys.
+- 1.1: Share-button import, widgets and the lock screen timer (each needs a new app extension ID).
+- Report address confirmed: support@tangomike.app.
+- Graham's intent: ship 1.0 once the enhancements are done and a test build passes; the ship go will name the commit.
 
 ## Release scope
 

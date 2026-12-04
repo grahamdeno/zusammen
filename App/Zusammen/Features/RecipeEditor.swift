@@ -181,12 +181,16 @@ struct RecipeEditor: View {
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(.white) } else { Text("Import").font(.headline) }
+                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.pineFill)
                 .padding(.horizontal, 16).frame(minHeight: 46)
-                .background(Theme.pineFill, in: Capsule())
+                .background(Color.white, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
+            }
+            if let importNote {
+                Text(importNote).font(.subheadline.bold()).foregroundStyle(.white)
+                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .padding(18)
@@ -218,6 +222,7 @@ struct RecipeEditor: View {
     }
 
     @State private var sourceURL = ""
+    @State private var importNote: String?
 
     private func importFromWeb() async {
         importing = true
@@ -230,6 +235,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
+            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then Save."
         } catch {
             self.error = error.localizedDescription
         }
