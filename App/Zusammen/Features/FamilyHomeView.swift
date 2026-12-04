@@ -410,6 +410,7 @@ struct ProfileSheet: View {
     @State private var closeMine = false
     @State private var deleting = false
     @State private var cookbook: URL?
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("simpleMode") private var simpleMode = false
 
     var body: some View {
@@ -448,6 +449,18 @@ struct ProfileSheet: View {
                         Task { await openSharing() }
                     }
                     .buttonStyle(SecondaryButtonStyle())
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Appearance").font(.heading(18)).foregroundStyle(Theme.ink)
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
+                        Text("Dark is easier on the eyes in a dim kitchen.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
 
                     VStack(alignment: .leading, spacing: 10) {
                         Toggle("Simple mode", isOn: $simpleMode).font(.headline).tint(Theme.pineFill)

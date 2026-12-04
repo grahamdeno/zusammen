@@ -8,12 +8,14 @@ struct ZusammenApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = CloudStore.shared
     @AppStorage("simpleMode") private var simpleMode = false
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.hearth)
+                .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
                 .dynamicTypeSize(simpleMode ? DynamicTypeSize.xxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
         }
     }
@@ -63,6 +65,26 @@ enum Notifications {
             if granted {
                 await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
             }
+        }
+    }
+}
+
+/// The person's choice in "You and your family": follow the iPhone, or always light or dark.
+enum Appearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .system: "Match iPhone"
+        case .light: "Light"
+        case .dark: "Dark"
+        }
+    }
+    var scheme: ColorScheme? {
+        switch self {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
         }
     }
 }
