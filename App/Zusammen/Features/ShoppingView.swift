@@ -26,7 +26,7 @@ struct ShoppingView: View {
                                         .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 6)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
@@ -36,7 +36,7 @@ struct ShoppingView: View {
                         HStack(spacing: 8) {
                             TextField("Add something, like flowers for the table", text: $newItem)
                                 .padding(12)
-                                .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
+                                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                                 .onSubmit(addItem)
                             Button("Add", action: addItem)
                                 .font(.headline).foregroundStyle(.white)
@@ -74,7 +74,7 @@ struct ShoppingView: View {
                                 }
                             }
                             .padding(.horizontal, 16)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
                             Text("The same item in the same unit is added together. Different units stay as separate lines. "
                                  + (list.isShared ? "Everyone in the family shares this list." : "This list is on this iPhone only for now."))
                                 .font(.footnote).foregroundStyle(Theme.muted)

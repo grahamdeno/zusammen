@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""Draws the approved Zusammen app icon: three nested bowls with three lines of heat fading as they rise, on pine.
+"""Draws the Zusammen app icon: three nested bowls with three lines of heat fading as they rise, in white on plum (2026-12-03).
 Matches the 1024 master on the design canvas (docs/design-system/README.md). Usage: make_icon.py [out.png]"""
 import math
 import sys
 from PIL import Image, ImageDraw
 
 S, SS = 1024, 4  # draw at 4x, then downsample for smooth edges
-pine, cream, gold, ember = (35, 64, 47), (245, 239, 228), (217, 164, 65), (224, 102, 79)
-img = Image.new("RGBA", (S * SS, S * SS), pine + (255,))
+plum = (107, 46, 111)
+white = (255, 255, 255)
+
+
+def tint(a):  # white over plum at strength a, as a solid color
+    return tuple(round(p + (255 - p) * a) for p in plum)
+
+
+cream, gold, ember = white, tint(0.72), tint(0.48)
+img = Image.new("RGBA", (S * SS, S * SS), plum + (255,))
 d = ImageDraw.Draw(img)
 
 

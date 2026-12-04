@@ -55,7 +55,7 @@ struct FamilyHomeView: View {
                         Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
                     }
                     searchField
                     if query.isEmpty, !waiting.isEmpty { questionsCard }
@@ -71,8 +71,8 @@ struct FamilyHomeView: View {
                                     Spacer()
                                 }
                                 .padding(14)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
-                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.gold.opacity(0.6)))
+                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.6)))
                             }
                             .buttonStyle(.plain)
                         }
@@ -158,7 +158,7 @@ struct FamilyHomeView: View {
                     if open > 0 {
                         Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.hearthFill, in: Capsule())
+                            .background(Theme.pineFill, in: Capsule())
                     }
                 }
             }
@@ -218,7 +218,7 @@ struct FamilyHomeView: View {
             }
             .foregroundStyle(.white)
             .padding(18)
-            .background(Theme.hearthFill, in: RoundedRectangle(cornerRadius: 24))
+            .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
     }
@@ -320,7 +320,7 @@ struct FamilyHomeView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 24))
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
                     ForEach(shown) { recipe in
@@ -345,7 +345,7 @@ struct RecipeCard: View {
             RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video)
                 .frame(height: imageHeight)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(alignment: .topLeading) {
                     if new > 0 { Tag(text: "\(new) new").padding(10) }
                 }
@@ -376,7 +376,7 @@ struct NameSheet: View {
             TextField("For example, Uncle Dave", text: $name)
                 .textContentType(.name)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             Text("It's shown on the recipes and videos you share. You can change it later.").foregroundStyle(Theme.muted)
             Spacer()
             Button("Save") {
@@ -411,6 +411,7 @@ struct ProfileSheet: View {
     @State private var deleting = false
     @State private var cookbook: URL?
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
     @AppStorage("simpleMode") private var simpleMode = false
 
     var body: some View {
@@ -458,9 +459,14 @@ struct ProfileSheet: View {
                         .pickerStyle(.segmented)
                         Text("Dark is easier on the eyes in a dim kitchen.")
                             .font(.callout).foregroundStyle(Theme.muted)
+                        Text("Dark color").font(.subheadline.bold()).padding(.top, 4)
+                        Picker("Dark color", selection: $darkTone) {
+                            ForEach(Theme.DarkTone.allCases) { Text($0.label).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     VStack(alignment: .leading, spacing: 10) {
                         Toggle("Simple mode", isOn: $simpleMode).font(.headline).tint(Theme.pineFill)
@@ -468,7 +474,7 @@ struct ProfileSheet: View {
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("A printed cookbook").font(.heading(18)).foregroundStyle(Theme.ink)
@@ -486,7 +492,7 @@ struct ProfileSheet: View {
                         }
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
@@ -494,7 +500,7 @@ struct ProfileSheet: View {
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     if !blocked.ids.isEmpty {
                         HStack {
@@ -523,7 +529,7 @@ struct ProfileSheet: View {
                         .font(.headline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     if let error { Text(error).foregroundStyle(Theme.hearth) }
                 }
@@ -590,7 +596,7 @@ struct ProfileSheet: View {
             Text(label).font(.subheadline.bold())
             TextField(label, text: text)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             Text(hint).font(.footnote).foregroundStyle(Theme.muted)
         }
     }
@@ -635,7 +641,7 @@ struct NewFamilySheet: View {
                 .foregroundStyle(Theme.muted)
             TextField("For example, The Hale Family", text: $name)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             if let error { Text(error).foregroundStyle(Theme.hearth) }
             Spacer()
             Button {

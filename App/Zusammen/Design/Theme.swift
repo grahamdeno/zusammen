@@ -2,38 +2,56 @@ import AVFoundation
 import SwiftUI
 import UIKit
 
-/// Zusammen's approved palette (docs/design-system/README.md).
+/// Zusammen's palette (docs/design-system/README.md, revised 2026-12-03): white, near-black and one accent, plum.
+/// Dark mode comes in two tones the person picks in settings: plum or charcoal.
 enum Theme {
-    /// A color with a light and a dark version, following the phone's appearance.
+    enum DarkTone: String, CaseIterable, Identifiable {
+        case plum, charcoal
+        var id: String { rawValue }
+        var label: String { self == .plum ? "Plum" : "Charcoal" }
+        static var current: DarkTone { DarkTone(rawValue: UserDefaults.standard.string(forKey: "darkTone") ?? "") ?? .plum }
+    }
+
+    /// A color with a light and a dark version, following the appearance.
     static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
 
+    /// A ground color whose dark version depends on the chosen dark tone.
+    static func ground(_ light: UInt32, plum: UInt32, charcoal: UInt32) -> Color {
+        Color(UIColor {
+            guard $0.userInterfaceStyle == .dark else { return UIColor(hex: light) }
+            return UIColor(hex: DarkTone.current == .plum ? plum : charcoal)
+        })
+    }
+
     // Grounds and text
-    static let cream = adaptive(0xF5EFE4, 0x15120F)      // screen background
-    static let paper = adaptive(0xFBF8F2, 0x221E19)      // cards
-    static let field = adaptive(0xFFFFFF, 0x2B2620)      // text fields and the current step
-    static let ink = adaptive(0x1D1A16, 0xF3EDE3)        // main text
-    static let muted = adaptive(0x5E584F, 0xB4AB9E)      // secondary text
-    static let line = adaptive(0xE6DFD2, 0x3B352E)       // hairlines
+    static let cream = ground(0xFFFFFF, plum: 0x1C1320, charcoal: 0x121214)  // screen background
+    static let paper = ground(0xF7F5F8, plum: 0x2A1D30, charcoal: 0x1E1E21)  // cards
+    static let field = ground(0xF1EEF2, plum: 0x35263C, charcoal: 0x2A2A2E)  // text fields and the current step
+    static let ink = adaptive(0x1A1220, 0xF5EEF3)                              // main text
+    static let muted = adaptive(0x5F5566, 0xBFB2C4)                            // secondary text
+    static let line = ground(0xE6E1E8, plum: 0x45344C, charcoal: 0x38383D)    // hairlines
 
-    // Brand colors used as text or icons: lighter in the dark so they stay readable
-    static let pine = adaptive(0x23402F, 0x9CCBA9)
-    static let hearth = adaptive(0xA3322A, 0xF08C79)
-    static let goldDeep = adaptive(0xA8741F, 0xE0B25A)
+    // The accent used as text or icons: lighter in the dark so it stays readable
+    static let pine = adaptive(0x6B2E6F, 0xD7A6DB)
+    // Warnings and destructive actions only
+    static let hearth = adaptive(0xB4351F, 0xF29482)
+    static let goldDeep = pine
 
-    // Brand colors used as fills behind white text: the same in light and dark
-    static let pineFill = Color(UIColor(hex: 0x23402F))
-    static let pineDeep = Color(UIColor(hex: 0x172C20))
-    static let hearthFill = Color(UIColor(hex: 0xA3322A))
-    static let gold = Color(UIColor(hex: 0xD9A441))
-    static let ember = Color(UIColor(hex: 0xE0664F))
-    static let creamFixed = Color(UIColor(hex: 0xF5EFE4))
+    // The accent as a fill behind white text: the same in light and dark
+    static let pineFill = Color(UIColor(hex: 0x6B2E6F))
+    static let pineDeep = Color(UIColor(hex: 0x4E1F52))
+    static let hearthFill = Color(UIColor(hex: 0xB4351F))
+    /// Rings and selection marks.
+    static let gold = Color(UIColor(hex: 0x8E4A92))
+    static let ember = Color(UIColor(hex: 0x8E4A92))
+    static let creamFixed = Color.white
 
-    /// Avatar colors, each dark enough for white initials.
+    /// Avatar colors: shades of plum and neutral, each dark enough for white initials.
     static let avatarColors: [Color] = [
-        pineFill, hearthFill, Color(UIColor(hex: 0xA8741F)),
-        Color(UIColor(hex: 0x2F4A5C)), Color(UIColor(hex: 0x6A4C7A)), Color(UIColor(hex: 0x7A4A2E)),
+        pineFill, Color(UIColor(hex: 0x4E1F52)), Color(UIColor(hex: 0x5F5566)),
+        Color(UIColor(hex: 0x7A4580)), Color(UIColor(hex: 0x3D3442)), Color(UIColor(hex: 0x8E4A92)),
     ]
 }
 
@@ -58,7 +76,7 @@ extension Font {
 
 /// The main action on a screen: a full-width word button, at least 52 points tall.
 struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.hearthFill
+    var color: Color = Theme.pineFill
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
@@ -85,7 +103,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// A small rounded label, like "New" or "Kept by Ruth".
 struct Tag: View {
     let text: String
-    var color: Color = Theme.hearthFill
+    var color: Color = Theme.pineFill
     var body: some View {
         Text(text)
             .font(.caption.bold())

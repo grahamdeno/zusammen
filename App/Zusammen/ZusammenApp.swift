@@ -9,12 +9,14 @@ struct ZusammenApp: App {
     @StateObject private var store = CloudStore.shared
     @AppStorage("simpleMode") private var simpleMode = false
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
 
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(darkTone)
                 .environmentObject(store)
-                .tint(Theme.hearth)
+                .tint(Theme.pine)
                 .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
                 .dynamicTypeSize(simpleMode ? DynamicTypeSize.xxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
         }

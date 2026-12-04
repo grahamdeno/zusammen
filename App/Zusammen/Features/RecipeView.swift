@@ -187,7 +187,7 @@ struct RecipeView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
@@ -227,7 +227,7 @@ struct RecipeView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -286,8 +286,8 @@ struct StepCard: View {
             Spacer(minLength: 0)
         }
         .padding(16)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")

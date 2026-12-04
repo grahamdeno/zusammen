@@ -175,16 +175,16 @@ struct RecipeEditor: View {
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    if importing { ProgressView().tint(.white) } else { Text("Import").font(.headline) }
                 }
-                .foregroundStyle(Theme.pineFill)
+                .foregroundStyle(.white)
                 .padding(.horizontal, 16).frame(minHeight: 46)
-                .background(Theme.gold, in: Capsule())
+                .background(Theme.pineFill, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
             }
         }
         .padding(18)
-        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 24))
+        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -198,8 +198,8 @@ struct RecipeEditor: View {
         TextField(prompt, text: text, axis: .vertical)
             .lineLimit(lines)
             .padding(14)
-            .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line))
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
     }
 
     private func load() {

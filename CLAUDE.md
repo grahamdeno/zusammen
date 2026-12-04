@@ -85,7 +85,7 @@ From docs/design-system/README.md and docs/design/pine-cream-gold-direction.md:
 - No streaks, guilt counters, likes or follower counts.
 - Text uses Dynamic Type (Bricolage Grotesque headings scale through custom font metrics; body is SF Pro); touch
   targets are at least 44 points; Reduce Motion is honored.
-- Gold buttons carry pine text, never cream or white. Hearth buttons carry white text, never pine.
+- White, near-black and one accent, plum (revised 2026-12-03). Plum buttons carry white text. Red is only for warnings and destructive actions.
 
 ## Sonnet review
 

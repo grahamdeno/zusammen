@@ -227,8 +227,8 @@ struct CookAlongView: View {
             .frame(maxHeight: max(260, viewportHeight * 0.62))
         }
         .padding(18)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
     }
 
     private func currentContent(_ step: Step) -> some View {
@@ -246,9 +246,9 @@ struct CookAlongView: View {
                     startTimer(minutes: minutes, step: step)
                 } label: {
                     Text("Start \(minutes)-minute timer")
-                        .font(.headline).foregroundStyle(Theme.pineFill)
+                        .font(.headline).foregroundStyle(Theme.pine)
                         .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(Theme.gold, in: Capsule())
+                        .overlay(Capsule().stroke(Theme.pine, lineWidth: 1.5))
                 }
             }
             if videos > 0 {
@@ -302,7 +302,7 @@ struct CookAlongView: View {
                 }
             }
             .padding(14)
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 14))
+            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
