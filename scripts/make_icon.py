@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Draws the Zusammen app icon: three nested bowls with three lines of heat fading as they rise, in white on plum (2026-12-03).
-Matches the 1024 master on the design canvas (docs/design-system/README.md). Usage: make_icon.py [out.png]"""
+"""Draws the Zusammen app icon: three nested bowls with three lines of heat fading as they rise (2026-12-03).
+Light: plum bowls and one gold inner bowl on lilac. Dark: white bowls and one gold inner bowl on deep plum.
+Matches the 1024 master on the design canvas (docs/design-system/README.md). Usage: make_icon.py [out.png] [light|dark]"""
 import math
 import sys
 from PIL import Image, ImageDraw
 
 S, SS = 1024, 4  # draw at 4x, then downsample for smooth edges
-plum = (107, 46, 111)
-white = (255, 255, 255)
+plum, deep, lilac = (107, 46, 111), (78, 31, 82), (243, 232, 244)
+white, gold = (255, 255, 255), (217, 164, 65)
+variant = sys.argv[2] if len(sys.argv) > 2 else "light"
 
 
-def tint(a):  # white over plum at strength a, as a solid color
-    return tuple(round(p + (255 - p) * a) for p in plum)
+def mix(a, b, t):
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-cream, gold, ember = white, tint(0.72), tint(0.48)
-img = Image.new("RGBA", (S * SS, S * SS), plum + (255,))
+if variant == "dark":
+    ground, cream, middle, inner = deep, white, white, gold
+else:
+    ground, cream, middle, inner = lilac, plum, mix(plum, lilac, 0.3), gold
+gold, ember = middle, inner
+img = Image.new("RGBA", (S * SS, S * SS), ground + (255,))
 d = ImageDraw.Draw(img)
 
 

@@ -21,7 +21,8 @@ The earth palette (pine, cream, gold, ember, hearth) is retired. The app is now 
 
 - Corners: 12 for small cards, fields and controls; 14 for large cards; 16 at most. Buttons stay capsules.
 - Dark mode: Match iPhone, Light or Dark in settings; the dark color is Plum (default) or Charcoal.
-- App icon: the same nested bowls and heat, in white on plum, the inner bowls at 72% and 48% white (`scripts/make_icon.py`).
+- App icon (Graham, 2026-12-03): the same nested bowls and heat with one gold inner bowl (`#D9A441`). Light: plum bowls on lilac `#F3E8F4`. Dark (iOS dark icon): white bowls on deep plum `#4E1F52`. `scripts/make_icon.py out.png light|dark`.
+- Gold appears only in the icon and the in-app mark, never in the interface.
 - No per-recipe tints on cards for now (the "color from the photo" idea made screens feel scattered).
 
 The sections below describe the retired earth palette and are kept for history.
