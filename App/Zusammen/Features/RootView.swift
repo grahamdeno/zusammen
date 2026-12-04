@@ -75,13 +75,13 @@ struct StartFamilyView: View {
                             }
                         }
                         .padding(14)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Family name").font(.subheadline.bold())
                     TextField("For example, The Hale Family", text: $familyName)
                         .padding(14)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                     Text("Only people you invite can see anything in it.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                 }
@@ -127,8 +127,8 @@ struct AppMark: View {
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height) / 1024
             ZStack {
-                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pine) }
-                bowl(radius: 300, scale: s, color: Theme.cream)
+                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pineFill) }
+                bowl(radius: 300, scale: s, color: background ? Theme.creamFixed : Theme.pine)
                 bowl(radius: 205, scale: s, color: Theme.gold)
                 bowl(radius: 110, scale: s, color: Theme.ember)
             }

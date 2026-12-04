@@ -109,20 +109,21 @@ struct RecipeEditor: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding(12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(Color(UIColor(hex: 0x1D1A16)))
+                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(Theme.pine) } else { Text("Import").font(.headline) }
+                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
                 }
-                .foregroundStyle(Theme.pine)
+                .foregroundStyle(Theme.pineFill)
                 .padding(.horizontal, 16).frame(minHeight: 46)
                 .background(Theme.gold, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
             }
         }
         .padding(18)
-        .background(Theme.pine, in: RoundedRectangle(cornerRadius: 24))
+        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 24))
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -136,7 +137,7 @@ struct RecipeEditor: View {
         TextField(prompt, text: text, axis: .vertical)
             .lineLimit(lines)
             .padding(14)
-            .background(.white, in: RoundedRectangle(cornerRadius: 16))
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.line))
     }
 

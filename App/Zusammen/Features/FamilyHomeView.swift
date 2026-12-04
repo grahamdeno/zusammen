@@ -111,13 +111,16 @@ struct FamilyHomeView: View {
                             Task { await store.switchTo(family) }
                         } label: {
                             if family.id == store.currentFamilyID {
-                                Label(family.name.isEmpty ? "Unnamed family" : family.name, systemImage: "checkmark")
+                                Label(store.title(of: family), systemImage: "checkmark")
                             } else {
-                                Text(family.name.isEmpty ? "Unnamed family" : family.name)
+                                Text(store.title(of: family))
                             }
                         }
                     }
                     Divider()
+                    if store.isOwner {
+                        Button("Rename this family") { showingProfile = true }
+                    }
                     Button("Start another family") { startingFamily = true }
                     Text("To join another family, open the invite link they send you.")
                 } label: {
@@ -145,7 +148,7 @@ struct FamilyHomeView: View {
                     if open > 0 {
                         Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.hearth, in: Capsule())
+                            .background(Theme.hearthFill, in: Capsule())
                     }
                 }
             }
@@ -188,7 +191,7 @@ struct FamilyHomeView: View {
             }
             .foregroundStyle(.white)
             .padding(18)
-            .background(Theme.hearth, in: RoundedRectangle(cornerRadius: 24))
+            .background(Theme.hearthFill, in: RoundedRectangle(cornerRadius: 24))
         }
         .buttonStyle(.plain)
     }
@@ -272,7 +275,7 @@ struct FamilyHomeView: View {
                 .foregroundStyle(selected ? .white : Theme.pine)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 40)
-                .background(selected ? Theme.pine : Theme.paper, in: Capsule())
+                .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
                 .overlay(Capsule().stroke(selected ? .clear : Theme.line))
         }
         .buttonStyle(.plain)
@@ -346,7 +349,7 @@ struct NameSheet: View {
             TextField("For example, Uncle Dave", text: $name)
                 .textContentType(.name)
                 .padding(16)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
             Text("It's shown on the recipes and videos you share. You can change it later.").foregroundStyle(Theme.muted)
             Spacer()
             Button("Save") {
@@ -519,7 +522,7 @@ struct ProfileSheet: View {
             Text(label).font(.subheadline.bold())
             TextField(label, text: text)
                 .padding(16)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
             Text(hint).font(.footnote).foregroundStyle(Theme.muted)
         }
     }
@@ -564,7 +567,7 @@ struct NewFamilySheet: View {
                 .foregroundStyle(Theme.muted)
             TextField("For example, The Hale Family", text: $name)
                 .padding(16)
-                .background(.white, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
             if let error { Text(error).foregroundStyle(Theme.hearth) }
             Spacer()
             Button {

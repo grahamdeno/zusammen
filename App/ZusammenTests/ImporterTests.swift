@@ -50,6 +50,8 @@ final class ImporterTests: XCTestCase {
                        ["1/3 cup mayonnaise", "1 tsp wasabi"])
         XCTAssertEqual(Rules.ingredientsUsed(in: "Season with salt.", ingredients: ingredients), ["Salt and pepper to taste"])
         XCTAssertEqual(Rules.ingredientsUsed(in: "Toss salad and enjoy!", ingredients: ingredients), [])
+        let tex = ["1 tablespoon neutral oil, such as canola", "1 cup frozen corn kernels", "1 medium red bell pepper, diced (about 3/4 cup)"]
+        XCTAssertEqual(Rules.ingredientsUsed(in: "Heat 1 tablespoon neutral oil in a large skillet. Add corn and bell pepper.", ingredients: tex), tex)
     }
 
     func testSplitAmount() {

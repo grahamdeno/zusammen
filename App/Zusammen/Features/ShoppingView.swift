@@ -36,12 +36,12 @@ struct ShoppingView: View {
                         HStack(spacing: 8) {
                             TextField("Add something, like flowers for the table", text: $newItem)
                                 .padding(12)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                                .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
                                 .onSubmit(addItem)
                             Button("Add", action: addItem)
                                 .font(.headline).foregroundStyle(.white)
                                 .padding(.horizontal, 16).frame(minHeight: 46)
-                                .background(Theme.pine, in: Capsule())
+                                .background(Theme.pineFill, in: Capsule())
                                 .disabled(newItem.trimmed.isEmpty)
                         }
                         if list.items.isEmpty {

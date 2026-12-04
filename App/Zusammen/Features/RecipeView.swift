@@ -240,7 +240,7 @@ struct StepCard: View {
                 .font(.heading(17, relativeTo: .headline))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
-                .background(Theme.pine, in: Circle())
+                .background(Theme.pineFill, in: Circle())
             VStack(alignment: .leading, spacing: 10) {
                 Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -251,7 +251,7 @@ struct StepCard: View {
                         FacePile(names: clips.map(\.authorName), size: 24)
                         Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.footnote.bold()).foregroundStyle(Theme.pine)
                         if new > 0 { Tag(text: "\(new) new") }
-                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Theme.goldDeep) }
+                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Color(UIColor(hex: 0xA8741F))) }
                     }
                 }
             }

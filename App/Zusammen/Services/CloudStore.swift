@@ -115,15 +115,28 @@ final class CloudStore: ObservableObject {
     private func name(of zone: CKRecordZone.ID, in db: CKDatabase) async -> String {
         if let record = try? await db.record(for: CKRecord.ID(recordName: "family", zoneID: zone)),
            let name = record["name"] as? String, !name.isEmpty { return name }
-        if let share = try? await db.record(for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone)),
-           let title = share[CKShare.SystemFieldKey.title] as? String, !title.isEmpty { return title }
+        if let share = try? await db.record(for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zone)) as? CKShare {
+            if let title = share[CKShare.SystemFieldKey.title] as? String, !title.isEmpty { return title }
+            if let parts = share.owner.userIdentity.nameComponents {
+                let owner = PersonNameComponentsFormatter.localizedString(from: parts, style: .default)
+                if !owner.isEmpty, share.owner.userIdentity.userRecordID?.recordName != myID {
+                    return Rules.defaultFamilyName(for: owner)
+                }
+            }
+        }
         return ""
     }
 
     /// What to call the family when it has no name yet: "The DeNoyer Family", from the person's last name.
     var familyTitle: String {
         if !familyName.trimmed.isEmpty { return familyName }
-        return Rules.defaultFamilyName(for: displayName)
+        return isOwner ? Rules.defaultFamilyName(for: displayName) : "A family you joined"
+    }
+
+    /// What to show for a family in the switcher.
+    func title(of family: FamilyRef) -> String {
+        if !family.name.trimmed.isEmpty { return family.name }
+        return family.isOwner ? Rules.defaultFamilyName(for: displayName) : "A family you joined"
     }
 
     /// Reads everything in the family's zone. Families are small, so a full read is simple and safe.
@@ -242,7 +255,8 @@ final class CloudStore: ObservableObject {
         let share = CKShare(recordZoneID: zone.zoneID)
         share[CKShare.SystemFieldKey.title] = name as CKRecordValue
         share.publicPermission = .none
-        _ = try await db.modifyRecords(saving: [family, share], deleting: [])
+        let result = try await db.modifyRecords(saving: [family, share], deleting: [])
+        try Self.check(result.saveResults)
         await load(preferring: FamilyRef(zoneID: zone.zoneID, isOwner: true, name: name).id)
     }
 
@@ -291,7 +305,7 @@ final class CloudStore: ObservableObject {
             step["text"] = text as CKRecordValue
             records.append(step)
         }
-        _ = try await db.modifyRecords(saving: records, deleting: [])
+        try Self.check(try await db.modifyRecords(saving: records, deleting: []).saveResults)
         // Newer fields go in a second save, so adding a recipe still works on an iCloud schema that lacks them.
         if !sourceURL.isEmpty || !adaptedFrom.isEmpty {
             if !sourceURL.isEmpty { recipe["sourceURL"] = sourceURL as CKRecordValue }
@@ -314,7 +328,7 @@ final class CloudStore: ObservableObject {
         if let video {
             clip["video"] = CKAsset(fileURL: video)
         }
-        _ = try await db.modifyRecords(saving: [clip], deleting: [])
+        try Self.check(try await db.modifyRecords(saving: [clip], deleting: []).saveResults)
         try await refresh()
         return clip.recordID.recordName
     }
@@ -333,10 +347,18 @@ final class CloudStore: ObservableObject {
 
     private func save(_ records: [CKRecord], deleting ids: [String] = []) async throws {
         guard let db = database, let zoneID else { return }
-        _ = try await db.modifyRecords(saving: records,
-                                       deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) },
-                                       savePolicy: .changedKeys)
+        let result = try await db.modifyRecords(saving: records,
+                                                deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) },
+                                                savePolicy: .changedKeys)
+        try Self.check(result.saveResults)
         try await refresh()
+    }
+
+    /// iCloud can refuse one record in a batch without failing the call; this turns that into an error.
+    static func check(_ results: [CKRecord.ID: Result<CKRecord, Error>]) throws {
+        for (_, outcome) in results {
+            if case .failure(let error) = outcome { throw error }
+        }
     }
 
     private func db(for family: FamilyRef) -> CKDatabase {
@@ -414,9 +436,13 @@ final class CloudStore: ObservableObject {
         }
     }
 
-    /// Only the person who started the family can rename it.
+    /// Only the person who started the family can rename it. Creates the family's name record if it's missing.
     func renameFamily(_ name: String) async throws {
-        guard isOwner, let family = cache["family"] else { return }
+        guard isOwner, let db = database, let zoneID else { return }
+        let id = CKRecord.ID(recordName: "family", zoneID: zoneID)
+        var existing = cache["family"]
+        if existing == nil { existing = try? await db.record(for: id) }
+        let family = existing ?? CKRecord(recordType: "Family", recordID: id)
         family["name"] = name as CKRecordValue
         var records = [family]
         if let share = try await familyShare() {
@@ -425,7 +451,7 @@ final class CloudStore: ObservableObject {
         }
         try await save(records)
         familyName = name
-        if let i = families.firstIndex(where: { $0.zoneID == zoneID && $0.isOwner }) { families[i].name = name }
+        if let i = families.firstIndex(where: { $0.id == currentFamilyID }) { families[i].name = name }
     }
 
     /// Only the cook edits a recipe's text. Removing a step also removes its videos.

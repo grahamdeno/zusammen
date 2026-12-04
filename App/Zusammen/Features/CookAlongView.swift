@@ -19,12 +19,14 @@ struct CookAlongView: View {
     @State private var timerLabel = ""
     @State private var added: Set<String> = []
     @State private var showIngredients = false
+    @State private var viewportHeight: CGFloat = 640
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
 
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
+                let _ = updateViewport(geo.size.height)
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 12) {
@@ -89,6 +91,11 @@ struct CookAlongView: View {
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
     }
 
+    private func updateViewport(_ height: CGFloat) {
+        guard abs(height - viewportHeight) > 1 else { return }
+        DispatchQueue.main.async { viewportHeight = height }
+    }
+
     private func center(_ index: Int, proxy: ScrollViewProxy, animated: Bool) {
         guard steps.indices.contains(index) else { return }
         let id = steps[index].id
@@ -139,57 +146,85 @@ struct CookAlongView: View {
         .presentationDetents([.medium, .large])
     }
 
+    @ViewBuilder
     private func row(_ step: Step, index: Int) -> some View {
-        let isCurrent = index == current
-        let videos = Rules.volley(store.clips, stepID: step.id).count
+        if index == current {
+            currentCard(step)
+        } else {
+            HStack(alignment: .top, spacing: 14) {
+                Text("\(step.position)")
+                    .font(.heading(20, relativeTo: .title))
+                    .foregroundStyle(Theme.pine)
+                    .frame(minWidth: 28)
+                Text(step.text)
+                    .font(.body)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(4)
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .opacity(0.35)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Step \(step.position). \(step.text)")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Makes this the current step")
+        }
+    }
+
+    /// The step you're on. A long step scrolls inside its card, so nothing is cut off; a flick outside the card
+    /// still moves between steps.
+    private func currentCard(_ step: Step) -> some View {
+        let content = currentContent(step)
         return HStack(alignment: .top, spacing: 14) {
             Text("\(step.position)")
-                .font(.heading(isCurrent ? 28 : 20, relativeTo: .title))
+                .font(.heading(28, relativeTo: .title))
                 .foregroundStyle(Theme.pine)
                 .frame(minWidth: 28)
-            VStack(alignment: .leading, spacing: 10) {
-                if isCurrent {
-                    Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
-                }
-                Text(step.text)
-                    .font(isCurrent ? .heading(22, relativeTo: .title2) : .body)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                if isCurrent {
-                    stepIngredients(step)
-                }
-                if isCurrent, let minutes = Rules.minutes(in: step.text), timerEnd == nil {
-                    Button {
-                        startTimer(minutes: minutes, step: step)
-                    } label: {
-                        Text("Start \(minutes)-minute timer")
-                            .font(.headline).foregroundStyle(Theme.pine)
-                            .padding(.horizontal, 16).frame(minHeight: 44)
-                            .background(Theme.gold, in: Capsule())
-                    }
-                }
-                if isCurrent, videos > 0 {
-                    Button {
-                        openStep = step
-                    } label: {
-                        Label(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step",
-                              systemImage: "play.rectangle")
-                            .font(.headline)
-                            .frame(minHeight: 44)
-                    }
+                .accessibilityHidden(true)
+            ViewThatFits(in: .vertical) {
+                content
+                ScrollView(.vertical, showsIndicators: true) { content.padding(.trailing, 4) }
+            }
+            .frame(maxHeight: max(260, viewportHeight * 0.62))
+        }
+        .padding(18)
+        .background(Theme.field, in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
+    }
+
+    private func currentContent(_ step: Step) -> some View {
+        let videos = Rules.volley(store.clips, stepID: step.id).count
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Now · step \(step.position) of \(steps.count)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+            Text(step.text)
+                .font(.heading(21, relativeTo: .title2))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Current step, \(step.position). \(step.text)")
+            stepIngredients(step)
+            if let minutes = Rules.minutes(in: step.text), timerEnd == nil {
+                Button {
+                    startTimer(minutes: minutes, step: step)
+                } label: {
+                    Text("Start \(minutes)-minute timer")
+                        .font(.headline).foregroundStyle(Theme.pineFill)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Theme.gold, in: Capsule())
                 }
             }
-            Spacer(minLength: 0)
+            if videos > 0 {
+                Button {
+                    openStep = step
+                } label: {
+                    Label(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step",
+                          systemImage: "play.rectangle")
+                        .font(.headline)
+                        .frame(minHeight: 44)
+                }
+            }
         }
-        .padding(isCurrent ? 18 : 12)
-        .background(isCurrent ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(isCurrent ? Theme.pine.opacity(0.25) : .clear, lineWidth: 1.5))
-        .opacity(isCurrent ? 1 : 0.35)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Step \(step.position)\(isCurrent ? ", current step" : ""). \(step.text)")
-        .accessibilityAddTraits(isCurrent ? [.isSelected] : [.isButton])
-        .accessibilityHint(isCurrent ? "" : "Makes this the current step")
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The ingredients this step uses, with their amounts, to tick off as they go in.
@@ -246,7 +281,7 @@ struct CookAlongView: View {
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
-                    .background(left == 0 ? Theme.hearth : Theme.pine, in: Capsule())
+                    .background(left == 0 ? Theme.hearthFill : Theme.pineFill, in: Capsule())
                     .accessibilityElement(children: .combine)
                 }
             }
