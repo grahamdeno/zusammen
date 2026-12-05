@@ -43,6 +43,8 @@ final class CloudStore: ObservableObject {
     @Published var steps: [Step] = []
     @Published var clips: [Clip] = []
     @Published var cooking: [CookSession] = []
+    /// True once this family's shared shopping list works in iCloud (after the schema update).
+    var sharedListReady = false
     @Published var myID = ""
     @Published var displayName: String = UserDefaults.standard.string(forKey: "displayName") ?? "" {
         didSet { UserDefaults.standard.set(displayName, forKey: "displayName") }
@@ -60,10 +62,49 @@ final class CloudStore: ObservableObject {
         try? FileManager.default.createDirectory(at: mediaFolder, withIntermediateDirectories: true)
     }
 
+    // MARK: Snapshot (works with poor or no signal)
+
+    private struct Snapshot: Codable {
+        var familyName: String
+        var isOwner: Bool
+        var recipes: [Recipe]
+        var steps: [Step]
+        var clips: [Clip]
+    }
+
+    @Published var isOffline = false
+
+    private func snapshotFile(_ familyID: String) -> URL {
+        let safe = familyID.replacingOccurrences(of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
+        return mediaFolder.appendingPathComponent("snapshot-" + safe + ".json")
+    }
+
+    private func saveSnapshot() {
+        guard !currentFamilyID.isEmpty else { return }
+        let snap = Snapshot(familyName: familyName, isOwner: isOwner, recipes: recipes, steps: steps, clips: clips)
+        if let data = try? JSONEncoder().encode(snap) { try? data.write(to: snapshotFile(currentFamilyID), options: .atomic) }
+    }
+
+    /// Shows the last copy straight away, before iCloud answers.
+    private func showSnapshot() -> Bool {
+        guard let id = UserDefaults.standard.string(forKey: "currentFamily"),
+              let data = try? Data(contentsOf: snapshotFile(id)),
+              let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
+        currentFamilyID = id
+        familyName = snap.familyName
+        isOwner = snap.isOwner
+        recipes = snap.recipes.filter { !BlockList.shared.ids.contains($0.cookID) }
+        steps = snap.steps
+        clips = snap.clips.filter { !BlockList.shared.ids.contains($0.authorID) }
+        phase = .ready
+        return true
+    }
+
     // MARK: Loading
 
     func load(preferring preferred: String? = nil) async {
         guard !Self.isRunningTests else { return }
+        let showingCopy = preferred == nil && phase != .ready && showSnapshot()
         do {
             let status = try await container.accountStatus()
             guard status == .available else {
@@ -89,9 +130,15 @@ final class CloudStore: ObservableObject {
             select(found.first { $0.id == wanted } ?? found[0])
             try await refresh()
             phase = .ready
+            isOffline = false
             await subscribeToChanges()
+            await Notifier.seedIfNeeded(store: self)
         } catch {
-            phase = .failed(Self.friendly(error))
+            if showingCopy || phase == .ready {
+                isOffline = true
+            } else {
+                phase = .failed(Self.friendly(error))
+            }
         }
     }
 
@@ -163,6 +210,7 @@ final class CloudStore: ObservableObject {
         var newSteps: [Step] = []
         var newClips: [Clip] = []
         var newSessions: [CookSession] = []
+        var newShopping: [ShoppingList.Item] = []
         cache = Dictionary(records.map { ($0.recordID.recordName, $0) }, uniquingKeysWith: { a, _ in a })
         for record in records {
             let id = record.recordID.recordName
@@ -187,7 +235,11 @@ final class CloudStore: ObservableObject {
                     created: record.creationDate ?? .distantPast,
                     questionsOff: (record["questionsOff"] as? Int64 ?? 0) != 0,
                     sourceURL: record["sourceURL"] as? String ?? "",
-                    adaptedFrom: record["adaptedFrom"] as? String ?? ""))
+                    adaptedFrom: record["adaptedFrom"] as? String ?? "",
+                    dishPhoto: keepAsset(record["dishPhoto"] as? CKAsset, name: id + "-dish-" + stamp(record) + ".jpg"),
+                    cardPages: (record["cardPages"] as? [CKAsset] ?? []).enumerated().compactMap { i, asset in
+                        keepAsset(asset, name: id + "-page\(i)-" + stamp(record) + ".jpg")
+                    }))
             case "Step":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSteps.append(Step(
@@ -210,6 +262,15 @@ final class CloudStore: ObservableObject {
                     pinned: (record["pinned"] as? Int64 ?? 0) != 0,
                     hidden: (record["hidden"] as? Int64 ?? 0) != 0,
                     transcript: record["transcript"] as? String ?? ""))
+            case "ShoppingItem":
+                newShopping.append(ShoppingList.Item(
+                    id: id,
+                    quantity: record["quantity"] as? Double,
+                    unit: record["unit"] as? String ?? "",
+                    name: record["name"] as? String ?? "",
+                    checked: (record["checked"] as? Int64 ?? 0) != 0,
+                    manual: false,
+                    recipes: (record["recipes"] as? String ?? "").split(separator: "|").map(String.init).filter { !$0.isEmpty }))
             case "CookSession":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSessions.append(CookSession(
@@ -229,9 +290,16 @@ final class CloudStore: ObservableObject {
         steps = newSteps
         clips = newClips.filter { !blocked.contains($0.authorID) }
         cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
+        if !newShopping.isEmpty { sharedListReady = true }
+        ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady)
+        saveSnapshot()
     }
 
     /// CloudKit's downloaded files can be cleared at any time, so keep a copy in the app's caches.
+    private func stamp(_ record: CKRecord) -> String {
+        String(Int(record.modificationDate?.timeIntervalSince1970 ?? 0))
+    }
+
     private func keepAsset(_ asset: CKAsset?, name: String) -> URL? {
         let target = mediaFolder.appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: target.path) { return target }
@@ -542,9 +610,14 @@ final class CloudStore: ObservableObject {
 
     /// The cook hides a question or clip from the step; its author still sees it.
     func setHidden(_ clip: Clip, hidden: Bool, recipe: Recipe) async throws {
-        guard recipe.cookID == myID, let r = cache[clip.id] else { return }
+        guard recipe.cookID == myID || asker(ofStep: clip.stepID, recipe: recipe) == myID, let r = cache[clip.id] else { return }
         r["hidden"] = (hidden ? 1 : 0) as Int64 as CKRecordValue
         try await saveNewer([r])
+    }
+
+    /// The person who started a step's volley (its first clip from someone other than the cook).
+    func asker(ofStep stepID: String, recipe: Recipe) -> String? {
+        Rules.volley(clips, stepID: stepID).first { $0.authorID != recipe.cookID }?.authorID
     }
 
     func setQuestionsOff(_ off: Bool, recipe: Recipe) async throws {
@@ -560,12 +633,87 @@ final class CloudStore: ObservableObject {
         try? await saveNewer([r])
     }
 
+    /// Saves the finished-dish photo and every page of the card. Needs the December update, part two.
+    func setPhotos(recipeID: String, dish: Data?, removeDish: Bool, pages: [Data]?) async throws {
+        guard let r = cache[recipeID] else { return }
+        func asset(_ data: Data) throws -> CKAsset {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try data.write(to: file)
+            return CKAsset(fileURL: file)
+        }
+        if let dish { r["dishPhoto"] = try asset(dish) } else if removeDish { r["dishPhoto"] = nil }
+        if let pages { r["cardPages"] = try pages.map(asset) as CKRecordValue }
+        try await saveNewer([r])
+    }
+
+    // MARK: Shared shopping list
+
+    func saveShopping(_ items: [ShoppingList.Item]) async throws {
+        guard let zoneID, !items.isEmpty else { return }
+        let records: [CKRecord] = items.map { item in
+            let id = CKRecord.ID(recordName: item.id.hasPrefix("shop-") ? item.id : "shop-" + item.id, zoneID: zoneID)
+            let r = cache[id.recordName] ?? CKRecord(recordType: "ShoppingItem", recordID: id)
+            r["name"] = item.name as CKRecordValue
+            r["unit"] = item.unit as CKRecordValue
+            r["quantity"] = item.quantity.map { $0 as CKRecordValue }
+            r["checked"] = Int64(item.checked ? 1 : 0) as CKRecordValue
+            r["recipes"] = item.recipes.joined(separator: "|") as CKRecordValue
+            r["addedByName"] = displayName as CKRecordValue
+            return r
+        }
+        try await saveNewer(records)
+        sharedListReady = true
+    }
+
+    func deleteShopping(_ ids: [String]) async throws {
+        try await save([], deleting: ids.map { $0.hasPrefix("shop-") ? $0 : "shop-" + $0 })
+    }
+
     /// The cook accepts a better wording for a step.
     func updateStepText(_ step: Step, to text: String, recipe: Recipe) async throws {
         guard recipe.cookID == myID, let r = cache[step.id] else { return }
         r["text"] = text as CKRecordValue
         try await save([r])
     }
+
+    /// Copies a recipe and its steps (not its videos) into another family I'm in.
+    func copy(_ recipe: Recipe, to family: FamilyRef) async throws {
+        let database = db(for: family)
+        let zone = family.zoneID
+        let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zone)
+        let record = CKRecord(recordType: "Recipe", recordID: recipeID)
+        let origin = "From \(familyTitle)."
+        record["title"] = recipe.title as CKRecordValue
+        record["story"] = (recipe.story.isEmpty ? origin : origin + "\n\n" + recipe.story) as CKRecordValue
+        record["ingredients"] = recipe.ingredients.joined(separator: "\n") as CKRecordValue
+        record["cookName"] = recipe.cookName as CKRecordValue
+        record["cookID"] = recipe.cookID as CKRecordValue
+        if let card = recipe.cardPhoto, FileManager.default.fileExists(atPath: card.path) {
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try? FileManager.default.copyItem(at: card, to: copy)
+            record["card"] = CKAsset(fileURL: copy)
+        }
+        var records = [record]
+        for step in Rules.steps(steps, recipeID: recipe.id) {
+            let r = CKRecord(recordType: "Step", recordID: CKRecord.ID(recordName: "step-" + UUID().uuidString, zoneID: zone))
+            r["recipe"] = CKRecord.Reference(recordID: recipeID, action: .deleteSelf)
+            r["position"] = Int64(step.position) as CKRecordValue
+            r["text"] = step.text as CKRecordValue
+            records.append(r)
+        }
+        try Self.check(try await database.modifyRecords(saving: records, deleting: []).saveResults)
+    }
+
+    /// Everything in every family, for working out who a notification is for.
+    func everything() async throws -> [(family: FamilyRef, records: [CKRecord])] {
+        var result: [(family: FamilyRef, records: [CKRecord])] = []
+        for family in families {
+            result.append((family, try await allRecords(in: family.zoneID, db: db(for: family))))
+        }
+        return result
+    }
+
+    func title(ofFamily family: FamilyRef) -> String { title(of: family) }
 
     // MARK: Cook along
 
@@ -618,6 +766,7 @@ final class CloudStore: ObservableObject {
                 case "Clip": return record["authorID"] as? String == myID
                 case "Member": return record["userID"] as? String == myID
                 case "CookSession": return record["cookID"] as? String == myID
+                case "ShoppingItem": return record["addedByName"] as? String == displayName
                 default: return false
                 }
             }.map(\.recordID)
@@ -642,9 +791,8 @@ final class CloudStore: ObservableObject {
     private func subscribeToChanges() async {
         for (db, id) in [(container.privateCloudDatabase, "family-private"), (container.sharedCloudDatabase, "family-shared")] {
             let subscription = CKDatabaseSubscription(subscriptionID: id)
+            // Silent: the app works out who the change is for and words the notification itself (Notifier).
             let info = CKSubscription.NotificationInfo()
-            info.alertBody = "Your family posted something new in Zusammen."
-            info.soundName = "default"
             info.shouldSendContentAvailable = true
             subscription.notificationInfo = info
             _ = try? await db.save(subscription)

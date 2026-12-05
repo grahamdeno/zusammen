@@ -127,10 +127,12 @@ struct AppMark: View {
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height) / 1024
             ZStack {
-                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pineFill) }
-                bowl(radius: 300, scale: s, color: background ? Theme.creamFixed : Theme.pine)
-                bowl(radius: 205, scale: s, color: Theme.gold)
-                bowl(radius: 110, scale: s, color: Theme.ember)
+                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pineDeep) }
+                let mark = background ? Color.white : Theme.pine
+                let gold = Color(UIColor(hex: 0xD9A441))
+                bowl(radius: 300, scale: s, color: mark)
+                bowl(radius: 205, scale: s, color: background ? mark : mark.opacity(0.7))
+                bowl(radius: 110, scale: s, color: gold)
             }
         }
         .accessibilityHidden(true)

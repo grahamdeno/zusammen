@@ -67,10 +67,34 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 | 2026-11-30 | 1.0 mix: all seven features, Ask the Cook, on-device AI, pine palette, bowls icon, Bricolage Grotesque, one family / one CKShare, 90 s 1080p clips, repo public, IDs registered | Grok chat. Full log: docs/plan.md |
 | 2026-11-26 | "Heirloom" was a working name only | Heirloom Recipe Box already exists |
 
+### Added 2026-12-03 (Graham: add the missing features to 1.0, in this order)
+
+1. Search across recipes, cooks, ingredients and steps.
+2. Works with poor signal: the last family copy shows first, with an offline note.
+3. Hands-free cooking: say "next", "back", "read" or "timer" (on-device speech). The lock screen Live Activity moved to 1.1 (Graham, 2026-12-03).
+4. Notifications for questions to the cook, answers to you and new recipes.
+5. Servings: half, single, double, triple, scaling amounts in the recipe, cook view and shopping list.
+6. Dish photo, multi-page card scan, lines that were hard to read marked "[check]" (schema update 2).
+7. Shared family shopping list (schema update 2).
+8. Import from Safari's Share button: moved to 1.1 (Graham, 2026-12-03).
+9. Copy a recipe to another of your families.
+10. "Kept close" recipes: needs the per-recipe sharing design, Fable's security review and Graham's approval.
+11. Pick which answers to keep (pin, hide, keep for the asker) and the cook replaces a take.
+12. Widgets: moved to 1.1 (Graham, 2026-12-03).
+13. Printed cookbook (PDF made on the phone) and simple mode are built. iPad and a German interface are open: iPad changes the iPhone-only rule; German needs Graham to pick who checks the wording.
+
+### Decisions 2026-12-03 (evening)
+
+- PRs #5 and #6: merge go given.
+- CloudKit schema update 2 (Recipe `dishPhoto`, `cardPages`; new `ShoppingItem`): deployed to Production by Grok about 9:31 PM ET; matches the plan exactly.
+- 1.1: Share-button import, widgets and the lock screen timer (each needs a new app extension ID).
+- Report address confirmed: support@tangomike.app.
+- Graham's intent: ship 1.0 once the enhancements are done and a test build passes; the ship go will name the commit.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.
-- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`; 0.1 (1002) uploaded 2026-12-01 from `app/import-and-cook` (web import, focused cook view, 90 s clips); 0.1 (1003) the same day with light appearance only for readability; 0.1 (1004) the same day with the redesign and editing (docs/design/redesign-2026-12.md); 0.1 (1005) with the step ingredient checklist, one-flick cook view, several families, family title, profile pictures, categories and shelves; 0.1 (1006) on 2026-12-02 with plan and shop, safety, Ask the Cook controls, cook along, captions and suggested directions. CloudKit schema deployed to Production 2026-12-01.
+- **Test builds:** 0.1 (1001) uploaded 2026-11-30 from `app/first-build`; 0.1 (1002) uploaded 2026-12-01 from `app/import-and-cook` (web import, focused cook view, 90 s clips); 0.1 (1003) the same day with light appearance only for readability; 0.1 (1004) the same day with the redesign and editing (docs/design/redesign-2026-12.md); 0.1 (1005) with the step ingredient checklist, one-flick cook view, several families, family title, profile pictures, categories and shelves; 0.1 (1006) on 2026-12-02 with plan and shop, safety, Ask the Cook controls, cook along, captions and suggested directions; 0.1 (1008) on 2026-12-03 with the first 1.0 additions; 0.1 (1010) the same evening with the plum look and new icons; 0.1 (1011) with the rest of the enhancements (the 1.0 candidate). CloudKit schema deployed to Production 2026-12-01.
 - **Purchases approved:** none. Fable proposes at the go or no-go; Graham approves at Stage 3.
 
 ## Backlog (drafted 2026-11-26, not approved)

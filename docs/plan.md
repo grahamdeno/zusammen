@@ -126,6 +126,10 @@ Created 2026-11-30, made public the same day on Graham's go. The app's family re
 
 Newest first. Refined decisions only. Everything above that is not in this log is a proposal or an assumption until Graham approves.
 
+- **2026-12-03, scope:** Share-button import, widgets and the lock screen timer move to 1.1. Report address support@tangomike.app confirmed.
+
+- **2026-12-03, palette:** the earth palette is retired. White, near-black and one accent, plum; smaller corners; app icon in white on plum. Settings offer Match iPhone, Light or Dark, and a dark color of Plum or Charcoal. Details in docs/design-system/README.md.
+
 | Date | Decision | Why |
 |---|---|---|
 | 2026-12-03 | December schema update deployed to Production: Member and CookSession types; questionsOff, sourceURL, adaptedFrom on Recipe; pinned, hidden, transcript on Clip (docs/cloudkit-schema.md) | Graham's go; Grok deployed |

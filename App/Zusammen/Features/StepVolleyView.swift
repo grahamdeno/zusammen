@@ -88,7 +88,8 @@ struct StepVolleyView: View {
 
     /// Hidden clips stay visible to the cook and to whoever posted them.
     private var clips: [Clip] {
-        Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || $0.authorID == store.myID }
+        let isAsker = store.asker(ofStep: step.id, recipe: recipe) == store.myID
+        return Rules.volley(store.clips, stepID: step.id).filter { !$0.hidden || iAmCook || isAsker || $0.authorID == store.myID }
     }
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
     private var canPost: Bool { iAmCook || !live.questionsOff }
@@ -275,6 +276,17 @@ struct StepVolleyView: View {
                         if iAmCook {
                             Button(clip.pinned ? "Unpin" : "Pin as Watch this first") { act { try await store.pin(clip, recipe: live) } }
                             Button(clip.hidden ? "Show on this step" : "Hide from this step") { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
+                            if clip.authorID == store.myID, clip.video != nil {
+                                Button("Replace this take") {
+                                    act { try await store.setHidden(clip, hidden: true, recipe: live) }
+                                    playback.pause()
+                                    recording = true
+                                }
+                            }
+                        } else if store.asker(ofStep: step.id, recipe: live) == store.myID {
+                            Button(clip.hidden ? "Keep on this step" : "Don't keep on this step") {
+                                act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) }
+                            }
                         }
                         if clip.video != nil, !clip.transcript.isEmpty {
                             Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }
@@ -298,7 +310,7 @@ struct StepVolleyView: View {
             }
 
             if let error {
-                Text(error).font(.footnote).foregroundStyle(Theme.gold)
+                Text(error).font(.footnote).foregroundStyle(.white)
             }
 
             if !canPost {
@@ -415,12 +427,12 @@ struct DirectionsSuggestionSheet: View {
                         .foregroundStyle(Theme.muted)
                     Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
                     Text(current).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.hearth)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
                     TextField("Suggested wording", text: $suggested, axis: .vertical)
                         .lineLimit(3...10)
                         .padding(14)
-                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                     Text("Drafted on this iPhone. Nothing was sent anywhere.").font(.footnote).foregroundStyle(Theme.muted)
                 }
                 .padding(20)
@@ -457,7 +469,7 @@ struct NoteSheet: View {
                 TextField("Type here", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                     .padding(14)
-                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                 Text("\(audience) will see this.").font(.footnote).foregroundStyle(Theme.muted)
                 Spacer()
             }
@@ -499,10 +511,10 @@ struct QuestionsView: View {
                                 Spacer()
                                 Text("Answer").font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 36)
-                                    .background(Theme.hearthFill, in: Capsule())
+                                    .background(Theme.pineFill, in: Capsule())
                             }
                             .padding(14)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
                     }

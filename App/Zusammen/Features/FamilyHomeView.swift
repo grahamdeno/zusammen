@@ -10,6 +10,8 @@ struct FamilyHomeView: View {
     @State private var askName = false
     @State private var cook: String?
     @State private var category: FoodCategory?
+    @AppStorage("simpleMode") private var simpleMode = false
+    @State private var query = ""
     @State private var path = NavigationPath()
     @State private var startingFamily = false
     @State private var showingList = false
@@ -25,6 +27,7 @@ struct FamilyHomeView: View {
     private var shown: [Recipe] {
         store.recipes.sorted { $0.created > $1.created }.filter { recipe in
             (cook == nil || recipe.cookName == cook) && (category == nil || FoodCategory.of(recipe) == category)
+                && Rules.matches(recipe, steps: store.steps, query: query)
         }
     }
 
@@ -48,7 +51,14 @@ struct FamilyHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     header
-                    if !waiting.isEmpty { questionsCard }
+                    if store.isOffline {
+                        Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    searchField
+                    if query.isEmpty, !waiting.isEmpty { questionsCard }
                     ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
                         if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
                             Button { following = session } label: {
@@ -61,18 +71,18 @@ struct FamilyHomeView: View {
                                     Spacer()
                                 }
                                 .padding(14)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
-                                .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.gold.opacity(0.6)))
+                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.6)))
                             }
                             .buttonStyle(.plain)
                         }
                     }
                     if !cooks.isEmpty { cooksRow }
-                    if store.recipes.count >= 3, cook == nil, category == nil {
+                    if !simpleMode, query.isEmpty, store.recipes.count >= 3, cook == nil, category == nil {
                         carousel("New in the family", recipes: newest)
                         if talkedAbout.count >= 2 { carousel("Most talked about", recipes: talkedAbout) }
                     }
-                    if categories.count > 1 { categoryTabs }
+                    if !simpleMode, categories.count > 1 { categoryTabs }
                     recipesGrid
                 }
                 .padding(.horizontal, 20)
@@ -148,7 +158,7 @@ struct FamilyHomeView: View {
                     if open > 0 {
                         Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.hearthFill, in: Capsule())
+                            .background(Theme.pineFill, in: Capsule())
                     }
                 }
             }
@@ -161,7 +171,24 @@ struct FamilyHomeView: View {
         .padding(.top, 12)
     }
 
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted).accessibilityHidden(true)
+            TextField("Search recipes, ingredients or cooks", text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button("Clear") { query = "" }.font(.subheadline).foregroundStyle(Theme.pine)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 46)
+        .background(Theme.field, in: Capsule())
+        .overlay(Capsule().stroke(Theme.line))
+    }
+
     private var gridTitle: String {
+        if !query.isEmpty { return shown.isEmpty ? "Nothing matches \"\(query)\"" : "Matches for \"\(query)\"" }
         switch (cook, category) {
         case let (c?, k?): return "\(c)'s \(k.rawValue.lowercased())"
         case let (c?, nil): return "\(c)'s recipes"
@@ -191,7 +218,7 @@ struct FamilyHomeView: View {
             }
             .foregroundStyle(.white)
             .padding(18)
-            .background(Theme.hearthFill, in: RoundedRectangle(cornerRadius: 24))
+            .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
     }
@@ -293,7 +320,7 @@ struct FamilyHomeView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 24))
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
                     ForEach(shown) { recipe in
@@ -315,10 +342,10 @@ struct RecipeCard: View {
         let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         VStack(alignment: .leading, spacing: 8) {
-            RecipeImage(photo: recipe.cardPhoto, video: clips.first(where: { $0.video != nil })?.video)
+            RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video, cookName: recipe.cookName, cookID: recipe.cookID)
                 .frame(height: imageHeight)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 20))
+                .clipShape(RoundedRectangle(cornerRadius: 14))
                 .overlay(alignment: .topLeading) {
                     if new > 0 { Tag(text: "\(new) new").padding(10) }
                 }
@@ -349,7 +376,7 @@ struct NameSheet: View {
             TextField("For example, Uncle Dave", text: $name)
                 .textContentType(.name)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             Text("It's shown on the recipes and videos you share. You can change it later.").foregroundStyle(Theme.muted)
             Spacer()
             Button("Save") {
@@ -382,6 +409,14 @@ struct ProfileSheet: View {
     @State private var confirmDelete = false
     @State private var closeMine = false
     @State private var deleting = false
+    @State private var cookbook: URL?
+    @State private var iconName = UIApplication.shared.alternateIconName ?? ""
+    @State private var cookbookStyle = Cookbook.Style.modern
+    @State private var cookbookPhotos = true
+    @State private var cookbookStories = true
+    @AppStorage("appearance") private var appearance = Appearance.system.rawValue
+    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
+    @AppStorage("simpleMode") private var simpleMode = false
 
     var body: some View {
         NavigationStack {
@@ -420,13 +455,76 @@ struct ProfileSheet: View {
                     }
                     .buttonStyle(SecondaryButtonStyle())
 
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Appearance").font(.heading(18)).foregroundStyle(Theme.ink)
+                        Picker("Appearance", selection: $appearance) {
+                            ForEach(Appearance.allCases) { Text($0.label).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
+                        Text("Dark is easier on the eyes in a dim kitchen.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                        Text("App icon").font(.subheadline.bold()).padding(.top, 4)
+                        Picker("App icon", selection: $iconName) {
+                            Text("Lilac").tag("")
+                            Text("Deep plum").tag("AppIcon-DeepPlum")
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: iconName) { _, name in
+                            UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name)
+                        }
+                        Text("Lilac switches to deep plum when your iPhone's home screen is dark.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                        Text("Dark color").font(.subheadline.bold()).padding(.top, 4)
+                        Picker("Dark color", selection: $darkTone) {
+                            ForEach(Theme.DarkTone.allCases) { Text($0.label).tag($0.rawValue) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Toggle("Simple mode", isOn: $simpleMode).font(.headline).tint(Theme.pineFill)
+                        Text("Bigger text and a calmer home screen with just the recipes. Good for anyone who finds the app busy.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("A printed cookbook").font(.heading(18)).foregroundStyle(Theme.ink)
+                        Text("Makes a PDF of this family's recipes on your iPhone, ready to print or keep. You choose where it goes.")
+                            .font(.callout).foregroundStyle(Theme.muted)
+                        Picker("Style", selection: $cookbookStyle) {
+                            ForEach(Cookbook.Style.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .onChange(of: cookbookStyle) { cookbook = nil }
+                        Toggle("Photos", isOn: $cookbookPhotos).tint(Theme.pineFill).onChange(of: cookbookPhotos) { cookbook = nil }
+                        Toggle("Stories", isOn: $cookbookStories).tint(Theme.pineFill).onChange(of: cookbookStories) { cookbook = nil }
+                        if let cookbook {
+                            ShareLink(item: cookbook) { Text("Share or print the cookbook") }
+                                .buttonStyle(SecondaryButtonStyle())
+                        } else {
+                            Button("Make the cookbook") {
+                                cookbook = Cookbook.make(title: store.familyTitle, recipes: store.recipes.sorted { $0.title < $1.title },
+                                                         steps: store.steps, style: cookbookStyle,
+                                                         photos: cookbookPhotos, stories: cookbookStories)
+                            }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(store.recipes.isEmpty)
+                        }
+                    }
+                    .padding(16)
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
                         Text("Your family's recipes and videos live in iCloud and are shared only with the people in this family. Zusammen has no servers, ads or tracking. Importing a recipe opens only the web page you paste.")
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     if !blocked.ids.isEmpty {
                         HStack {
@@ -455,7 +553,7 @@ struct ProfileSheet: View {
                         .font(.headline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     if let error { Text(error).foregroundStyle(Theme.hearth) }
                 }
@@ -522,7 +620,7 @@ struct ProfileSheet: View {
             Text(label).font(.subheadline.bold())
             TextField(label, text: text)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             Text(hint).font(.footnote).foregroundStyle(Theme.muted)
         }
     }
@@ -567,7 +665,7 @@ struct NewFamilySheet: View {
                 .foregroundStyle(Theme.muted)
             TextField("For example, The Hale Family", text: $name)
                 .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
             if let error { Text(error).foregroundStyle(Theme.hearth) }
             Spacer()
             Button {

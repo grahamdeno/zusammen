@@ -17,6 +17,8 @@ struct RecipeView: View {
     @State private var message: String?
     @State private var planning = false
     @ObservedObject private var shopping = ShoppingList.shared
+    @ObservedObject private var servings = Servings.shared
+    @State private var copying = false
 
     /// The latest copy, so edits show straight away.
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
@@ -34,11 +36,11 @@ struct RecipeView: View {
                     }
                     if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }) {
                         NavigationLink(value: original) {
-                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.hearth)
+                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         }
                     }
                     voices
-                    if let card = live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
+                    if let card = live.cardPages.first ?? live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
                         Button("See the original card") { showCard = true }
                             .buttonStyle(SecondaryButtonStyle())
                     }
@@ -67,6 +69,9 @@ struct RecipeView: View {
                         }
                     } else {
                         Button("Make my version") { Task { await makeMine() } }
+                    }
+                    if store.families.count > 1 {
+                        Button("Copy to another family") { copying = true }
                     }
                     if isMine {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
@@ -100,6 +105,12 @@ struct RecipeView: View {
             CookAlongView(recipe: live).environmentObject(store)
         }
         .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
+        .sheet(isPresented: $copying) {
+            CopyToFamilySheet(recipe: live) { text in
+                copying = false
+                if let text { message = text }
+            }
+        }
         .sheet(isPresented: $planning) {
             AddToPlanSheet(recipe: live) { when in
                 planning = false
@@ -110,9 +121,24 @@ struct RecipeView: View {
             }
         }
         .sheet(isPresented: $showCard) {
-            if let card = live.cardPhoto, let image = UIImage(contentsOfFile: card.path) {
-                ScrollView([.vertical, .horizontal]) { Image(uiImage: image) }
-                    .accessibilityLabel("Photo of the original recipe card")
+            let pages = live.cardPages.isEmpty ? [live.cardPhoto].compactMap { $0 } : live.cardPages
+            NavigationStack {
+                TabView {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
+                        if let image = UIImage(contentsOfFile: page.path) {
+                            ScrollView([.vertical, .horizontal]) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                                    .frame(width: UIScreen.main.bounds.width - 24)
+                            }
+                            .accessibilityLabel("Original recipe card, page \(index + 1) of \(pages.count)")
+                        }
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .navigationTitle(pages.count > 1 ? "The original card (\(pages.count) pages)" : "The original card")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
             }
         }
         .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -129,7 +155,7 @@ struct RecipeView: View {
 
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
-            RecipeImage(photo: live.cardPhoto, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video)
+            RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
                 .frame(height: 380)
                 .frame(maxWidth: .infinity)
             LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
@@ -161,7 +187,7 @@ struct RecipeView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
@@ -173,9 +199,11 @@ struct RecipeView: View {
                 Spacer()
                 Text("\(live.ingredients.count)").font(.subheadline).foregroundStyle(Theme.muted)
             }
+            ServingsPicker(recipeID: live.id)
             VStack(spacing: 0) {
-                ForEach(Array(live.ingredients.enumerated()), id: \.offset) { index, item in
-                    let key = "\(index)-\(item)"
+                ForEach(Array(live.ingredients.enumerated()), id: \.offset) { index, original in
+                    let item = Rules.scaled(original, by: servings.factor(live.id))
+                    let key = "\(index)-\(original)"
                     let done = checked.contains(key)
                     Button {
                         if done { checked.remove(key) } else { checked.insert(key) }
@@ -199,7 +227,7 @@ struct RecipeView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -244,8 +272,20 @@ struct StepCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+                    .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
+                if !used.isEmpty {
+                    Text(used.joined(separator: "  ·  "))
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let minutes = Rules.minutes(in: step.text) {
+                    Label(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min",
+                          systemImage: "timer")
+                        .font(.footnote.bold()).foregroundStyle(Theme.pine)
+                }
                 if clips.isEmpty {
-                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.hearth)
+                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.pine)
                 } else {
                     HStack(spacing: 8) {
                         FacePile(names: clips.map(\.authorName), size: 24)
@@ -258,10 +298,49 @@ struct StepCard: View {
             Spacer(minLength: 0)
         }
         .padding(16)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.line))
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
+    }
+}
+
+
+/// Picks another family to copy a recipe into. The recipe and its steps go; videos stay where they were posted.
+struct CopyToFamilySheet: View {
+    @EnvironmentObject private var store: CloudStore
+    let recipe: Recipe
+    let onDone: (String?) -> Void
+    @State private var working = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Copy to another family").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.pine)
+            Text("Copies \(recipe.title) and its steps. Videos stay here. Everyone in the family you pick will see it.")
+                .foregroundStyle(Theme.muted)
+            ForEach(store.families.filter { $0.id != store.currentFamilyID }) { family in
+                Button(store.title(of: family)) {
+                    Task {
+                        working = true
+                        defer { working = false }
+                        do {
+                            try await store.copy(recipe, to: family)
+                            onDone("Copied to \(store.title(of: family)).")
+                        } catch {
+                            self.error = CloudStore.friendly(error)
+                        }
+                    }
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(working)
+            }
+            if working { ProgressView().frame(maxWidth: .infinity) }
+            if let error { Text(error).foregroundStyle(Theme.hearth) }
+            Button("Cancel") { onDone(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .padding(24)
+        .background(Theme.cream)
     }
 }

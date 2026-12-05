@@ -97,6 +97,19 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(list.map(Rules.describe), ["1½ cup sugar", "2 tbsp sugar", "2 can tuna", "salt to taste", "salt"])
     }
 
+    func testSearchAndScaling() {
+        let recipe = Recipe(id: "r", title: "Tuna Salad", story: "", ingredients: ["1 tsp wasabi"], cookName: "Graham DeNoyer",
+                            cookID: "g", cardPhoto: nil, created: .distantPast)
+        let steps = [Step(id: "s", recipeID: "r", position: 1, text: "Mix the jalapeño chips in")]
+        XCTAssertTrue(Rules.matches(recipe, steps: steps, query: "wasabi"))
+        XCTAssertTrue(Rules.matches(recipe, steps: steps, query: "jalapeno tuna"))
+        XCTAssertTrue(Rules.matches(recipe, steps: steps, query: "graham"))
+        XCTAssertFalse(Rules.matches(recipe, steps: steps, query: "brisket"))
+        XCTAssertEqual(Rules.scaled("1 1/2 cups flour, sifted", by: 2), "3 cups flour, sifted")
+        XCTAssertEqual(Rules.scaled("1 can tuna", by: 0.5), "½ can tuna")
+        XCTAssertEqual(Rules.scaled("Salt to taste", by: 2), "Salt to taste")
+    }
+
     func testClampStep() {
         XCTAssertEqual(Rules.clampStep(-1, count: 5), 0)
         XCTAssertEqual(Rules.clampStep(7, count: 5), 4)

@@ -4,7 +4,30 @@ First version, written at the end of Stage 0. It records the brand Graham approv
 
 Source of the brand: the Claude design canvas "Zusammen logo and app icon" (boards "Zusammen icon, 1024 master" and "Zusammen lockups and colors").
 
-## Brand (approved 2026-11-30)
+## Revision, 2026-12-03 (Graham chose plum)
+
+The earth palette (pine, cream, gold, ember, hearth) is retired. The app is now **white, near-black and one accent: plum**. Every screen has one accent color; nothing else is colored.
+
+| Token | Light | Dark (plum) | Dark (charcoal) | Role |
+|---|---|---|---|---|
+| ground | `#FFFFFF` | `#1C1320` | `#121214` | Screen background |
+| card | `#F7F5F8` | `#2A1D30` | `#1E1E21` | Cards |
+| field | `#F1EEF2` | `#35263C` | `#2A2A2E` | Text fields, the current step |
+| line | `#E6E1E8` | `#45344C` | `#38383D` | Hairlines |
+| text | `#1A1220` | `#F5EEF3` | `#F5EEF3` | Main text |
+| secondary | `#5F5566` | `#BFB2C4` | `#BFB2C4` | Secondary text |
+| plum | `#6B2E6F` | `#D7A6DB` as text | same | The accent: buttons (white text), links, selection |
+| warning | `#B4351F` | `#F29482` | same | Destructive actions and problems only |
+
+- Corners: 12 for small cards, fields and controls; 14 for large cards; 16 at most. Buttons stay capsules.
+- Dark mode: Match iPhone, Light or Dark in settings; the dark color is Plum (default) or Charcoal.
+- App icon (Graham, 2026-12-03): the same nested bowls and heat with one gold inner bowl (`#D9A441`). Light: plum bowls on lilac `#F3E8F4`. Dark (iOS dark icon): white bowls on deep plum `#4E1F52`. `scripts/make_icon.py out.png light|dark`.
+- Gold appears only in the icon and the in-app mark, never in the interface.
+- No per-recipe tints on cards for now (the "color from the photo" idea made screens feel scattered).
+
+The sections below describe the retired earth palette and are kept for history.
+
+## Brand (approved 2026-11-30, palette retired 2026-12-03)
 
 ### App icon
 

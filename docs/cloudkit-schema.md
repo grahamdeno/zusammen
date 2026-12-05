@@ -48,6 +48,21 @@ undone**: fields can be added later but never removed or retyped.
 | | `hidden` | Int(64) | The cook hides a question from the step |
 | | `transcript` | String | Captions, made on the phone |
 
+### Second December update (deployed to Production 2026-12-03 about 9:31 PM ET, Graham's yes, Grok)
+
+| Record type | Field | Type | Used for |
+|---|---|---|---|
+| `Recipe` (add) | `dishPhoto` | Asset | Photo of the finished dish, shown at the top |
+| | `cardPages` | Asset (list) | Every page of a scanned card |
+| `ShoppingItem` (new) | `name`, `unit` | String | The family's shared shopping list |
+| | `quantity` | Double | |
+| | `checked` | Int(64) | |
+| | `recipes` | String | Recipe titles joined by "\|" |
+| | `addedByName` | String | |
+
+Grok confirmed Production matches this table exactly, with no indexes and the standard security roles for
+`ShoppingItem`. The shared shopping list, dish photo and multi-page cards now work for everyone on build 1011 or later.
+
 The app never writes these fields in the same save as the older ones, so everything that worked before keeps working
 until the deploy; the newer features show a plain "needs the next iCloud update" message instead.
 

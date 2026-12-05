@@ -43,4 +43,10 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(groups.map(\.cook), ["Dave", "Ruth"])
         XCTAssertEqual(groups[1].recipes.map(\.title), ["Biscuits", "Pie"])
     }
+
+    func testFileNameIsSafe() {
+        XCTAssertEqual(Rules.fileName("The DeNoyer Family"), "The DeNoyer Family")
+        XCTAssertEqual(Rules.fileName("../Oma's/Recipes"), "OmasRecipes")
+        XCTAssertEqual(Rules.fileName("  /:  "), "Family cookbook")
+    }
 }

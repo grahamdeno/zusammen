@@ -1,8 +1,8 @@
 import Foundation
 import SwiftUI
 
-/// The shopping list and the light plan ("cooking soon"). Kept on this iPhone for now; a shared family list needs
-/// a CloudKit record type later.
+/// The shopping list and the light plan ("cooking soon"). The list is shared with the current family through iCloud
+/// once the schema has the ShoppingItem type; until then it stays on this iPhone. The plan stays on this iPhone.
 @MainActor
 final class ShoppingList: ObservableObject {
     static let shared = ShoppingList()
@@ -46,6 +46,28 @@ final class ShoppingList: ObservableObject {
         var planned: [Planned]
     }
 
+    /// Whether the list is the family's shared one.
+    @Published private(set) var isShared = false
+
+    /// The family's list from iCloud replaces the local one once it's shared.
+    func cloudItems(_ cloud: [Item], shared: Bool) {
+        guard shared else { return }
+        isShared = true
+        items = cloud.sorted { !$0.checked && $1.checked }
+        persist()
+    }
+
+    private func push(_ changed: [Item]) {
+        Task {
+            do {
+                try await CloudStore.shared.saveShopping(changed)
+                isShared = true
+            } catch {
+                // Older iCloud schema: the list stays on this phone.
+            }
+        }
+    }
+
     private func persist() {
         if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned)) {
             try? data.write(to: file, options: .atomic)
@@ -76,6 +98,7 @@ final class ShoppingList: ObservableObject {
         let updated = open + items.filter { $0.checked }
         items = updated
         persist()
+        push(open)
     }
 
     func removeFromPlan(_ planned: Planned) {
@@ -85,25 +108,71 @@ final class ShoppingList: ObservableObject {
 
     func addManual(_ text: String) {
         let parsed = Rules.parseIngredient(text)
-        items.insert(Item(quantity: parsed.quantity, unit: parsed.unit, name: parsed.name.isEmpty ? text : parsed.name, manual: true),
-                     at: 0)
+        let item = Item(quantity: parsed.quantity, unit: parsed.unit, name: parsed.name.isEmpty ? text : parsed.name, manual: true)
+        items.insert(item, at: 0)
         persist()
+        push([item])
     }
 
     func toggle(_ item: Item) {
         guard let i = items.firstIndex(of: item) else { return }
         items[i].checked.toggle()
         persist()
+        push([items[i]])
     }
 
     func clearChecked() {
+        let gone = items.filter { $0.checked }.map(\.id)
         items.removeAll { $0.checked }
         persist()
+        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
     }
 
     func clearAll() {
+        let gone = items.map(\.id)
         items = []
         planned = []
         persist()
+        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
+    }
+}
+
+/// How many times a recipe is being made (½×, 1×, 2×, 3×), remembered per recipe on this iPhone.
+@MainActor
+final class Servings: ObservableObject {
+    static let shared = Servings()
+    @Published private var factors: [String: Double] = UserDefaults.standard.dictionary(forKey: "servings") as? [String: Double] ?? [:]
+    static let choices: [Double] = [0.5, 1, 2, 3]
+
+    func factor(_ recipeID: String) -> Double { factors[recipeID] ?? 1 }
+
+    func set(_ factor: Double, for recipeID: String) {
+        factors[recipeID] = factor == 1 ? nil : factor
+        UserDefaults.standard.set(factors, forKey: "servings")
+    }
+
+    static func label(_ factor: Double) -> String { factor == 0.5 ? "½×" : "\(Int(factor))×" }
+}
+
+/// The ½× 1× 2× 3× control.
+struct ServingsPicker: View {
+    let recipeID: String
+    @ObservedObject private var servings = Servings.shared
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
+            ForEach(Servings.choices, id: \.self) { factor in
+                let selected = servings.factor(recipeID) == factor
+                Button(Servings.label(factor)) { servings.set(factor, for: recipeID) }
+                    .font(.subheadline.weight(selected ? .bold : .regular))
+                    .foregroundStyle(selected ? .white : Theme.pine)
+                    .frame(minWidth: 44, minHeight: 36)
+                    .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                    .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                    .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
     }
 }

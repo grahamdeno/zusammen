@@ -1,7 +1,7 @@
 import Foundation
 
 /// A recipe in the family's shared space. The cook is the person who added it.
-struct Recipe: Identifiable, Hashable {
+struct Recipe: Identifiable, Hashable, Codable {
     var id: String
     var title: String
     var story: String
@@ -13,10 +13,15 @@ struct Recipe: Identifiable, Hashable {
     var questionsOff = false
     var sourceURL = ""
     var adaptedFrom = ""
+    var dishPhoto: URL? = nil
+    var cardPages: [URL] = []
+
+    /// The recipe's picture: the finished dish if there is one, else the original card.
+    var picture: URL? { dishPhoto ?? cardPhoto }
 }
 
 /// One numbered step of a recipe.
-struct Step: Identifiable, Hashable {
+struct Step: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var position: Int
@@ -24,7 +29,7 @@ struct Step: Identifiable, Hashable {
 }
 
 /// One short video (or text note) in a step's volley.
-struct Clip: Identifiable, Hashable {
+struct Clip: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var stepID: String
@@ -39,7 +44,7 @@ struct Clip: Identifiable, Hashable {
 }
 
 /// Someone in the family saying "I'm cooking this", so others can follow along.
-struct CookSession: Identifiable, Hashable {
+struct CookSession: Identifiable, Hashable, Codable {
     var id: String
     var recipeID: String
     var cookID: String
@@ -88,6 +93,13 @@ enum FoodCategory: String, CaseIterable, Identifiable {
 
 /// Plain rules the views use. Kept free of CloudKit so they can be unit tested.
 enum Rules {
+    /// A safe file name from a title: letters, numbers and spaces only, never empty.
+    static func fileName(_ title: String) -> String {
+        let kept = title.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " }
+        let name = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? "Family cookbook" : String(name.prefix(60))
+    }
+
     /// Splits a block of text into trimmed, non-empty lines, dropping list markers like "1.", "-" or "•".
     static func lines(from text: String) -> [String] {
         text.split(whereSeparator: \.isNewline)
@@ -318,6 +330,30 @@ enum Rules {
         var amount = item.quantity.map(format) ?? ""
         if !item.unit.isEmpty { amount += (amount.isEmpty ? "" : " ") + item.unit }
         return amount.isEmpty ? item.name : amount + " " + item.name
+    }
+
+    // MARK: Search and servings
+
+    /// Whether a recipe matches a search: its name, cook, ingredients or steps, ignoring accents and case.
+    static func matches(_ recipe: Recipe, steps: [Step], query: String) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        guard !q.isEmpty else { return true }
+        let text = ([recipe.title, recipe.cookName, recipe.story] + recipe.ingredients
+                    + steps.filter { $0.recipeID == recipe.id }.map(\.text))
+            .joined(separator: " ")
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        return q.split(separator: " ").allSatisfy { text.contains($0) }
+    }
+
+    /// An ingredient line with its amount multiplied ("1 1/2 cups flour" at 2× is "3 cups flour").
+    static func scaled(_ line: String, by factor: Double) -> String {
+        guard factor != 1 else { return line }
+        let parts = splitAmount(line)
+        var tokens = parts.amount.split(separator: " ").map(String.init)
+        var unit: [String] = []
+        while let last = tokens.last, quantity(last) == nil { unit.insert(last, at: 0); tokens.removeLast() }
+        guard let q = quantity(tokens.joined(separator: " ")) else { return line }
+        return ([format(q * factor)] + unit + [parts.item]).joined(separator: " ")
     }
 
     /// Steps of one recipe in order.
