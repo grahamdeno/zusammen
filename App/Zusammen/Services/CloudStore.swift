@@ -176,14 +176,25 @@ final class CloudStore: ObservableObject {
 
     /// What to call the family when it has no name yet: "The DeNoyer Family", from the person's last name.
     var familyTitle: String {
+        if !isOwner, let nickname = nicknames[currentFamilyID], !nickname.trimmed.isEmpty { return nickname }
         if !familyName.trimmed.isEmpty { return familyName }
         return isOwner ? Rules.defaultFamilyName(for: displayName) : "A family you joined"
     }
 
     /// What to show for a family in the switcher.
     func title(of family: FamilyRef) -> String {
+        if !family.isOwner, let nickname = nicknames[family.id], !nickname.trimmed.isEmpty { return nickname }
         if !family.name.trimmed.isEmpty { return family.name }
         return family.isOwner ? Rules.defaultFamilyName(for: displayName) : "A family you joined"
+    }
+
+    /// What this person calls a family they joined. Kept only on this iPhone; the family's own name is the founder's.
+    @Published private(set) var nicknames: [String: String] =
+        UserDefaults.standard.dictionary(forKey: "familyNicknames") as? [String: String] ?? [:]
+
+    func setNickname(_ name: String) {
+        nicknames[currentFamilyID] = name.trimmed.isEmpty ? nil : name.trimmed
+        UserDefaults.standard.set(nicknames, forKey: "familyNicknames")
     }
 
     /// Reads everything in the family's zone. Families are small, so a full read is simple and safe.
@@ -323,8 +334,17 @@ final class CloudStore: ObservableObject {
         let share = CKShare(recordZoneID: zone.zoneID)
         share[CKShare.SystemFieldKey.title] = name as CKRecordValue
         share.publicPermission = .none
-        let result = try await db.modifyRecords(saving: [family, share], deleting: [])
-        try Self.check(result.saveResults)
+        do {
+            // Two saves, so a refusal says which part failed.
+            let saved = try await db.modifyRecords(saving: [family], deleting: [])
+            try Self.check(saved.saveResults)
+            let shared = try await db.modifyRecords(saving: [share], deleting: [])
+            try Self.check(shared.saveResults)
+        } catch {
+            // Don't leave an empty, unnamed family behind.
+            _ = try? await db.deleteRecordZone(withID: zone.zoneID)
+            throw error
+        }
         await load(preferring: FamilyRef(zoneID: zone.zoneID, isOwner: true, name: name).id)
     }
 
@@ -451,9 +471,11 @@ final class CloudStore: ObservableObject {
     /// Changes what the family calls me, on everything I've shared, in every family I'm in.
     func rename(me newName: String) async throws {
         displayName = newName
+        var firstError: Error?
         for family in families {
             let database = db(for: family)
-            let mine = try await allRecords(in: family.zoneID, db: database).compactMap { record -> CKRecord? in
+            guard let all = try? await allRecords(in: family.zoneID, db: database) else { continue }
+            let mine = all.compactMap { record -> CKRecord? in
                 switch record.recordType {
                 case "Recipe" where record["cookID"] as? String == myID:
                     record["cookName"] = newName as CKRecordValue
@@ -467,10 +489,16 @@ final class CloudStore: ObservableObject {
                 return record
             }
             if !mine.isEmpty {
-                _ = try await database.modifyRecords(saving: mine, deleting: [], savePolicy: .changedKeys)
+                do {
+                    let result = try await database.modifyRecords(saving: mine, deleting: [], savePolicy: .changedKeys)
+                    try Self.check(result.saveResults)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
             }
         }
-        try await refresh()
+        try? await refresh()
+        if let firstError { throw firstError }
     }
 
     /// Sets or removes my profile picture in every family I'm in. Kept on this iPhone too, so it shows right away.
@@ -825,6 +853,9 @@ final class CloudStore: ObservableObject {
                 return "You're not signed in to iCloud."
             case .participantMayNeedVerification:
                 return "Apple needs to confirm this invite is for you. Open the link again from Messages or Mail."
+            case .invalidArguments, .serverRejectedRequest:
+                // iCloud's own reason helps find the cause; it names fields, never family content.
+                return "iCloud refused the change (\(ck.code.rawValue)): \(ck.localizedDescription)"
             default:
                 return "Something went wrong with iCloud (\(ck.code.rawValue)). Try again in a moment."
             }
