@@ -128,9 +128,7 @@ struct FamilyHomeView: View {
                         }
                     }
                     Divider()
-                    if store.isOwner {
-                        Button("Rename this family") { showingProfile = true }
-                    }
+                    Button("Rename this family") { showingProfile = true }
                     Button("Start another family") { startingFamily = true }
                     Text("To join another family, open the invite link they send you.")
                 } label: {
@@ -445,10 +443,8 @@ struct ProfileSheet: View {
                     if store.isOwner {
                         field("Family name", text: $family, hint: "You started this family, so you can rename it.")
                     } else {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Family").font(.subheadline.bold())
-                            Text(store.familyName).font(.heading(20)).foregroundStyle(Theme.pine)
-                        }
+                        field("What you call this family", text: $family,
+                              hint: "Only on your iPhone. \(store.familyName.isEmpty ? "The founder" : "\"" + store.familyName + "\"") is the name everyone else sees.")
                     }
                     Button(store.isOwner ? "Invite or manage family" : "See who's in the family") {
                         Task { await openSharing() }
@@ -567,13 +563,17 @@ struct ProfileSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
                         Button("Save") { Task { await save() } }
-                            .disabled(name.trimmed.isEmpty || (store.isOwner && family.trimmed.isEmpty))
                     }
                 }
             }
             .onAppear {
                 name = store.displayName
-                family = store.familyName.isEmpty ? store.familyTitle : store.familyName
+                family = store.familyTitle
+            }
+            .alert("Couldn't save", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(error ?? "")
             }
             .confirmationDialog("Delete everything you've added?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete everything", role: .destructive) {
@@ -626,11 +626,18 @@ struct ProfileSheet: View {
     }
 
     private func save() async {
+        guard !name.trimmed.isEmpty else { error = "Add your name first. It's shown on what you share."; return }
+        guard !family.trimmed.isEmpty else { error = "Add a family name first."; return }
         saving = true
         defer { saving = false }
         do {
+            // The family name first: it's quick, and a slow name change across every family shouldn't hold it up.
+            if store.isOwner {
+                if family.trimmed != store.familyName { try await store.renameFamily(family.trimmed) }
+            } else if family.trimmed != store.familyTitle {
+                store.setNickname(family.trimmed == store.familyName ? "" : family.trimmed)
+            }
             if name.trimmed != store.displayName { try await store.rename(me: name.trimmed) }
-            if store.isOwner, family.trimmed != store.familyName { try await store.renameFamily(family.trimmed) }
             dismiss()
         } catch {
             self.error = CloudStore.friendly(error)
