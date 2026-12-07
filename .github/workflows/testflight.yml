@@ -12,6 +12,11 @@ on:
         description: "Archive and sign, but do not upload to TestFlight"
         type: boolean
         default: false
+      icloud_environment:
+        description: "iCloud environment the build uses. Development only for a one-off schema setup build."
+        type: choice
+        options: [Production, Development]
+        default: Production
 
 permissions:
   contents: read
@@ -83,7 +88,7 @@ jobs:
             <key>aps-environment</key><string>production</string>
             <key>com.apple.developer.icloud-container-identifiers</key><array><string>iCloud.com.grahamdeno.zusammen</string></array>
             <key>com.apple.developer.icloud-services</key><array><string>CloudKit</string></array>
-            <key>com.apple.developer.icloud-container-environment</key><string>Production</string>
+            <key>com.apple.developer.icloud-container-environment</key><string>${{ inputs.icloud_environment || 'Production' }}</string>
           </dict></plist>
           P
           APP="$RUNNER_TEMP/Zusammen.xcarchive/Products/Applications/Zusammen.app"
