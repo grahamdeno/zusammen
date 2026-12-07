@@ -91,6 +91,11 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Report address confirmed: support@tangomike.app.
 - Graham's intent: ship 1.0 once the enhancements are done and a test build passes; the ship go will name the commit.
 
+### Possible future enhancements
+
+- Brighten dark dish photos with a small on-device model (for example Zero-DCE, converted for the iPhone; license to check).
+- An optional "Sharpen" for soft or small photos with an on-device model (for example Real-ESRGAN; 15 to 65 MB).
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

@@ -25,6 +25,8 @@ struct RecipeEditor: View {
     @State private var removeDish = false
     @State private var betterLight = true
     @State private var plainBackground = false
+    @State private var smartCrop = true
+    @State private var takingDishPhoto = false
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
@@ -44,8 +46,16 @@ struct RecipeEditor: View {
 
                     section("The finished dish") {
                         HStack(spacing: 12) {
+                            Button {
+                                takingDishPhoto = true
+                            } label: {
+                                Text("Take a photo")
+                                    .font(.subheadline.bold()).foregroundStyle(.white)
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(Theme.pineFill, in: Capsule())
+                            }
                             PhotosPicker(selection: $dishItem, matching: .images) {
-                                Text(dishData != nil || (editing?.dishPhoto != nil && !removeDish) ? "Change dish photo" : "Add a photo of the dish")
+                                Text("Choose one")
                                     .font(.subheadline.bold()).foregroundStyle(Theme.pine)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
                                     .background(Theme.paper, in: Capsule())
@@ -57,6 +67,7 @@ struct RecipeEditor: View {
                             }
                         }
                         if dishData != nil {
+                            Toggle("Smart crop", isOn: $smartCrop).tint(Theme.pineFill)
                             Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
                             Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
                         }
@@ -143,6 +154,12 @@ struct RecipeEditor: View {
                         dishData = MediaTools.jpeg(data)
                         removeDish = false
                     }
+                }
+            }
+            .fullScreenCover(isPresented: $takingDishPhoto) {
+                DishCamera { data in
+                    takingDishPhoto = false
+                    if let data { dishData = MediaTools.jpeg(data) ?? data; removeDish = false }
                 }
             }
             .fullScreenCover(isPresented: $scanning) {
@@ -274,7 +291,7 @@ struct RecipeEditor: View {
                 do {
                     var dish = dishData
                     if let original = dishData {
-                        let fixed = await MediaTools.enhanceDish(original, betterLight: betterLight, plainBackground: plainBackground)
+                        let fixed = await MediaTools.enhanceDish(original, betterLight: betterLight, plainBackground: plainBackground, smartCrop: smartCrop)
                         dish = MediaTools.jpeg(fixed) ?? original
                     }
                     try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,

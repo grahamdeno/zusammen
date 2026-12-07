@@ -39,7 +39,8 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 - **Never delete, force-push, rename, archive or transfer** anything without Graham's go.
 - **Purchases and prices:** Graham approves each at Stage 3. Product IDs are permanent.
 - **Graham's own words never go in docs.** Read items back as epic, story or requirement; add only what he approves.
-- **Release scope is frozen** once planned. New ideas go to the next version.
+- **Release scope is frozen** once planned. New ideas go to the next version. Exception: 1.0 stays open for refinement and
+  clear enhancements (Graham, 2026-12-07).
 - **Work on a branch.** Claude opens PRs in the playbook's PR format and merges on Graham's merge go. Nobody reviews
   their own work.
 - **Never wait on builds or CI.** Start them, say what to expect, stop.
