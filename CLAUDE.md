@@ -22,7 +22,8 @@ Anything below uploads a build or changes something live. Check this list before
 |---|---|---|
 | Push to `testflight` | `.github/workflows/testflight.yml` archives and uploads a build to TestFlight (internal group "Family") | Test build only |
 | Running `testflight.yml` by hand with `dry_run` off | Same upload | Test build only |
-| Running `testflight.yml` with `icloud_environment` Development | Uploads a test build that uses the Development iCloud environment (for one-off schema setup; its data is separate from everyone's real families) | Test build only, and say so to Graham |
+| Running `testflight.yml` with `icloud_environment` Development | Uploads a test build; App Store packaging switches it back to Production, so this option doesn't reach Development | Test build only |
+| Running `devbuild.yml` by hand | Registers Graham's iPhone with Apple (if new) and builds an ad hoc app for it that uses iCloud's Development environment; kept as a one-day workflow artifact, installed from a Mac with Finder. Uploads nothing to TestFlight | Graham's go (device registration) |
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
 | Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
