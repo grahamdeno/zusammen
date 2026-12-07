@@ -93,8 +93,16 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 
 ### Possible future enhancements
 
+- Staples that build themselves: items the family checks off often become one-tap suggestions on the shopping list (only if testers ask).
+- Tap an item on the shopping list to move it to another section, remembered for next time (only if the automatic sections miss).
+
 - Brighten dark dish photos with a small on-device model (for example Zero-DCE, converted for the iPhone; license to check).
 - An optional "Sharpen" for soft or small photos with an on-device model (for example Real-ESRGAN; 15 to 65 MB).
+
+### Decision 2026-12-07: shopping list
+
+- No separate stores and no reordering of sections. The list keeps its automatic store sections in one order for
+  everyone. Shopping stays quick and shared; the cook and the recipes come first.
 
 ## Release scope
 
