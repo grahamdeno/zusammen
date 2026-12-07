@@ -85,7 +85,7 @@ struct ShoppingView: View {
                         .frame(minHeight: 44)
                     }
                     .padding(.horizontal, 16)
-                    .background(Color(UIColor(hex: 0x1A1220)), in: RoundedRectangle(cornerRadius: 14))
+                    .glassBar(tint: Color(UIColor(hex: 0x1A1220)))
                     .padding(16)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: lastChecked.id) {
@@ -123,6 +123,7 @@ struct ShoppingView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: item.checked ? "checkmark.circle.fill" : "circle")
                         .font(.title3).foregroundStyle(item.checked ? Theme.pine : Theme.muted.opacity(0.6))
+                        .contentTransition(.symbolEffect(.replace))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.text)
                             .foregroundStyle(item.checked ? Theme.muted : Theme.ink)

@@ -55,3 +55,47 @@ struct QuickAddLine: View {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 }
+
+/// Drag lines into a new order (or remove them), the way to-do apps arrange a list.
+struct ArrangeLinesSheet: View {
+    let title: String
+    @Binding var text: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var lines: [Line] = []
+
+    struct Line: Identifiable, Hashable {
+        let id = UUID()
+        var value: String
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach($lines) { $line in
+                        TextField("Line", text: $line.value, axis: .vertical)
+                            .font(.body)
+                    }
+                    .onMove { lines.move(fromOffsets: $0, toOffset: $1) }
+                    .onDelete { lines.remove(atOffsets: $0) }
+                } footer: {
+                    Text("Drag the handles to change the order. You can also fix a line's wording here.")
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .tickFeedback(lines.map(\.id))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        text = lines.map(\.value).map(\.trimmed).filter { !$0.isEmpty }.joined(separator: "\n")
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { lines = Rules.lines(from: text).map { Line(value: $0) } }
+        }
+    }
+}

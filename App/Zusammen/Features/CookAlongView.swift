@@ -65,6 +65,7 @@ struct CookAlongView: View {
             }
             }
             }
+            .tickFeedback(added)
             .safeAreaInset(edge: .top) {
                 if following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
                     TimelineView(.everyMinute) { context in
@@ -80,7 +81,7 @@ struct CookAlongView: View {
                                 .font(.caption).multilineTextAlignment(.trailing).foregroundStyle(.white.opacity(0.9))
                         }
                         .padding(.horizontal, 16).padding(.vertical, 10)
-                        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 14))
+                        .glassBar(tint: Theme.pineFill)
                         .padding(.horizontal, 16).padding(.top, 4)
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
@@ -154,9 +155,10 @@ struct CookAlongView: View {
                             if done { readied.remove(original) } else { readied.insert(original) }
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
                                     .font(.title3)
                                     .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                                    .contentTransition(.symbolEffect(.replace))
                                 (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
                                  + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
                                     .strikethrough(done, color: Theme.muted)
@@ -174,6 +176,7 @@ struct CookAlongView: View {
                 }
                 .padding(.horizontal, 16)
                 .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                .tickFeedback(readied)
                 Button("Start with step 1") { gettingReady = false }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
@@ -233,7 +236,7 @@ struct CookAlongView: View {
                             if done { added.remove(key) } else { added.insert(key) }
                         } label: {
                             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
                                     .font(.title3).foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
                                 (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
                                  + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
@@ -358,7 +361,7 @@ struct CookAlongView: View {
                         if done { added.remove(key) } else { added.insert(key) }
                     } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
                                 .font(.title3)
                                 .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
                             (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)

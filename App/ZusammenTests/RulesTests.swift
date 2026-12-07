@@ -63,4 +63,13 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.stepMinutes("Braise for 90 minutes"), 90)
         XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 5)
     }
+
+    func testMatchStepsFollowsRearrangedWording() {
+        // Swapped steps keep their own videos.
+        XCTAssertEqual(Rules.matchSteps(existing: ["A", "B", "C"], new: ["B", "A", "C"]), [1, 0, 2])
+        // An edited line keeps the step it replaced; an extra line is new.
+        XCTAssertEqual(Rules.matchSteps(existing: ["A", "B"], new: ["A", "B edited", "D"]), [0, 1, nil])
+        // A removed step frees nothing for unchanged lines.
+        XCTAssertEqual(Rules.matchSteps(existing: ["A", "B", "C"], new: ["A", "C"]), [0, 2])
+    }
 }

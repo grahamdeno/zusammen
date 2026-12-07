@@ -568,8 +568,9 @@ final class CloudStore: ObservableObject {
         }
         var records = [record]
         let existing = Rules.steps(steps, recipeID: recipe.id)
+        let matches = Rules.matchSteps(existing: existing.map(\.text), new: stepTexts)
         for (index, text) in stepTexts.enumerated() {
-            if index < existing.count, let stepRecord = cache[existing[index].id] {
+            if let match = matches[index], let stepRecord = cache[existing[match].id] {
                 stepRecord["text"] = text as CKRecordValue
                 stepRecord["position"] = Int64(index + 1) as CKRecordValue
                 records.append(stepRecord)
@@ -581,7 +582,8 @@ final class CloudStore: ObservableObject {
                 records.append(step)
             }
         }
-        let removed = existing.dropFirst(stepTexts.count).map(\.id)
+        let kept = Set(matches.compactMap { $0 })
+        let removed = existing.indices.filter { !kept.contains($0) }.map { existing[$0].id }
         let removedClips = clips.filter { removed.contains($0.stepID) }.map(\.id)
         try await save(records, deleting: removed + removedClips)
     }

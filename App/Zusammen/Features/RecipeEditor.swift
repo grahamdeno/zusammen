@@ -26,6 +26,8 @@ struct RecipeEditor: View {
     @State private var betterLight = true
     @State private var plainBackground = false
     @State private var smartCrop = true
+    @State private var arrangingIngredients = false
+    @State private var arrangingSteps = false
     @State private var takingDishPhoto = false
     @State private var scanning = false
     @State private var pages: [Data] = []
@@ -116,6 +118,10 @@ struct RecipeEditor: View {
                             ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
                         }
                         input("One ingredient per line", text: $ingredients, lines: 4...14)
+                        if Rules.lines(from: ingredients).count > 1 {
+                            Button("Arrange ingredients") { arrangingIngredients = true }
+                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                        }
                     }
 
                     section("Steps") {
@@ -123,6 +129,10 @@ struct RecipeEditor: View {
                             stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
                         }
                         input("One step per line", text: $stepsText, lines: 4...18)
+                        if Rules.lines(from: stepsText).count > 1 {
+                            Button("Arrange steps") { arrangingSteps = true }
+                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                        }
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -162,6 +172,8 @@ struct RecipeEditor: View {
                     }
                 }
             }
+            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: "Arrange ingredients", text: $ingredients) }
+            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: "Arrange steps", text: $stepsText) }
             .fullScreenCover(isPresented: $takingDishPhoto) {
                 DishCamera { data in
                     takingDishPhoto = false

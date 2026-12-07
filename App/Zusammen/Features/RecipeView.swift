@@ -35,6 +35,7 @@ struct RecipeView: View {
 
     var body: some View {
         content
+            .tickFeedback(checked)
             .task(id: live.cardPages.first ?? live.cardPhoto) {
                 if let card = live.cardPages.first ?? live.cardPhoto {
                     handwriting = await MediaTools.handwrittenTitle(card: card, recipeID: live.id)
@@ -298,7 +299,7 @@ struct RecipeView: View {
                         if done { checked.remove(key) } else { checked.insert(key) }
                     } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
                                 .font(.title3).foregroundStyle(done ? Theme.pine : Theme.line)
                             Text(item).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
                                 .strikethrough(done, color: Theme.muted)

@@ -82,9 +82,47 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(.white)
-            .background(color.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .shadow(color: color.opacity(0.25), radius: 10, y: 4)
+            .glassCapsule(tint: color, pressed: configuration.isPressed)
+            .pressFeel(configuration.isPressed)
+    }
+}
+
+extension View {
+    /// Liquid Glass tinted with the accent on iOS 26 and later; a solid capsule before that.
+    @ViewBuilder func glassCapsule(tint: Color, pressed: Bool) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(.regular.tint(tint).interactive(), in: Capsule())
+        } else {
+            self.background(tint.opacity(pressed ? 0.85 : 1), in: Capsule())
+                .shadow(color: tint.opacity(0.25), radius: 10, y: 4)
+        }
+    }
+
+    /// Liquid Glass for floating bars (undo, finish time) on iOS 26 and later; a solid rounded shape before that.
+    @ViewBuilder func glassBar(tint: Color, cornerRadius: CGFloat = 14) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(.regular.tint(tint), in: RoundedRectangle(cornerRadius: cornerRadius))
+        } else {
+            self.background(tint, in: RoundedRectangle(cornerRadius: cornerRadius))
+        }
+    }
+
+    /// A small springy press and a soft tap, so buttons feel like they respond. Reduce Motion keeps the tap only.
+    func pressFeel(_ pressed: Bool) -> some View { modifier(PressFeel(pressed: pressed)) }
+
+    /// A light tap whenever a checkmark or choice changes.
+    func tickFeedback<T: Equatable>(_ value: T) -> some View { sensoryFeedback(.selection, trigger: value) }
+}
+
+private struct PressFeel: ViewModifier {
+    let pressed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: pressed)
+            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pressed) { _, now in now }
     }
 }
 
@@ -96,7 +134,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.pine)
             .background(Theme.paper, in: Capsule())
             .overlay(Capsule().stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .pressFeel(configuration.isPressed)
     }
 }
 

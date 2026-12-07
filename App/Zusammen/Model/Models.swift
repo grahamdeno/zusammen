@@ -112,6 +112,24 @@ enum Rules {
         return "Other"
     }
 
+    /// Which existing step each edited line keeps, so its videos follow it. Unchanged wording wins first, even when the
+    /// steps were rearranged; changed lines then take the remaining steps in order; extra lines are new steps.
+    static func matchSteps(existing: [String], new: [String]) -> [Int?] {
+        var result = [Int?](repeating: nil, count: new.count)
+        var used = Set<Int>()
+        for (i, text) in new.enumerated() {
+            if let j = existing.indices.first(where: { !used.contains($0) && existing[$0] == text }) {
+                result[i] = j
+                used.insert(j)
+            }
+        }
+        var free = existing.indices.filter { !used.contains($0) }.makeIterator()
+        for i in new.indices where result[i] == nil {
+            if let j = free.next() { result[i] = j; used.insert(j) }
+        }
+        return result
+    }
+
     /// Minutes each step is likely to take: the time written in it, or a few minutes for hands-on steps.
     static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 5 }
 
