@@ -39,6 +39,31 @@ enum MediaTools {
         return lines
     }
 
+    /// The recipe's title as the cook wrote it: the top line of the scanned card, cropped. Cached next to the card.
+    static func handwrittenTitle(card: URL, recipeID: String) async -> UIImage? {
+        let cached = card.deletingLastPathComponent().appendingPathComponent(recipeID + "-title.png")
+        if let image = UIImage(contentsOfFile: cached.path) { return image }
+        return await Task.detached(priority: .utility) { () -> UIImage? in
+            guard let original = UIImage(contentsOfFile: card.path) else { return nil }
+            let upright = UIGraphicsImageRenderer(size: original.size).image { _ in original.draw(at: .zero) }
+            guard let cg = upright.cgImage else { return nil }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            try? VNImageRequestHandler(cgImage: cg).perform([request])
+            // The highest line that's reasonably wide is almost always the title.
+            guard let top = (request.results ?? [])
+                .filter({ $0.boundingBox.width > 0.18 && ($0.topCandidates(1).first?.confidence ?? 0) > 0.3 })
+                .max(by: { $0.boundingBox.maxY < $1.boundingBox.maxY }) else { return nil }
+            let w = CGFloat(cg.width), h = CGFloat(cg.height), box = top.boundingBox
+            var rect = CGRect(x: box.minX * w, y: (1 - box.maxY) * h, width: box.width * w, height: box.height * h)
+            rect = rect.insetBy(dx: -rect.height * 0.4, dy: -rect.height * 0.35).intersection(CGRect(x: 0, y: 0, width: w, height: h))
+            guard let crop = cg.cropping(to: rect.integral) else { return nil }
+            let image = UIImage(cgImage: crop)
+            try? image.pngData()?.write(to: cached)
+            return image
+        }.value
+    }
+
     static func readCard(_ data: Data) async -> [String] {
         await Task.detached(priority: .userInitiated) { () -> [String] in
             guard let image = UIImage(data: data)?.cgImage else { return [] }

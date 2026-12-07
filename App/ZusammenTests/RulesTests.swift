@@ -49,4 +49,18 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.fileName("../Oma's/Recipes"), "OmasRecipes")
         XCTAssertEqual(Rules.fileName("  /:  "), "Family cookbook")
     }
+
+    func testAisles() {
+        XCTAssertEqual(Rules.aisle(for: "eggs"), "Dairy and eggs")
+        XCTAssertEqual(Rules.aisle(for: "beef, thin"), "Meat and fish")
+        XCTAssertEqual(Rules.aisle(for: "onions"), "Produce")
+        XCTAssertEqual(Rules.aisle(for: "mustard"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "salt"), "Spices")
+        XCTAssertEqual(Rules.aisle(for: "flowers for the table"), "Other")
+    }
+
+    func testStepMinutes() {
+        XCTAssertEqual(Rules.stepMinutes("Braise for 90 minutes"), 90)
+        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 5)
+    }
 }

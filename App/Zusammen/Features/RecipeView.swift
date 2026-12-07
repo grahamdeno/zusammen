@@ -3,6 +3,12 @@ import UIKit
 
 /// A recipe, laid out like a good cookbook page: big picture, the people behind it, ingredients you can tick off,
 /// and steps that show who has explained them on video.
+/// One recipe in a family tree of versions, and how far it is from the original.
+struct VersionNode: Hashable {
+    let recipe: Recipe
+    let depth: Int
+}
+
 struct RecipeView: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +22,7 @@ struct RecipeView: View {
     @State private var checked: Set<String> = []
     @State private var message: String?
     @State private var planning = false
+    @State private var handwriting: UIImage?
     @ObservedObject private var shopping = ShoppingList.shared
     @ObservedObject private var servings = Servings.shared
     @State private var copying = false
@@ -27,19 +34,101 @@ struct RecipeView: View {
     private var isMine: Bool { live.cookID == store.myID }
 
     var body: some View {
+        content
+            .task(id: live.cardPages.first ?? live.cardPhoto) {
+                if let card = live.cardPages.first ?? live.cardPhoto {
+                    handwriting = await MediaTools.handwrittenTitle(card: card, recipeID: live.id)
+                }
+            }
+    }
+
+    /// Every version of this recipe in the family: the original at the top, adaptations indented under what they came from.
+    @ViewBuilder private var versionsSection: some View {
+        let root = rootRecipe(of: live)
+        let tree = flatten(root, depth: 0)
+        if tree.count > 1 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Versions in the family").font(.heading(20)).foregroundStyle(Theme.ink)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(tree, id: \.recipe.id) { node in
+                        let here = node.recipe.id == live.id
+                        Group {
+                            if here {
+                                versionRow(node, here: true)
+                            } else {
+                                NavigationLink(value: node.recipe) { versionRow(node, here: false) }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+    }
+
+    private func versionRow(_ node: VersionNode, here: Bool) -> some View {
+        HStack(spacing: 10) {
+            Circle()
+                .strokeBorder(Theme.pine, lineWidth: 2)
+                .background(Circle().fill(node.depth == 0 ? Theme.pine : Color.clear))
+                .frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(node.depth == 0 ? "\(node.recipe.cookName)'s original" : "\(node.recipe.cookName)'s version")
+                    .font(.subheadline.bold()).foregroundStyle(Theme.ink)
+                Text(here ? "You're here" : node.recipe.title).font(.caption).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, CGFloat(min(node.depth, 4)) * 18)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
+    }
+
+    private func rootRecipe(of recipe: Recipe) -> Recipe {
+        var current = recipe
+        var seen: Set<String> = [recipe.id]
+        while let parent = store.recipes.first(where: { $0.id == current.adaptedFrom }), !seen.contains(parent.id) {
+            seen.insert(parent.id)
+            current = parent
+        }
+        return current
+    }
+
+    private func flatten(_ recipe: Recipe, depth: Int) -> [VersionNode] {
+        guard depth < 8 else { return [] }
+        let children = store.recipes.filter { $0.adaptedFrom == recipe.id && $0.id != recipe.id }.sorted { $0.created < $1.created }
+        return [VersionNode(recipe: recipe, depth: depth)] + children.flatMap { flatten($0, depth: depth + 1) }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 hero
                 VStack(alignment: .leading, spacing: 28) {
+                    if let handwriting {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Image(uiImage: handwriting)
+                                .resizable().scaledToFit()
+                                .frame(maxHeight: 90)
+                                .padding(10)
+                                .background(Color(UIColor(hex: 0xFBF8F0)), in: RoundedRectangle(cornerRadius: 4))
+                                .rotationEffect(.degrees(-1))
+                                .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+                                .accessibilityLabel("\(live.title), in \(live.cookName)'s handwriting")
+                            Text("In \(live.cookName)'s handwriting, from the card").font(.caption).foregroundStyle(Theme.muted)
+                        }
+                    }
                     if !live.story.isEmpty {
                         Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
                     }
-                    if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }) {
+                    if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
                         NavigationLink(value: original) {
                             Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         }
                     }
                     voices
+                    versionsSection
                     if let card = live.cardPages.first ?? live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
                         Button("See the original card") { showCard = true }
                             .buttonStyle(SecondaryButtonStyle())

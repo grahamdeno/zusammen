@@ -65,6 +65,28 @@ struct CookAlongView: View {
             }
             }
             }
+            .safeAreaInset(edge: .top) {
+                if following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
+                    TimelineView(.everyMinute) { context in
+                        let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
+                        let ready = context.date.addingTimeInterval(TimeInterval(left * 60))
+                        HStack {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Ready at").font(.caption).foregroundStyle(.white.opacity(0.85))
+                                Text(ready, style: .time).font(.heading(24)).foregroundStyle(.white)
+                            }
+                            Spacer()
+                            Text("Step \(current + 1) of \(steps.count)\nabout \(left) min to go")
+                                .font(.caption).multilineTextAlignment(.trailing).foregroundStyle(.white.opacity(0.9))
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 14))
+                        .padding(.horizontal, 16).padding(.top, 4)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
+                    }
+                }
+            }
             .background(Theme.cream)
             .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)

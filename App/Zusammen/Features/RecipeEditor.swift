@@ -112,10 +112,16 @@ struct RecipeEditor: View {
                     }
 
                     section("Ingredients") {
+                        QuickAddLine(placeholder: "Add one, like 2 tbsp mustard, sharp", parsesIngredients: true) { lines in
+                            ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
+                        }
                         input("One ingredient per line", text: $ingredients, lines: 4...14)
                     }
 
                     section("Steps") {
+                        QuickAddLine(placeholder: "Add the next step") { lines in
+                            stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
+                        }
                         input("One step per line", text: $stepsText, lines: 4...18)
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
