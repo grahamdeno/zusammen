@@ -93,6 +93,46 @@ enum FoodCategory: String, CaseIterable, Identifiable {
 
 /// Plain rules the views use. Kept free of CloudKit so they can be unit tested.
 enum Rules {
+    /// The store section an item belongs to, so the list reads in the order you walk the store.
+    static let aisles = ["Produce", "Meat and fish", "Dairy and eggs", "Bakery", "Pantry", "Spices", "Frozen", "Drinks", "Other"]
+
+    static func aisle(for name: String) -> String {
+        let n = " " + name.lowercased() + " "
+        let map: [(String, [String])] = [
+            ("Dairy and eggs", ["milk", "cream", "butter", "cheese", "yogurt", "yoghurt", "egg", "quark", "sour cream", "buttermilk"]),
+            ("Spices", ["salt", "pepper", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
+            ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak"]),
+            ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
+            ("Bakery", ["bread", "roll", "bun", "tortilla", "baguette", "pretzel"]),
+            ("Frozen", ["frozen", "ice cream", "peas"]),
+            ("Drinks", ["wine", "beer", "juice", "coffee", "tea", "soda", "water"]),
+            ("Pantry", ["flour", "sugar", "oil", "vinegar", "mustard", "rice", "pasta", "noodle", "stock", "broth", "baking", "yeast", "honey", "jam", "oat", "breadcrumb", "can ", "tin", "bean", "lentil", "sauce", "ketchup", "chocolate", "cocoa", "nut", "raisin", "corn"]),
+        ]
+        for (aisle, words) in map where words.contains(where: { n.contains($0) }) { return aisle }
+        return "Other"
+    }
+
+    /// Which existing step each edited line keeps, so its videos follow it. Unchanged wording wins first, even when the
+    /// steps were rearranged; changed lines then take the remaining steps in order; extra lines are new steps.
+    static func matchSteps(existing: [String], new: [String]) -> [Int?] {
+        var result = [Int?](repeating: nil, count: new.count)
+        var used = Set<Int>()
+        for (i, text) in new.enumerated() {
+            if let j = existing.indices.first(where: { !used.contains($0) && existing[$0] == text }) {
+                result[i] = j
+                used.insert(j)
+            }
+        }
+        var free = existing.indices.filter { !used.contains($0) }.makeIterator()
+        for i in new.indices where result[i] == nil {
+            if let j = free.next() { result[i] = j; used.insert(j) }
+        }
+        return result
+    }
+
+    /// Minutes each step is likely to take: the time written in it, or a few minutes for hands-on steps.
+    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 5 }
+
     /// A safe file name from a title: letters, numbers and spaces only, never empty.
     static func fileName(_ title: String) -> String {
         let kept = title.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " }

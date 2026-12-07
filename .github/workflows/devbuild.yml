@@ -1,0 +1,159 @@
+name: devbuild
+# One-off: a build for Graham's own iPhone that talks to iCloud's Development environment, installed from a Mac with
+# Finder (not TestFlight, which always switches builds to Production). Used once to make CloudKit create the
+# `cloudkit.share` record type in Development so it can be deployed. Uploads nothing to Apple or TestFlight; the app
+# file is kept as a workflow artifact for one day. Registering the device with Apple needs Graham's go.
+on:
+  workflow_dispatch:
+    inputs:
+      udid:
+        description: "The iPhone's identifier, from Finder (click the line under the phone's name until it shows)"
+        required: true
+        type: string
+      device_name:
+        description: "A name for the device in the Apple Developer account"
+        required: true
+        default: "Graham's iPhone"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Privacy guard
+        run: python3 -I scripts/privacy_guard.py check
+
+      - name: Select the newest Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Tools
+        run: |
+          brew install xcodegen
+          python3 -m pip install --quiet --break-system-packages pyjwt cryptography
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Write API key
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey.p8"
+
+      - name: Register the iPhone with Apple (skipped if already registered)
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          UDID: ${{ inputs.udid }}
+          DEVICE_NAME: ${{ inputs.device_name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time, urllib.request, urllib.error, jwt
+          key = open(os.path.join(os.environ["RUNNER_TEMP"], "keys", "AuthKey.p8")).read()
+          token = jwt.encode({"iss": os.environ["ISSUER"], "iat": int(time.time()), "exp": int(time.time()) + 600,
+                              "aud": "appstoreconnect-v1"}, key, algorithm="ES256", headers={"kid": os.environ["KEY_ID"]})
+          udid = os.environ["UDID"].strip()
+          def call(method, path, body=None):
+              req = urllib.request.Request("https://api.appstoreconnect.apple.com/v1/" + path, method=method,
+                                           data=json.dumps(body).encode() if body else None,
+                                           headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r)
+          found = call("GET", "devices?filter[udid]=" + udid)["data"]
+          if found:
+              print("Device already registered:", found[0]["attributes"]["name"])
+          else:
+              try:
+                  call("POST", "devices", {"data": {"type": "devices", "attributes": {
+                      "name": os.environ["DEVICE_NAME"], "udid": udid, "platform": "IOS"}}})
+                  print("Registered the device.")
+              except urllib.error.HTTPError as e:
+                  print("::error::Apple refused the device:", e.read().decode()[:400]); raise SystemExit(1)
+          PY
+
+      - name: Archive
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project Zusammen.xcodeproj -scheme Zusammen \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Zusammen.xcarchive" \
+            CURRENT_PROJECT_VERSION=$((5000 + ${{ github.run_number }})) \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" 2>&1 | tail -n 30
+
+      - name: Sign the archive ad hoc, Development environment
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/dev.entitlements" <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>application-identifier</key><string>${TEAM}.com.grahamdeno.zusammen</string>
+            <key>com.apple.developer.team-identifier</key><string>${TEAM}</string>
+            <key>aps-environment</key><string>development</string>
+            <key>com.apple.developer.icloud-container-identifiers</key><array><string>iCloud.com.grahamdeno.zusammen</string></array>
+            <key>com.apple.developer.icloud-services</key><array><string>CloudKit</string></array>
+            <key>com.apple.developer.icloud-container-environment</key><string>Development</string>
+          </dict></plist>
+          P
+          APP="$RUNNER_TEMP/Zusammen.xcarchive/Products/Applications/Zusammen.app"
+          find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/dev.entitlements" --generate-entitlement-der "$APP"
+
+      - name: Export for the registered iPhone (ad hoc, Development iCloud)
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/export.plist" <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>release-testing</string>
+            <key>teamID</key><string>${TEAM}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>iCloudContainerEnvironment</key><string>Development</string>
+          </dict></plist>
+          P
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Zusammen.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER" 2>&1 | tail -n 40
+          codesign -d --entitlements :- "$RUNNER_TEMP/export/Zusammen.ipa" 2>/dev/null | grep -A1 environment || true
+          unzip -q -o "$RUNNER_TEMP/export/Zusammen.ipa" -d "$RUNNER_TEMP/check"
+          codesign -d --entitlements :- "$RUNNER_TEMP/check/Payload/Zusammen.app" 2>&1 | grep -A1 "icloud-container-environment" || true
+
+      - name: Keep the app file for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zusammen-Development
+          path: ${{ runner.temp }}/export/Zusammen.ipa
+          retention-days: 1
+
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

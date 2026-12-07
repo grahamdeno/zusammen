@@ -22,6 +22,8 @@ Anything below uploads a build or changes something live. Check this list before
 |---|---|---|
 | Push to `testflight` | `.github/workflows/testflight.yml` archives and uploads a build to TestFlight (internal group "Family") | Test build only |
 | Running `testflight.yml` by hand with `dry_run` off | Same upload | Test build only |
+| Running `testflight.yml` with `icloud_environment` Development | Uploads a test build; App Store packaging switches it back to Production, so this option doesn't reach Development | Test build only |
+| Running `devbuild.yml` by hand | Registers Graham's iPhone with Apple (if new) and builds an ad hoc app for it that uses iCloud's Development environment; kept as a one-day workflow artifact, installed from a Mac with Finder. Uploads nothing to TestFlight | Graham's go (device registration) |
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
 | Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
@@ -38,7 +40,8 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 - **Never delete, force-push, rename, archive or transfer** anything without Graham's go.
 - **Purchases and prices:** Graham approves each at Stage 3. Product IDs are permanent.
 - **Graham's own words never go in docs.** Read items back as epic, story or requirement; add only what he approves.
-- **Release scope is frozen** once planned. New ideas go to the next version.
+- **Release scope is frozen** once planned. New ideas go to the next version. Exception: 1.0 stays open for refinement and
+  clear enhancements (Graham, 2026-12-07).
 - **Work on a branch.** Claude opens PRs in the playbook's PR format and merges on Graham's merge go. Nobody reviews
   their own work.
 - **Never wait on builds or CI.** Start them, say what to expect, stop.

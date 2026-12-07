@@ -39,6 +39,31 @@ enum MediaTools {
         return lines
     }
 
+    /// The recipe's title as the cook wrote it: the top line of the scanned card, cropped. Cached next to the card.
+    static func handwrittenTitle(card: URL, recipeID: String) async -> UIImage? {
+        let cached = card.deletingLastPathComponent().appendingPathComponent(recipeID + "-title.png")
+        if let image = UIImage(contentsOfFile: cached.path) { return image }
+        return await Task.detached(priority: .utility) { () -> UIImage? in
+            guard let original = UIImage(contentsOfFile: card.path) else { return nil }
+            let upright = UIGraphicsImageRenderer(size: original.size).image { _ in original.draw(at: .zero) }
+            guard let cg = upright.cgImage else { return nil }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            try? VNImageRequestHandler(cgImage: cg).perform([request])
+            // The highest line that's reasonably wide is almost always the title.
+            guard let top = (request.results ?? [])
+                .filter({ $0.boundingBox.width > 0.18 && ($0.topCandidates(1).first?.confidence ?? 0) > 0.3 })
+                .max(by: { $0.boundingBox.maxY < $1.boundingBox.maxY }) else { return nil }
+            let w = CGFloat(cg.width), h = CGFloat(cg.height), box = top.boundingBox
+            var rect = CGRect(x: box.minX * w, y: (1 - box.maxY) * h, width: box.width * w, height: box.height * h)
+            rect = rect.insetBy(dx: -rect.height * 0.4, dy: -rect.height * 0.35).intersection(CGRect(x: 0, y: 0, width: w, height: h))
+            guard let crop = cg.cropping(to: rect.integral) else { return nil }
+            let image = UIImage(cgImage: crop)
+            try? image.pngData()?.write(to: cached)
+            return image
+        }.value
+    }
+
     static func readCard(_ data: Data) async -> [String] {
         await Task.detached(priority: .userInitiated) { () -> [String] in
             guard let image = UIImage(data: data)?.cgImage else { return [] }
@@ -80,11 +105,31 @@ enum MediaTools {
 
     /// Makes a dish photo look its best, on this iPhone: Apple's automatic light and color fixes, and optionally the
     /// dish lifted onto a plain warm-white background. Returns the original if anything fails.
-    static func enhanceDish(_ data: Data, betterLight: Bool, plainBackground: Bool) async -> Data {
+    static func enhanceDish(_ data: Data, betterLight: Bool, plainBackground: Bool, smartCrop: Bool = false) async -> Data {
         await Task.detached(priority: .userInitiated) {
-            guard betterLight || plainBackground, let source = CIImage(data: data, options: [.applyOrientationProperty: true])
+            guard betterLight || plainBackground || smartCrop,
+                  let source = CIImage(data: data, options: [.applyOrientationProperty: true])
             else { return data }
             var image = source
+            if smartCrop {
+                // Apple's on-device saliency finds what the eye goes to (the dish); keep it with a margin.
+                let request = VNGenerateObjectnessBasedSaliencyImageRequest()
+                let handler = VNImageRequestHandler(ciImage: image)
+                if (try? handler.perform([request])) != nil,
+                   let boxes = request.results?.first?.salientObjects?.map(\.boundingBox), !boxes.isEmpty {
+                    let union = boxes.dropFirst().reduce(boxes[0]) { $0.union($1) }
+                    let extent = image.extent
+                    var crop = CGRect(x: extent.minX + union.minX * extent.width, y: extent.minY + union.minY * extent.height,
+                                      width: union.width * extent.width, height: union.height * extent.height)
+                    crop = crop.insetBy(dx: -crop.width * 0.15, dy: -crop.height * 0.15).intersection(extent)
+                    // Only crop when it really tightens the frame and keeps a usable size.
+                    if crop.width < extent.width * 0.92 || crop.height < extent.height * 0.92,
+                       crop.width > extent.width * 0.3, crop.height > extent.height * 0.3 {
+                        image = image.cropped(to: crop)
+                            .transformed(by: CGAffineTransform(translationX: -crop.minX, y: -crop.minY))
+                    }
+                }
+            }
             if betterLight {
                 for filter in image.autoAdjustmentFilters(options: [.redEye: false]) {
                     filter.setValue(image, forKey: kCIInputImageKey)

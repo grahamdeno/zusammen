@@ -174,5 +174,7 @@ struct ServingsPicker: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
+        .tickFeedback(servings.factor(recipeID))
+        .animation(.snappy(duration: 0.2), value: servings.factor(recipeID))
     }
 }

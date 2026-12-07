@@ -25,6 +25,10 @@ struct RecipeEditor: View {
     @State private var removeDish = false
     @State private var betterLight = true
     @State private var plainBackground = false
+    @State private var smartCrop = true
+    @State private var arrangingIngredients = false
+    @State private var arrangingSteps = false
+    @State private var takingDishPhoto = false
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
@@ -44,8 +48,16 @@ struct RecipeEditor: View {
 
                     section("The finished dish") {
                         HStack(spacing: 12) {
+                            Button {
+                                takingDishPhoto = true
+                            } label: {
+                                Text("Take a photo")
+                                    .font(.subheadline.bold()).foregroundStyle(.white)
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(Theme.pineFill, in: Capsule())
+                            }
                             PhotosPicker(selection: $dishItem, matching: .images) {
-                                Text(dishData != nil || (editing?.dishPhoto != nil && !removeDish) ? "Change dish photo" : "Add a photo of the dish")
+                                Text("Choose one")
                                     .font(.subheadline.bold()).foregroundStyle(Theme.pine)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
                                     .background(Theme.paper, in: Capsule())
@@ -57,6 +69,7 @@ struct RecipeEditor: View {
                             }
                         }
                         if dishData != nil {
+                            Toggle("Smart crop", isOn: $smartCrop).tint(Theme.pineFill)
                             Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
                             Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
                         }
@@ -101,11 +114,25 @@ struct RecipeEditor: View {
                     }
 
                     section("Ingredients") {
+                        QuickAddLine(placeholder: "Add one, like 2 tbsp mustard, sharp", parsesIngredients: true) { lines in
+                            ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
+                        }
                         input("One ingredient per line", text: $ingredients, lines: 4...14)
+                        if Rules.lines(from: ingredients).count > 1 {
+                            Button("Arrange ingredients") { arrangingIngredients = true }
+                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                        }
                     }
 
                     section("Steps") {
+                        QuickAddLine(placeholder: "Add the next step") { lines in
+                            stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
+                        }
                         input("One step per line", text: $stepsText, lines: 4...18)
+                        if Rules.lines(from: stepsText).count > 1 {
+                            Button("Arrange steps") { arrangingSteps = true }
+                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                        }
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -143,6 +170,14 @@ struct RecipeEditor: View {
                         dishData = MediaTools.jpeg(data)
                         removeDish = false
                     }
+                }
+            }
+            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: "Arrange ingredients", text: $ingredients) }
+            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: "Arrange steps", text: $stepsText) }
+            .fullScreenCover(isPresented: $takingDishPhoto) {
+                DishCamera { data in
+                    takingDishPhoto = false
+                    if let data { dishData = MediaTools.jpeg(data) ?? data; removeDish = false }
                 }
             }
             .fullScreenCover(isPresented: $scanning) {
@@ -274,7 +309,7 @@ struct RecipeEditor: View {
                 do {
                     var dish = dishData
                     if let original = dishData {
-                        let fixed = await MediaTools.enhanceDish(original, betterLight: betterLight, plainBackground: plainBackground)
+                        let fixed = await MediaTools.enhanceDish(original, betterLight: betterLight, plainBackground: plainBackground, smartCrop: smartCrop)
                         dish = MediaTools.jpeg(fixed) ?? original
                     }
                     try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,
