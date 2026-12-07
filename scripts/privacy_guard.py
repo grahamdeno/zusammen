@@ -46,7 +46,9 @@ def scan(text, filename=""):
 
 def check(root):
     failures = 0
-    for path in sorted((root / "App" / "Zusammen").rglob("*.swift")):
+    # The app, its Live Activity extension and the code they share (tests excluded).
+    app_code = [p for folder in ("Zusammen", "ZusammenWidgets", "Shared") for p in (root / "App" / folder).rglob("*.swift")]
+    for path in sorted(app_code):
         for line, why in scan(path.read_text(encoding="utf-8"), path.name):
             print(f"::error file={path},line={line}::{why} is not allowed in Zusammen: family data goes only to the family's iCloud")
             failures += 1

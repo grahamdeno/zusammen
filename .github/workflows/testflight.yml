@@ -93,6 +93,18 @@ jobs:
           P
           APP="$RUNNER_TEMP/Zusammen.xcarchive/Products/Applications/Zusammen.app"
           find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" \) -print -exec codesign --force --sign - {} \;
+          # The Live Activity extension (com.grahamdeno.zusammen.Widgets, approved by Graham 2026-12-07).
+          cat > "$RUNNER_TEMP/widgets.entitlements" <<P
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>application-identifier</key><string>${TEAM}.com.grahamdeno.zusammen.Widgets</string>
+            <key>com.apple.developer.team-identifier</key><string>${TEAM}</string>
+          </dict></plist>
+          P
+          for EXT in "$APP"/PlugIns/*.appex; do
+            [ -d "$EXT" ] && codesign --force --sign - --entitlements "$RUNNER_TEMP/widgets.entitlements" --generate-entitlement-der "$EXT"
+          done
           codesign --force --sign - --entitlements "$RUNNER_TEMP/dist.entitlements" --generate-entitlement-der "$APP"
 
       - name: Export and upload

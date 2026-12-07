@@ -122,15 +122,21 @@ struct CookAlongView: View {
                 current = Rules.clampStep(following.step - 1, count: steps.count)
             } else {
                 Task { sessionID = await store.startCooking(recipe) }
+                CookingLive.start(title: recipe.title, state: liveState)
             }
         }
         .onDisappear {
             handsFree.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
+            CookingLive.end()
         }
         .onChange(of: current) { _, index in
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: index + 1) } }
+            if following == nil { CookingLive.update(liveState) }
+        }
+        .onChange(of: timerEnd) { _, _ in
+            if following == nil { CookingLive.update(liveState) }
         }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
@@ -416,6 +422,14 @@ struct CookAlongView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .background(Theme.cream)
+    }
+
+    /// What the lock screen shows: this step, its timer, and when dinner should be ready.
+    private var liveState: CookingAttributes.ContentState {
+        let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
+        return .init(step: current + 1, total: max(steps.count, 1),
+                     stepText: steps.indices.contains(current) ? steps[current].text : recipe.title,
+                     timerEnd: timerEnd, readyAt: Date().addingTimeInterval(TimeInterval(left * 60)))
     }
 
     private func startTimer(minutes: Int, step: Step) {
