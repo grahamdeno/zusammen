@@ -673,7 +673,7 @@ struct NewFamilySheet: View {
             TextField("For example, The Hale Family", text: $name)
                 .padding(16)
                 .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
-            if let error { Text(error).foregroundStyle(Theme.hearth) }
+            if let error { Text(error).font(.footnote).foregroundStyle(Theme.hearth).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
             Spacer()
             Button {
                 Task {
