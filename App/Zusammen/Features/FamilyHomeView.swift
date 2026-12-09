@@ -13,7 +13,7 @@ struct FamilyHomeView: View {
     @AppStorage("simpleMode") private var simpleMode = false
     @State private var query = ""
     @State private var path = NavigationPath()
-    @State private var startingFamily = false
+    @State private var showingFamilies = false
     @State private var showingList = false
     @State private var following: CookSession?
     @ObservedObject private var shopping = ShoppingList.shared
@@ -57,6 +57,11 @@ struct FamilyHomeView: View {
                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
                     }
+                    if query.isEmpty, !simpleMode {
+                        GettingStartedCard(addRecipe: { addingRecipe = true },
+                                           invite: { Task { await invite() } },
+                                           ask: { path.append($0) })
+                    }
                     searchField
                     if query.isEmpty, !waiting.isEmpty { questionsCard }
                     ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
@@ -99,9 +104,9 @@ struct FamilyHomeView: View {
                     .padding(.bottom, 6)
             }
             .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil) }
-            .sheet(isPresented: $showingProfile) { ProfileSheet() }
+            .sheet(isPresented: $showingProfile) { SettingsSheet() }
+            .sheet(isPresented: $showingFamilies) { FamiliesSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
-            .sheet(isPresented: $startingFamily) { NewFamilySheet() }
             .sheet(isPresented: $showingList) { ShoppingView() }
             .fullScreenCover(item: $following) { session in
                 if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
@@ -113,43 +118,14 @@ struct FamilyHomeView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
-                Menu {
-                    ForEach(store.families) { family in
-                        Button {
-                            Task { await store.switchTo(family) }
-                        } label: {
-                            if family.id == store.currentFamilyID {
-                                Label(store.title(of: family), systemImage: "checkmark")
-                            } else {
-                                Text(store.title(of: family))
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Rename this family") { showingProfile = true }
-                    Button("Start another family") { startingFamily = true }
-                    Text("To join another family, open the invite link they send you.")
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(store.familyTitle)
-                            .font(.display(34))
-                            .foregroundStyle(Theme.pine)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.down")
-                            .font(.headline.bold())
-                            .foregroundStyle(Theme.pine.opacity(0.7))
-                    }
-                }
-                .accessibilityLabel("\(store.familyTitle). Switch family")
+                FamilyButton { showingFamilies = true }
                 Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
             }
-            Spacer()
             Button { showingList = true } label: {
                 ZStack(alignment: .topTrailing) {
-                    Circle().fill(Theme.paper).frame(width: 46, height: 46)
+                    Circle().fill(Theme.paper).frame(width: 44, height: 44)
                         .overlay(Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine))
                         .overlay(Circle().stroke(Theme.line))
                     let open = shopping.items.filter { !$0.checked }.count
@@ -159,14 +135,27 @@ struct FamilyHomeView: View {
                             .background(Theme.pineFill, in: Capsule())
                     }
                 }
+                .contentShape(Circle())
             }
             .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
             Button { showingProfile = true } label: {
-                Avatar(name: store.displayName.isEmpty ? "?" : store.displayName, userID: store.myID, size: 46)
+                Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    .padding(.horizontal, 14).frame(minHeight: 44)
+                    .background(Theme.paper, in: Capsule())
+                    .overlay(Capsule().stroke(Theme.line))
+                    .contentShape(Capsule())
             }
-            .accessibilityLabel("Your profile and family settings")
+            .accessibilityLabel("Settings: you and the app")
         }
         .padding(.top, 12)
+    }
+
+    private func invite() async {
+        if let share = try? await store.familyShare() {
+            SharingPresenter.present(share: share, container: store.container)
+        } else {
+            showingFamilies = true
+        }
     }
 
     private var searchField: some View {
@@ -393,12 +382,11 @@ struct NameSheet: View {
     }
 }
 
-/// Your name, the family's name, and who's in the family.
-struct ProfileSheet: View {
+/// You and the app: your photo and name, how the app looks, privacy, and deleting what you added.
+struct SettingsSheet: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var family = ""
     @State private var saving = false
     @State private var error: String?
     @State private var takingPhoto = false
@@ -409,11 +397,7 @@ struct ProfileSheet: View {
     @State private var confirmDelete = false
     @State private var closeMine = false
     @State private var deleting = false
-    @State private var cookbook: URL?
     @State private var iconName = UIApplication.shared.alternateIconName ?? ""
-    @State private var cookbookStyle = Cookbook.Style.modern
-    @State private var cookbookPhotos = true
-    @State private var cookbookStories = true
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
     @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
     @AppStorage("simpleMode") private var simpleMode = false
@@ -442,17 +426,6 @@ struct ProfileSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     field("Your name", text: $name, hint: "Shown on every recipe and video you share.")
-                    if store.isOwner {
-                        field("Family name", text: $family, hint: "You started this family, so you can rename it.")
-                    } else {
-                        field("What you call this family", text: $family,
-                              hint: "Only on your iPhone. \(store.familyName.isEmpty ? "The founder" : "\"" + store.familyName + "\"") is the name everyone else sees.")
-                    }
-                    Button(store.isOwner ? "Invite or manage family" : "See who's in the family") {
-                        Task { await openSharing() }
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Appearance").font(.heading(18)).foregroundStyle(Theme.ink)
                         Picker("Appearance", selection: $appearance) {
@@ -489,33 +462,6 @@ struct ProfileSheet: View {
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("A printed cookbook").font(.heading(18)).foregroundStyle(Theme.ink)
-                        Text("Makes a PDF of this family's recipes on your iPhone, ready to print or keep. You choose where it goes.")
-                            .font(.callout).foregroundStyle(Theme.muted)
-                        Picker("Style", selection: $cookbookStyle) {
-                            ForEach(Cookbook.Style.allCases) { Text($0.label).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
-                        .onChange(of: cookbookStyle) { cookbook = nil }
-                        Toggle("Photos", isOn: $cookbookPhotos).tint(Theme.pineFill).onChange(of: cookbookPhotos) { cookbook = nil }
-                        Toggle("Stories", isOn: $cookbookStories).tint(Theme.pineFill).onChange(of: cookbookStories) { cookbook = nil }
-                        if let cookbook {
-                            ShareLink(item: cookbook) { Text("Share or print the cookbook") }
-                                .buttonStyle(SecondaryButtonStyle())
-                        } else {
-                            Button("Make the cookbook") {
-                                cookbook = Cookbook.make(title: store.familyTitle, recipes: store.recipes.sorted { $0.title < $1.title },
-                                                         steps: store.steps, style: cookbookStyle,
-                                                         photos: cookbookPhotos, stories: cookbookStories)
-                            }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .disabled(store.recipes.isEmpty)
-                        }
-                    }
-                    .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
                         Text("Your family's recipes and videos live in iCloud and are shared only with the people in this family. Zusammen has no servers, ads or tracking. Importing a recipe opens only the web page you paste.")
@@ -538,7 +484,7 @@ struct ProfileSheet: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Delete everything").font(.heading(18)).foregroundStyle(Theme.hearth)
+                        Text("Delete everything I've added").font(.heading(18)).foregroundStyle(Theme.hearth)
                         Text("Removes every recipe, photo, question and video you've added, in every family, and takes you out of the families you joined.")
                             .font(.callout).foregroundStyle(Theme.muted)
                         if store.families.contains(where: \.isOwner) {
@@ -553,15 +499,17 @@ struct ProfileSheet: View {
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
-                    if let error { Text(error).foregroundStyle(Theme.hearth) }
+                    Text("Family things (name, people, inviting, the cookbook, leaving or deleting) are under the family's name on home.")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(20)
             }
             .background(Theme.cream)
-            .navigationTitle("You and your family")
+            .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
                         Button("Save") { Task { await save() } }
@@ -570,7 +518,6 @@ struct ProfileSheet: View {
             }
             .onAppear {
                 name = store.displayName
-                family = store.familyTitle
             }
             .alert("Couldn't save", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -629,30 +576,11 @@ struct ProfileSheet: View {
 
     private func save() async {
         guard !name.trimmed.isEmpty else { error = "Add your name first. It's shown on what you share."; return }
-        guard !family.trimmed.isEmpty else { error = "Add a family name first."; return }
         saving = true
         defer { saving = false }
         do {
-            // The family name first: it's quick, and a slow name change across every family shouldn't hold it up.
-            if store.isOwner {
-                if family.trimmed != store.familyName { try await store.renameFamily(family.trimmed) }
-            } else if family.trimmed != store.familyTitle {
-                store.setNickname(family.trimmed == store.familyName ? "" : family.trimmed)
-            }
             if name.trimmed != store.displayName { try await store.rename(me: name.trimmed) }
             dismiss()
-        } catch {
-            self.error = CloudStore.friendly(error)
-        }
-    }
-
-    private func openSharing() async {
-        do {
-            guard let share = try await store.familyShare() else {
-                error = "The family's invite couldn't be found."
-                return
-            }
-            SharingPresenter.present(share: share, container: store.container)
         } catch {
             self.error = CloudStore.friendly(error)
         }
@@ -668,37 +596,46 @@ struct NewFamilySheet: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Start another family").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.pine)
-            Text("For another side of the family, like your in-laws. Each family has its own recipes, videos and people.")
-                .foregroundStyle(Theme.muted)
-            TextField("For example, The Hale Family", text: $name)
-                .padding(16)
-                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
-            if let error { Text(error).font(.footnote).foregroundStyle(Theme.hearth).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
-            Spacer()
-            Button {
-                Task {
-                    working = true
-                    defer { working = false }
-                    do {
-                        try await store.startFamily(named: name.trimmed)
-                        dismiss()
-                    } catch {
-                        self.error = CloudStore.friendly(error)
-                    }
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("For another side of the family, like your in-laws. Each family has its own recipes, videos and people.")
+                    .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField("For example, The Hale Family", text: $name)
+                    .padding(16)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
+                if let error { Text(error).font(.footnote).foregroundStyle(Theme.hearth).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+                Spacer()
+                Button {
+                    Task { await start() }
+                } label: {
+                    if working { ProgressView().tint(.white) } else { Text("Start this family") }
                 }
-            } label: {
-                if working { ProgressView().tint(.white) } else { Text("Start this family") }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(name.trimmed.isEmpty || working)
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(name.trimmed.isEmpty || working)
-            Button { dismiss() } label: {
-                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            .padding(20)
+            .background(Theme.cream)
+            .navigationTitle("Start another family")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Start") { Task { await start() } }.disabled(name.trimmed.isEmpty || working)
+                }
             }
         }
-        .padding(24)
-        .background(Theme.cream)
+    }
+
+    private func start() async {
+        working = true
+        defer { working = false }
+        do {
+            try await store.startFamily(named: name.trimmed)
+            dismiss()
+        } catch {
+            self.error = CloudStore.friendly(error)
+        }
     }
 }
 

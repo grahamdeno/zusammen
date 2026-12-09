@@ -104,6 +104,15 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - No separate stores and no reordering of sections. The list keeps its automatic store sections in one order for
   everyone. Shopping stays quick and shared; the cook and the recipes come first.
 
+### Decision 2026-12-08: app audit fixes (approved from the Audit fixes mockups)
+
+- Home: the family's name and faces are one button that opens "Your families" (counts per family, remove empty
+  families, start another). A plain "Settings" button replaces the profile picture.
+- Family screen: name, people, invite, printed cookbook, and Delete this family (founder; type the name to confirm,
+  deletes for everyone) or Leave this family (member).
+- Settings holds only you and the app. A Getting started card (add a recipe, invite, ask the cook) until done or hidden.
+- Sheets: Cancel top left, Save or Done top right.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

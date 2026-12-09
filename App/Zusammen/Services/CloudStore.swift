@@ -43,6 +43,16 @@ final class CloudStore: ObservableObject {
     @Published var steps: [Step] = []
     @Published var clips: [Clip] = []
     @Published var cooking: [CookSession] = []
+    /// The people in the current family who have joined and set a name.
+    @Published var people: [Person] = []
+    struct Person: Identifiable, Hashable, Codable {
+        let id: String
+        let name: String
+        var isFounder = false
+    }
+    /// Recipe and people counts for each family, from the last time it was open, so the switcher can show them.
+    @Published private(set) var stats: [String: [Int]] =
+        UserDefaults.standard.dictionary(forKey: "familyStats") as? [String: [Int]] ?? [:]
     /// True once this family's shared shopping list works in iCloud (after the schema update).
     var sharedListReady = false
     @Published var myID = ""
@@ -70,6 +80,7 @@ final class CloudStore: ObservableObject {
         var recipes: [Recipe]
         var steps: [Step]
         var clips: [Clip]
+        var people: [Person]?
     }
 
     @Published var isOffline = false
@@ -81,7 +92,7 @@ final class CloudStore: ObservableObject {
 
     private func saveSnapshot() {
         guard !currentFamilyID.isEmpty else { return }
-        let snap = Snapshot(familyName: familyName, isOwner: isOwner, recipes: recipes, steps: steps, clips: clips)
+        let snap = Snapshot(familyName: familyName, isOwner: isOwner, recipes: recipes, steps: steps, clips: clips, people: people)
         let file = snapshotFile(currentFamilyID)
         Task.detached(priority: .utility) {
             if let data = try? JSONEncoder().encode(snap) { try? data.write(to: file, options: .atomic) }
@@ -99,6 +110,7 @@ final class CloudStore: ObservableObject {
         recipes = snap.recipes.filter { !BlockList.shared.ids.contains($0.cookID) }
         steps = snap.steps
         clips = snap.clips.filter { !BlockList.shared.ids.contains($0.authorID) }
+        people = snap.people ?? []
         phase = .ready
         return true
     }
@@ -254,6 +266,9 @@ final class CloudStore: ObservableObject {
         var newClips: [Clip] = []
         var newSessions: [CookSession] = []
         var newShopping: [ShoppingList.Item] = []
+        var newPeople: [Person] = []
+        var founderID = isOwner ? myID : ""
+        var accepted = 1
         cache = Dictionary(records.map { ($0.recordID.recordName, $0) }, uniquingKeysWith: { a, _ in a })
         for record in records {
             let id = record.recordID.recordName
@@ -262,10 +277,18 @@ final class CloudStore: ObservableObject {
                 if let name = record["name"] as? String, !name.isEmpty { familyName = name }
             case "cloudkit.share":
                 if familyName.isEmpty, let title = record[CKShare.SystemFieldKey.title] as? String { familyName = title }
+                if let share = record as? CKShare {
+                    founderID = share.owner.userIdentity.userRecordID?.recordName ?? founderID
+                    if founderID == CKCurrentUserDefaultName { founderID = myID }
+                    accepted = 1 + share.participants.filter { $0.role != .owner && $0.acceptanceStatus == .accepted }.count
+                }
             case "Member":
                 let userID = record["userID"] as? String ?? ""
                 let photo = keepAsset(record["photo"] as? CKAsset, name: id + "-" + (record.modificationDate?.timeIntervalSince1970.description ?? "") + ".jpg")
                 MemberPhotos.shared.set(userID: userID, name: record["name"] as? String ?? "", photo: photo)
+                if let name = record["name"] as? String, !name.trimmed.isEmpty, !BlockList.shared.ids.contains(userID) {
+                    newPeople.append(Person(id: userID, name: name))
+                }
             case "Recipe":
                 newRecipes.append(Recipe(
                     id: id,
@@ -333,6 +356,10 @@ final class CloudStore: ObservableObject {
         steps = newSteps
         clips = newClips.filter { !blocked.contains($0.authorID) }
         cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
+        people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID) }
+            .sorted { ($0.isFounder ? 0 : 1, $0.name) < ($1.isFounder ? 0 : 1, $1.name) }
+        stats[currentFamilyID] = [recipes.count, max(accepted, people.count)]
+        UserDefaults.standard.set(stats, forKey: "familyStats")
         if !newShopping.isEmpty { sharedListReady = true }
         ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady)
         saveSnapshot()
@@ -823,7 +850,67 @@ final class CloudStore: ObservableObject {
         try? await refresh()
     }
 
-    /// Removes everything I've added in every family, leaves families I joined, and, if I choose, closes the
+    /// What deleting this family would remove, for the confirmation screen.
+    var currentFamilyContents: (recipes: Int, videos: Int, people: Int) {
+        (recipes.count, clips.count, max(stats[currentFamilyID]?.last ?? 1, people.count))
+    }
+
+    /// Deletes a family I started, for everyone in it, or takes me out of a family I joined.
+    /// Deleting the zone removes every record in it; for a joined family it removes only my copy of the share.
+    func removeFamily(_ family: FamilyRef) async throws {
+        _ = try await db(for: family).modifyRecordZones(saving: [], deleting: [family.zoneID])
+        forget(family)
+        await afterRemoving(family)
+    }
+
+    /// My own families with no recipes and nobody else in them, such as ones made before invites worked.
+    func emptyFamilies() async -> [FamilyRef] {
+        var empty: [FamilyRef] = []
+        for family in families where family.isOwner {
+            guard let records = try? await allRecords(in: family.zoneID, db: db(for: family)) else { continue }
+            let hasRecipes = records.contains { $0.recordType == "Recipe" }
+            let others = records.compactMap { $0 as? CKShare }.first?.participants.filter { $0.role != .owner }.count ?? 0
+            if !hasRecipes && others == 0 { empty.append(family) }
+        }
+        return empty
+    }
+
+    /// Deletes the given empty families. Checks each again first, so a family that gained a recipe is kept.
+    func removeEmptyFamilies(_ chosen: [FamilyRef]) async throws -> Int {
+        let stillEmpty = Set(await emptyFamilies().map(\.id))
+        let targets = chosen.filter { $0.isOwner && stillEmpty.contains($0.id) }
+        guard !targets.isEmpty else { return 0 }
+        _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: targets.map(\.zoneID))
+        let current = families.first { $0.id == currentFamilyID }
+        targets.forEach(forget)
+        if let current, targets.contains(current) { await afterRemoving(current) }
+        return targets.count
+    }
+
+    private func forget(_ family: FamilyRef) {
+        families.removeAll { $0.id == family.id }
+        stats[family.id] = nil
+        UserDefaults.standard.set(stats, forKey: "familyStats")
+        nicknames[family.id] = nil
+        UserDefaults.standard.set(nicknames, forKey: "familyNicknames")
+        zoneTokens[family.id] = nil
+        zoneRecords[family.id] = nil
+        try? FileManager.default.removeItem(at: snapshotFile(family.id))
+    }
+
+    private func afterRemoving(_ family: FamilyRef) async {
+        guard family.id == currentFamilyID else { return }
+        recipes = []; steps = []; clips = []; cooking = []; people = []; cache = [:]
+        if let next = families.first {
+            await switchTo(next)
+        } else {
+            UserDefaults.standard.removeObject(forKey: "currentFamily")
+            currentFamilyID = ""
+            phase = .needsFamily
+        }
+    }
+
+, and, if I choose, closes the
     /// families I started (which removes them for everyone). Returns to first run.
     func deleteEverything(closeMyFamilies: Bool) async throws {
         for family in families {

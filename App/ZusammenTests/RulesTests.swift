@@ -72,4 +72,18 @@ final class RulesTests: XCTestCase {
         // A removed step frees nothing for unchanged lines.
         XCTAssertEqual(Rules.matchSteps(existing: ["A", "B", "C"], new: ["A", "C"]), [0, 2])
     }
+
+    func testFamilyNameConfirmIgnoresCaseSpacesAndQuotes() {
+        XCTAssertTrue(Rules.namesMatch("  the denoyer   family ", "The DeNoyer Family"))
+        XCTAssertTrue(Rules.namesMatch("Oma's Kitchen", "Oma\u{2019}s Kitchen"))
+        XCTAssertFalse(Rules.namesMatch("The DeNoyer", "The DeNoyer Family"))
+        XCTAssertFalse(Rules.namesMatch("", ""))
+    }
+
+    func testCountWording() {
+        XCTAssertEqual(Rules.count(1, "recipe"), "1 recipe")
+        XCTAssertEqual(Rules.count(12, "recipe"), "12 recipes")
+        XCTAssertEqual(Rules.count(4, "person", plural: "people"), "4 people")
+        XCTAssertEqual(Rules.count(0, "video"), "0 videos")
+    }
 }

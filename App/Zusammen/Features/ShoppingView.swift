@@ -99,13 +99,13 @@ struct ShoppingView: View {
             .navigationTitle("Plan and shop")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     Menu("Clear") {
                         Button("Clear checked items") { list.clearChecked() }
                         Button("Clear everything", role: .destructive) { confirmClear = true }
                     }
                 }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .confirmationDialog("Clear the plan and the whole list?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear everything", role: .destructive) { list.clearAll() }

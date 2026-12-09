@@ -277,6 +277,21 @@ enum Rules {
     }
 
     /// "The DeNoyer Family" from "Graham DeNoyer"; "Graham's family" when there's only one name.
+    /// Typing a family's name to confirm deleting it: case, extra spaces and curly quotes don't matter.
+    static func namesMatch(_ typed: String, _ name: String) -> Bool {
+        func plain(_ s: String) -> String {
+            s.replacingOccurrences(of: "\u{2019}", with: "'")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+        let target = plain(name)
+        return !target.isEmpty && plain(typed) == target
+    }
+
+    /// "1 recipe", "12 recipes", "1 person", "4 people".
+    static func count(_ n: Int, _ one: String, plural: String? = nil) -> String {
+        n == 1 ? "1 \(one)" : "\(n) \(plural ?? one + "s")"
+    }
+
     static func defaultFamilyName(for person: String) -> String {
         let parts = person.split(separator: " ").map(String.init)
         if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
