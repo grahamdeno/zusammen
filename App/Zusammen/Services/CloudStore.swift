@@ -352,7 +352,17 @@ final class CloudStore: ObservableObject {
     func familyShare() async throws -> CKShare? {
         guard let db = database, let zoneID else { return nil }
         let id = CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: zoneID)
-        return try await db.record(for: id) as? CKShare
+        do {
+            return try await db.record(for: id) as? CKShare
+        } catch let error as CKError where error.code == .unknownItem && isOwner {
+            // Families started before invites worked (December 2026) have no invite yet: make it now, private as always.
+            let share = CKShare(recordZoneID: zoneID)
+            share[CKShare.SystemFieldKey.title] = familyTitle as CKRecordValue
+            share.publicPermission = .none
+            let result = try await db.modifyRecords(saving: [share], deleting: [])
+            try Self.check(result.saveResults)
+            return try await db.record(for: id) as? CKShare
+        }
     }
 
     func accept(_ metadata: CKShare.Metadata) async {

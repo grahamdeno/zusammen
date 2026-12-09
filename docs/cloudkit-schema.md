@@ -48,6 +48,14 @@ undone**: fields can be added later but never removed or retyped.
 | | `hidden` | Int(64) | The cook hides a question from the step |
 | | `transcript` | String | Captions, made on the phone |
 
+### The invite record type (deployed to Production 2026-12-08 about 4:55 PM CT, Graham's yes, Grok)
+
+`cloudkit.share` is CloudKit's own type for invites. Production refused every invite ("Cannot create new type
+cloudkit.share in production schema") because no invite had ever been made in Development before the first deploy,
+and TestFlight builds always use Production. A one-off ad hoc build on Graham's iPhone (`devbuild.yml`) made one in
+Development; Grok then deployed the type with its nine built-in fields and three security roles, nothing else.
+Families started before this have no invite yet; the app makes one the first time the founder taps Invite.
+
 ### Second December update (deployed to Production 2026-12-03 about 9:31 PM ET, Graham's yes, Grok)
 
 | Record type | Field | Type | Used for |
