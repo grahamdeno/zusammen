@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -277,14 +278,15 @@ struct RecipeImage: View {
     var cookName: String? = nil
     var cookID: String? = nil
     @State private var still: UIImage?
+    @State private var picture: UIImage?
 
     var body: some View {
         // The picture fills whatever frame it's given and is cropped to it; it never widens the layout.
         Color.clear
             .overlay {
                 ZStack {
-                    if let photo, let image = UIImage(contentsOfFile: photo.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if photo != nil, let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
                     } else if let still {
                         Image(uiImage: still).resizable().scaledToFill()
                     } else if let cookName, !cookName.isEmpty {
@@ -305,7 +307,37 @@ struct RecipeImage: View {
         .task(id: video) {
             if photo == nil, let video { still = await Thumbnails.shared.image(for: video) }
         }
+        .task(id: photo) {
+            picture = nil
+            if let photo { picture = await PictureCache.shared.image(at: photo) }
+        }
         .accessibilityHidden(true)
+    }
+}
+
+/// Recipe pictures, shrunk to screen size and decoded off the main thread, kept in memory while the app runs.
+/// Scrolling stays smooth because full-size photos are never decoded while drawing.
+final class PictureCache: @unchecked Sendable {
+    static let shared = PictureCache()
+    private let cache = NSCache<NSURL, UIImage>()
+
+    init() { cache.countLimit = 120 }
+
+    func image(at url: URL, maxPixels: CGFloat = 1000) async -> UIImage? {
+        if let hit = cache.object(forKey: url as NSURL) { return hit }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ]
+            guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
+        if let image { cache.setObject(image, forKey: url as NSURL) }
+        return image
     }
 }
 

@@ -82,12 +82,15 @@ final class CloudStore: ObservableObject {
     private func saveSnapshot() {
         guard !currentFamilyID.isEmpty else { return }
         let snap = Snapshot(familyName: familyName, isOwner: isOwner, recipes: recipes, steps: steps, clips: clips)
-        if let data = try? JSONEncoder().encode(snap) { try? data.write(to: snapshotFile(currentFamilyID), options: .atomic) }
+        let file = snapshotFile(currentFamilyID)
+        Task.detached(priority: .utility) {
+            if let data = try? JSONEncoder().encode(snap) { try? data.write(to: file, options: .atomic) }
+        }
     }
 
     /// Shows the last copy straight away, before iCloud answers.
-    private func showSnapshot() -> Bool {
-        guard let id = UserDefaults.standard.string(forKey: "currentFamily"),
+    private func showSnapshot(for familyID: String? = nil) -> Bool {
+        guard let id = familyID ?? UserDefaults.standard.string(forKey: "currentFamily"),
               let data = try? Data(contentsOf: snapshotFile(id)),
               let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
         currentFamilyID = id
@@ -113,13 +116,22 @@ final class CloudStore: ObservableObject {
             }
             myID = try await container.userRecordID().recordName
             MemberPhotos.shared.myID = myID
-            var found: [FamilyRef] = []
             let privateDB = container.privateCloudDatabase, sharedDB = container.sharedCloudDatabase
-            for zone in try await privateDB.allRecordZones() where zone.zoneID.zoneName.hasPrefix("Family-") {
-                found.append(FamilyRef(zoneID: zone.zoneID, isOwner: true, name: await name(of: zone.zoneID, in: privateDB)))
-            }
-            for zone in try await sharedDB.allRecordZones() {
-                found.append(FamilyRef(zoneID: zone.zoneID, isOwner: false, name: await name(of: zone.zoneID, in: sharedDB)))
+            async let ownZones = privateDB.allRecordZones()
+            async let joinedZones = sharedDB.allRecordZones()
+            let zones = try await ownZones.filter { $0.zoneID.zoneName.hasPrefix("Family-") }.map { ($0.zoneID, true) }
+                + (try await joinedZones).map { ($0.zoneID, false) }
+            // Look up every family's name at once rather than one after another.
+            let found: [FamilyRef] = await withTaskGroup(of: (Int, FamilyRef).self) { group in
+                for (index, (zoneID, own)) in zones.enumerated() {
+                    group.addTask {
+                        let name = await self.name(of: zoneID, in: own ? privateDB : sharedDB)
+                        return (index, FamilyRef(zoneID: zoneID, isOwner: own, name: name))
+                    }
+                }
+                var results: [(Int, FamilyRef)] = []
+                for await result in group { results.append(result) }
+                return results.sorted { $0.0 < $1.0 }.map(\.1)
             }
             families = found
             guard !found.isEmpty else {
@@ -154,8 +166,11 @@ final class CloudStore: ObservableObject {
     /// Moves to another family this person belongs to.
     func switchTo(_ family: FamilyRef) async {
         select(family)
-        recipes = []; steps = []; clips = []; cache = [:]
-        do { try await refresh() } catch { phase = .failed(Self.friendly(error)) }
+        // Show the last copy of that family straight away; iCloud's answer replaces it a moment later.
+        if !showSnapshot(for: family.id) { recipes = []; steps = []; clips = []; cache = [:] }
+        do { try await refresh() } catch {
+            if recipes.isEmpty { phase = .failed(Self.friendly(error)) } else { isOffline = true }
+        }
     }
 
     /// The family's name, from its Family record, else the share's title.
@@ -197,23 +212,40 @@ final class CloudStore: ObservableObject {
         UserDefaults.standard.set(nicknames, forKey: "familyNicknames")
     }
 
-    /// Reads everything in the family's zone. Families are small, so a full read is simple and safe.
+    /// What each family's zone held at the last read, and iCloud's bookmark for it, so later reads fetch only changes.
+    private var zoneTokens: [String: CKServerChangeToken] = [:]
+    private var zoneRecords: [String: [String: CKRecord]] = [:]
+
+    /// Reads what changed in the family's zone since last time (everything, the first time), then shows the result.
+    /// Photos and videos that didn't change are not downloaded again.
     func refresh() async throws {
         guard let db = database, let zoneID else { return }
-        var token: CKServerChangeToken?
-        var records: [CKRecord] = []
-        var more = true
-        while more {
-            let result = try await db.recordZoneChanges(inZoneWith: zoneID, since: token)
-            for (_, outcome) in result.modificationResultsByID {
-                if case .success(let modification) = outcome {
-                    records.append(modification.record)
+        let key = currentFamilyID
+        var token = zoneTokens[key]
+        var records = zoneRecords[key] ?? [:]
+        do {
+            var more = true
+            while more {
+                let result = try await db.recordZoneChanges(inZoneWith: zoneID, since: token)
+                for (_, outcome) in result.modificationResultsByID {
+                    if case .success(let modification) = outcome {
+                        records[modification.record.recordID.recordName] = modification.record
+                    }
                 }
+                for deletion in result.deletions { records[deletion.recordID.recordName] = nil }
+                token = result.changeToken
+                more = result.moreComing
             }
-            token = result.changeToken
-            more = result.moreComing
+        } catch let error as CKError where error.code == .changeTokenExpired && token != nil {
+            zoneTokens[key] = nil
+            zoneRecords[key] = nil
+            return try await refresh()
         }
-        apply(records)
+        // The family may have changed while this was loading; only show it if it's still the one on screen.
+        zoneTokens[key] = token
+        zoneRecords[key] = records
+        guard key == currentFamilyID else { return }
+        apply(Array(records.values))
     }
 
     private func apply(_ records: [CKRecord]) {
