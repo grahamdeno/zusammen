@@ -877,12 +877,13 @@ final class CloudStore: ObservableObject {
 
     /// Deletes the given empty families. Checks each again first, so a family that gained a recipe is kept.
     func removeEmptyFamilies(_ chosen: [FamilyRef]) async throws -> Int {
-        let stillEmpty = Set(await emptyFamilies().map(\.id))
+        let found = await emptyFamilies()
+        let stillEmpty = Set(found.map(\.id))
         let targets = chosen.filter { $0.isOwner && stillEmpty.contains($0.id) }
         guard !targets.isEmpty else { return 0 }
         _ = try await container.privateCloudDatabase.modifyRecordZones(saving: [], deleting: targets.map(\.zoneID))
         let current = families.first { $0.id == currentFamilyID }
-        targets.forEach(forget)
+        for family in targets { forget(family) }
         if let current, targets.contains(current) { await afterRemoving(current) }
         return targets.count
     }
@@ -910,7 +911,7 @@ final class CloudStore: ObservableObject {
         }
     }
 
-, and, if I choose, closes the
+    /// Removes everything I've added in every family, leaves families I joined, and, if I choose, closes the
     /// families I started (which removes them for everyone). Returns to first run.
     func deleteEverything(closeMyFamilies: Bool) async throws {
         for family in families {

@@ -502,8 +502,7 @@ struct GettingStartedCard: View {
                 .foregroundStyle(done ? Theme.pine : Theme.line)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
-                    .strikethrough(done)
+                Text(title).strikethrough(done).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
                 if let note, !done { Text(note).font(.footnote).foregroundStyle(Theme.muted) }
             }
             Spacer()
