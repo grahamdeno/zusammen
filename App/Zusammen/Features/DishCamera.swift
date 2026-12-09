@@ -24,10 +24,9 @@ struct DishCamera: View {
 
             VStack(spacing: 14) {
                 HStack {
-                    Button("Cancel") { camera.stop(); onFinish(nil) }
-                        .font(.headline).foregroundStyle(.black)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(.white.opacity(0.92), in: Capsule())
+                    Button { camera.stop(); onFinish(nil) } label: {
+                        Text("Cancel").font(.headline).foregroundStyle(.black).padding(.horizontal, 16).frame(minHeight: 44).background(.white.opacity(0.92), in: Capsule()).contentShape(Rectangle())
+                    }
                     Spacer()
                 }
                 Text(camera.hint)

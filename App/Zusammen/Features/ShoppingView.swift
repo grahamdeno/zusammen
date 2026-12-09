@@ -23,8 +23,9 @@ struct ShoppingView: View {
                                         Text(plan.when).font(.caption).foregroundStyle(Theme.muted)
                                     }
                                     Spacer()
-                                    Button("Remove") { list.removeFromPlan(plan) }
-                                        .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                    Button { list.removeFromPlan(plan) } label: {
+                                        Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                    }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 6)
                                 .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
@@ -39,10 +40,9 @@ struct ShoppingView: View {
                                 .padding(12)
                                 .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                                 .onSubmit(addItem)
-                            Button("Add", action: addItem)
-                                .font(.headline).foregroundStyle(.white)
-                                .padding(.horizontal, 16).frame(minHeight: 46)
-                                .background(Theme.pineFill, in: Capsule())
+                            Button { addItem() } label: {
+                                Text("Add").font(.headline).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Theme.pineFill, in: Capsule()).contentShape(Rectangle())
+                            }
                                 .disabled(newItem.trimmed.isEmpty)
                         }
                         if list.items.isEmpty {
@@ -77,12 +77,13 @@ struct ShoppingView: View {
                     HStack {
                         Text("Checked off \(lastChecked.name)").font(.subheadline).foregroundStyle(.white)
                         Spacer()
-                        Button("Undo") {
+                        Button {
                             if let current = list.items.first(where: { $0.id == lastChecked.id }), current.checked { list.toggle(current) }
                             self.lastChecked = nil
+                        } label: {
+                            Text("Undo").font(.subheadline.bold()).foregroundStyle(Color(UIColor(hex: 0xD7A6DB)))
+                                .frame(minWidth: 60, minHeight: 44).contentShape(Rectangle())
                         }
-                        .font(.subheadline.bold()).foregroundStyle(Color(UIColor(hex: 0xD7A6DB)))
-                        .frame(minHeight: 44)
                     }
                     .padding(.horizontal, 16)
                     .glassBar(tint: Color(UIColor(hex: 0x1A1220)))
@@ -163,7 +164,9 @@ struct AddToPlanSheet: View {
             ForEach(["Tonight", "Tomorrow", "This weekend", "Next week", "Just shopping"], id: \.self) { when in
                 Button(when) { onDone(when) }.buttonStyle(SecondaryButtonStyle())
             }
-            Button("Cancel") { onDone(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+            Button { onDone(nil) } label: {
+                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
         }
         .padding(24)
         .background(Theme.cream)

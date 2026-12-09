@@ -64,8 +64,9 @@ struct RecipeEditor: View {
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if dishData != nil || (editing?.dishPhoto != nil && !removeDish) {
-                                Button("Remove") { dishData = nil; dishItem = nil; removeDish = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { dishData = nil; dishItem = nil; removeDish = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if dishData != nil {
@@ -97,17 +98,20 @@ struct RecipeEditor: View {
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if hasCard {
-                                Button("Remove") { cardData = nil; cardItem = nil; removeCard = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { cardData = nil; cardItem = nil; removeCard = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if cardData != nil {
                             Button {
                                 Task { await readCard() }
                             } label: {
-                                if reading { ProgressView() } else { Text("Read the card into steps").font(.subheadline.bold()) }
+                                Group {
+                                    if reading { ProgressView() } else { Text("Read the card into steps").font(.subheadline.bold()) }
+                                }
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            .frame(minHeight: 44)
                         }
                         Text("The card stays with the recipe. Reading it happens on this iPhone. Lines marked [check] were hard to read; fix them before saving.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -119,8 +123,9 @@ struct RecipeEditor: View {
                         }
                         input("One ingredient per line", text: $ingredients, lines: 4...14)
                         if Rules.lines(from: ingredients).count > 1 {
-                            Button("Arrange ingredients") { arrangingIngredients = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                            Button { arrangingIngredients = true } label: {
+                                Text("Arrange ingredients").font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44).contentShape(Rectangle())
+                            }
                         }
                     }
 
@@ -130,8 +135,9 @@ struct RecipeEditor: View {
                         }
                         input("One step per line", text: $stepsText, lines: 4...18)
                         if Rules.lines(from: stepsText).count > 1 {
-                            Button("Arrange steps") { arrangingSteps = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
+                            Button { arrangingSteps = true } label: {
+                                Text("Arrange steps").font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44).contentShape(Rectangle())
+                            }
                         }
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
@@ -216,11 +222,14 @@ struct RecipeEditor: View {
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    Group {
+                        if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    }
+                    .foregroundStyle(Theme.pineFill)
+                    .padding(.horizontal, 16).frame(minHeight: 46)
+                    .background(Color.white, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .foregroundStyle(Theme.pineFill)
-                .padding(.horizontal, 16).frame(minHeight: 46)
-                .background(Color.white, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
             }
             if let importNote {

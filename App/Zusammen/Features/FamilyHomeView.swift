@@ -176,7 +176,9 @@ struct FamilyHomeView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             if !query.isEmpty {
-                Button("Clear") { query = "" }.font(.subheadline).foregroundStyle(Theme.pine)
+                Button { query = "" } label: {
+                    Text("Clear").font(.subheadline).foregroundStyle(Theme.pine).contentShape(Rectangle())
+                }
             }
         }
         .padding(.horizontal, 14)
@@ -691,7 +693,9 @@ struct NewFamilySheet: View {
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(name.trimmed.isEmpty || working)
-            Button("Cancel") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+            Button { dismiss() } label: {
+                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
         }
         .padding(24)
         .background(Theme.cream)

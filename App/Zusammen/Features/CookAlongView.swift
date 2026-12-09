@@ -401,7 +401,9 @@ struct CookAlongView: View {
                         Spacer()
                         Text(left == 0 ? "Done" : String(format: "%d:%02d", left / 60, left % 60))
                             .font(.heading(22, relativeTo: .title3).monospacedDigit())
-                        Button("Stop") { stopTimer() }.font(.subheadline.bold()).frame(minHeight: 44)
+                        Button { stopTimer() } label: {
+                            Text("Stop").font(.subheadline.bold()).frame(minHeight: 44).contentShape(Rectangle())
+                        }
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)

@@ -164,12 +164,15 @@ struct ServingsPicker: View {
             Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
             ForEach(Servings.choices, id: \.self) { factor in
                 let selected = servings.factor(recipeID) == factor
-                Button(Servings.label(factor)) { servings.set(factor, for: recipeID) }
-                    .font(.subheadline.weight(selected ? .bold : .regular))
-                    .foregroundStyle(selected ? .white : Theme.pine)
-                    .frame(minWidth: 44, minHeight: 36)
-                    .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
-                    .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                Button { servings.set(factor, for: recipeID) } label: {
+                    Text(Servings.label(factor))
+                        .font(.subheadline.weight(selected ? .bold : .regular))
+                        .foregroundStyle(selected ? .white : Theme.pine)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                        .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                        .contentShape(Capsule())
+                }
                     .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }

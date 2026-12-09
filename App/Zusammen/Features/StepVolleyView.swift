@@ -237,9 +237,9 @@ struct StepVolleyView: View {
                     Text(step.text).font(.heading(17, relativeTo: .headline)).lineLimit(2)
                 }
                 Spacer()
-                Button("Close") { dismiss() }
-                    .font(.headline)
-                    .frame(minWidth: 44, minHeight: 44)
+                Button { dismiss() } label: {
+                    Text("Close").font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
             }
         }
         .foregroundStyle(.white)
@@ -317,10 +317,10 @@ struct StepVolleyView: View {
                 Text("\(live.cookName) has turned questions off for this recipe.").font(.footnote).opacity(0.9)
             }
             HStack(alignment: .center) {
-                Button("Write") { writing = true }
+                Button { writing = true } label: {
+                    Text("Write").font(.headline).frame(width: 72, height: 44).background(.white.opacity(0.15), in: Capsule()).contentShape(Rectangle())
+                }
                     .disabled(!canPost)
-                    .font(.headline).frame(width: 72, height: 44)
-                    .background(.white.opacity(0.15), in: Capsule())
                 Spacer()
                 VStack(spacing: 6) {
                     if sending {
@@ -338,9 +338,9 @@ struct StepVolleyView: View {
                 }
                 Spacer()
                 if current?.video != nil {
-                    Button(rateLabel) { playback.cycleRate() }
-                        .font(.headline.monospacedDigit()).frame(width: 72, height: 44)
-                        .background(.white.opacity(0.15), in: Capsule())
+                    Button { playback.cycleRate() } label: {
+                        Text(rateLabel).font(.headline.monospacedDigit()).frame(width: 72, height: 44).background(.white.opacity(0.15), in: Capsule()).contentShape(Rectangle())
+                    }
                         .accessibilityLabel("Playback speed \(rateLabel)")
                 } else {
                     Color.clear.frame(width: 72, height: 44)

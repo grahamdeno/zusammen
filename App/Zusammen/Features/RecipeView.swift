@@ -428,7 +428,9 @@ struct CopyToFamilySheet: View {
             }
             if working { ProgressView().frame(maxWidth: .infinity) }
             if let error { Text(error).foregroundStyle(Theme.hearth) }
-            Button("Cancel") { onDone(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+            Button { onDone(nil) } label: {
+                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
         }
         .padding(24)
         .background(Theme.cream)

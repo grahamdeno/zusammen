@@ -173,8 +173,9 @@ struct RecorderView: View {
 
             VStack {
                 HStack(alignment: .top) {
-                    Button("Cancel") { onCancel() }
-                        .font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44)
+                    Button { onCancel() } label: {
+                        Text("Cancel").font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
                     Spacer()
                     VStack(spacing: 2) {
                         Text(prompt).font(.subheadline.bold()).multilineTextAlignment(.center)
@@ -184,8 +185,9 @@ struct RecorderView: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
                     Spacer()
-                    Button("Flip") { camera.flip() }
-                        .font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44)
+                    Button { camera.flip() } label: {
+                        Text("Flip").font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
                         .disabled(camera.state != .ready)
                         .accessibilityLabel("Switch camera")
                 }
