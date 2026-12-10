@@ -83,8 +83,10 @@ struct PrimaryButtonStyle: ButtonStyle {
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(.white)
+            .contentShape(Capsule())
             .glassCapsule(tint: color, pressed: configuration.isPressed)
             .pressFeel(configuration.isPressed)
+            .contentShape(Capsule())
     }
 }
 
@@ -135,6 +137,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.pine)
             .background(Theme.paper, in: Capsule())
             .overlay(Capsule().stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .pressFeel(configuration.isPressed)
     }

@@ -454,7 +454,7 @@ struct GettingStartedCard: View {
     let addRecipe: () -> Void
     let invite: () -> Void
     let ask: (Recipe) -> Void
-    @AppStorage("gettingStartedHidden") private var hiddenFor = ""
+    @AppStorage("gettingStartedHiddenFamilies") private var hiddenFor = ""
 
     private var addedRecipe: Bool { store.recipes.contains { $0.cookID == store.myID } }
     private var invited: Bool { store.people.count > 1 || (store.stats[store.currentFamilyID]?.last ?? 1) > 1 }
@@ -463,7 +463,7 @@ struct GettingStartedCard: View {
         store.recipes.filter { $0.cookID != store.myID }.sorted { $0.created > $1.created }.first
     }
     private var done: Int { [addedRecipe, invited, asked].filter { $0 }.count }
-    private var hidden: Bool { hiddenFor.split(separator: "|").contains(Substring(store.currentFamilyID)) }
+    private var hidden: Bool { hiddenFor.split(separator: "\n").contains(Substring(store.currentFamilyID)) }
 
     var shouldShow: Bool { done < 3 && !hidden }
 
@@ -475,7 +475,7 @@ struct GettingStartedCard: View {
                     Text("\(done) of 3 done").font(.footnote).foregroundStyle(Theme.muted)
                     Spacer()
                     Button {
-                        hiddenFor = (hiddenFor.split(separator: "|").map(String.init) + [store.currentFamilyID]).joined(separator: "|")
+                        hiddenFor = (hiddenFor.split(separator: "\n").map(String.init) + [store.currentFamilyID]).joined(separator: "\n")
                     } label: {
                         Text("Hide").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())

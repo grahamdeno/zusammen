@@ -311,7 +311,8 @@ struct FamilyHomeView: View {
                 .padding(.vertical, 40)
                 .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 18) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)],
+                          alignment: .leading, spacing: 18) {
                     ForEach(shown) { recipe in
                         NavigationLink(value: recipe) { RecipeCard(recipe: recipe) }
                             .buttonStyle(.plain)

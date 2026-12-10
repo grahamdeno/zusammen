@@ -10,12 +10,30 @@ import sys
 
 BUTTON = re.compile(r'^\s*Button\((?:"[^"]*"|[A-Za-z_][\w.()]*)(?:, action: \w+)?\)\s*(\{.*\})?(.*)$')
 OUTSIDE = re.compile(r'\.(padding|frame|background)\(')
+STYLE = re.compile(r'struct (\w+): (?:Primitive)?ButtonStyle')
+
+
+def check_styles(path: pathlib.Path, text: str) -> int:
+    """Every ButtonStyle must give its whole shape to taps. Glass and backgrounds alone don't count on iOS 26."""
+    failures = 0
+    for m in STYLE.finditer(text):
+        start = m.end()
+        nxt = STYLE.search(text, start)
+        body = text[start: nxt.start() if nxt else len(text)]
+        body = body.split("\nstruct ", 1)[0]
+        if ".contentShape(" not in body:
+            line = text[: m.start()].count("\n") + 1
+            print(f"::error file={path},line={line}::{m.group(1)} has no .contentShape: only the words will respond to taps")
+            failures += 1
+    return failures
 
 
 def check(root: pathlib.Path) -> int:
     failures = 0
     for path in sorted((root / "App").rglob("*.swift")):
-        lines = path.read_text(encoding="utf-8").split("\n")
+        text = path.read_text(encoding="utf-8")
+        failures += check_styles(path, text)
+        lines = text.split("\n")
         for i, line in enumerate(lines):
             m = BUTTON.match(line)
             if not m:
