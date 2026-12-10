@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Following a recipe at the counter: the step you're on is large and bright, every other step is dimmed.
+/// Following a recipe at the counter: one step at a time, filling the screen, with its ingredients to tick off.
 /// The screen stays awake while this view is open.
 struct CookAlongView: View {
     @EnvironmentObject private var store: CloudStore
@@ -19,7 +19,7 @@ struct CookAlongView: View {
     @State private var timerLabel = ""
     @State private var added: Set<String> = []
     @State private var showIngredients = false
-    @State private var viewportHeight: CGFloat = 640
+    @State private var forward = true
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
@@ -33,36 +33,28 @@ struct CookAlongView: View {
             if gettingReady && following == nil && !recipe.ingredients.isEmpty {
                 getReady
             } else {
-            GeometryReader { geo in
-                let _ = updateViewport(geo.size.height)
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            // Room above the first step and below the last, so every step can sit in the middle.
-                            Color.clear.frame(height: geo.size.height * 0.35)
-                            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                                row(step, index: index)
-                                    .id(step.id)
-                                    .onTapGesture { go(to: index) }
-                            }
-                            Color.clear.frame(height: geo.size.height * 0.5)
-                        }
+            ScrollView {
+                if steps.indices.contains(current) {
+                    stepPage(steps[current])
                         .padding(.horizontal, 20)
-                    }
-                    // One flick, one step: swipe up for the next step, down for the one before.
-                    .scrollDisabled(true)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 24)
-                            .onEnded { value in
-                                let dy = value.predictedEndTranslation.height
-                                if dy < -60 { go(to: current + 1) } else if dy > 60 { go(to: current - 1) }
-                            }
-                    )
-                    .onChange(of: current) { _, index in center(index, proxy: proxy, animated: !reduceMotion) }
-                    .onAppear { center(current, proxy: proxy, animated: false) }
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
+                        .id(current)
+                        .transition(reduceMotion ? .opacity : .asymmetric(
+                            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            // Swipe left for the next step, right for the one before. Up and down scroll a long step.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { value in
+                        let dx = value.translation.width, dy = value.translation.height
+                        guard abs(dx) > abs(dy) * 1.5, abs(dx) > 60 else { return }
+                        go(to: dx < 0 ? current + 1 : current - 1)
+                    }
+            )
             }
             }
             .tickFeedback(added)
@@ -71,20 +63,24 @@ struct CookAlongView: View {
                     TimelineView(.everyMinute) { context in
                         let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
                         let ready = context.date.addingTimeInterval(TimeInterval(left * 60))
-                        HStack {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text("Ready at").font(.caption).foregroundStyle(.white.opacity(0.85))
-                                Text(ready, style: .time).font(.heading(24)).foregroundStyle(.white)
+                        VStack(spacing: 8) {
+                            HStack(spacing: 4) {
+                                ForEach(steps.indices, id: \.self) { index in
+                                    Capsule().fill(index <= current ? Theme.pineFill : Theme.line).frame(height: 4)
+                                }
                             }
-                            Spacer()
-                            Text("Step \(current + 1) of \(steps.count)\nabout \(left) min to go")
-                                .font(.caption).multilineTextAlignment(.trailing).foregroundStyle(.white.opacity(0.9))
+                            .accessibilityHidden(true)
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("Step \(current + 1) of \(steps.count)")
+                                Spacer()
+                                (Text("Ready at ") + Text(ready, style: .time).bold().foregroundColor(Theme.ink) + Text(" · about \(left) min"))
+                            }
+                            .font(.footnote).foregroundStyle(Theme.muted)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .glassBar(tint: Theme.pineFill)
-                        .padding(.horizontal, 16).padding(.top, 4)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
+                        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 8)
+                        .background(Theme.cream)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
                     }
                 }
             }
@@ -152,36 +148,8 @@ struct CookAlongView: View {
                 Text("Get ready").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
                 Text("Set these out before step 1.").foregroundStyle(Theme.muted)
                 ServingsPicker(recipeID: recipe.id)
-                VStack(spacing: 0) {
-                    ForEach(recipe.ingredients, id: \.self) { original in
-                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                        let done = readied.contains(original)
-                        let parts = Rules.splitAmount(line)
-                        Button {
-                            if done { readied.remove(original) } else { readied.insert(original) }
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                    .font(.title3)
-                                    .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                                    .contentTransition(.symbolEffect(.replace))
-                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                    .strikethrough(done, color: Theme.muted)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 11)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(line)
-                        .accessibilityValue(done ? "Set out" : "Not yet")
-                        Divider()
-                    }
-                }
-                .padding(.horizontal, 16)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
+                                    checked: $readied, doneWord: "Set out")
                 .tickFeedback(readied)
                 Button("Start with step 1") { gettingReady = false }
                     .buttonStyle(PrimaryButtonStyle())
@@ -212,52 +180,14 @@ struct CookAlongView: View {
         Task { await handsFree.start() }
     }
 
-    private func updateViewport(_ height: CGFloat) {
-        guard abs(height - viewportHeight) > 1 else { return }
-        DispatchQueue.main.async { viewportHeight = height }
-    }
-
-    private func center(_ index: Int, proxy: ScrollViewProxy, animated: Bool) {
-        guard steps.indices.contains(index) else { return }
-        let id = steps[index].id
-        if animated {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { proxy.scrollTo(id, anchor: .center) }
-        } else {
-            proxy.scrollTo(id, anchor: .center)
-        }
-    }
-
     /// Every ingredient with its amount, to gather before starting.
     private var ingredientsSheet: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
                     ServingsPicker(recipeID: recipe.id).padding(.bottom, 8)
-                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, original in
-                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                        let key = "gather|" + original
-                        let done = added.contains(key)
-                        let parts = Rules.splitAmount(line)
-                        Button {
-                            if done { added.remove(key) } else { added.insert(key) }
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                    .font(.title3).foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                    .strikethrough(done, color: Theme.muted)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(line)
-                        .accessibilityValue(done ? "Have it" : "Not yet")
-                        Divider().overlay(Theme.line)
-                    }
+                    IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: "gather|" + $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
+                                        checked: $added)
                 }
                 .padding(20)
             }
@@ -269,63 +199,20 @@ struct CookAlongView: View {
         .presentationDetents([.medium, .large])
     }
 
-    @ViewBuilder
-    private func row(_ step: Step, index: Int) -> some View {
-        if index == current {
-            currentCard(step)
-        } else {
-            HStack(alignment: .top, spacing: 14) {
-                Text("\(step.position)")
-                    .font(.heading(20, relativeTo: .title))
-                    .foregroundStyle(Theme.pine)
-                    .frame(minWidth: 28)
-                Text(step.text)
-                    .font(.body)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(4)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .opacity(0.35)
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Step \(step.position). \(step.text)")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Makes this the current step")
-        }
-    }
-
-    /// The step you're on. A long step scrolls inside its card, so nothing is cut off; a flick outside the card
-    /// still moves between steps.
-    private func currentCard(_ step: Step) -> some View {
-        let content = currentContent(step)
-        return HStack(alignment: .top, spacing: 14) {
-            Text("\(step.position)")
-                .font(.heading(28, relativeTo: .title))
-                .foregroundStyle(Theme.pine)
-                .frame(minWidth: 28)
-                .accessibilityHidden(true)
-            ViewThatFits(in: .vertical) {
-                content
-                ScrollView(.vertical, showsIndicators: true) { content.padding(.trailing, 4) }
-            }
-            .frame(maxHeight: max(260, viewportHeight * 0.62))
-        }
-        .padding(18)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
-    }
-
-    private func currentContent(_ step: Step) -> some View {
+    /// The step you're on fills the screen: what to do, what it needs as a checklist, then what's next.
+    /// A long step scrolls with the whole screen; Back and Next stay at the bottom.
+    private func stepPage(_ step: Step) -> some View {
         let videos = Rules.volley(store.clips, stepID: step.id).count
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Now · step \(step.position) of \(steps.count)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+        let lines = used.map { IngredientChecklist.Item(id: step.id + "|" + $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) }
+        let left = lines.filter { !added.contains($0.id) }.count
+        let index = steps.firstIndex { $0.id == step.id } ?? current
+        return VStack(alignment: .leading, spacing: 18) {
             Text(step.text)
-                .font(.heading(21, relativeTo: .title2))
+                .font(.heading(25, relativeTo: .title))
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("Current step, \(step.position). \(step.text)")
-            stepIngredients(step)
+                .accessibilityLabel("Step \(step.position). \(step.text)")
             if let minutes = Rules.minutes(in: step.text), timerEnd == nil {
                 Button {
                     startTimer(minutes: minutes, step: step)
@@ -334,61 +221,43 @@ struct CookAlongView: View {
                         .font(.headline).foregroundStyle(Theme.pine)
                         .padding(.horizontal, 16).frame(minHeight: 44)
                         .overlay(Capsule().stroke(Theme.pine, lineWidth: 1.5))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            if !lines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Text(left == 0 ? "All in" : "\(left) to go").font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                    IngredientChecklist(lines: lines, checked: $added, doneWord: "Added")
                 }
             }
             if videos > 0 {
                 Button {
                     openStep = step
                 } label: {
-                    Label(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step",
-                          systemImage: "play.rectangle")
-                        .font(.headline)
-                        .frame(minHeight: 44)
+                    Text(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step")
+                        .font(.headline).foregroundStyle(Theme.pine)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Divider().overlay(Theme.line).padding(.bottom, 12)
+                if index + 1 < steps.count {
+                    (Text("Up next  ").bold().foregroundColor(Theme.ink) + Text(steps[index + 1].text))
+                        .font(.subheadline).foregroundStyle(Theme.muted)
+                        .lineLimit(3)
+                } else {
+                    Text("Last step. Enjoy it.").font(.subheadline.bold()).foregroundStyle(Theme.ink)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The ingredients this step uses, with their amounts, to tick off as they go in.
-    @ViewBuilder
-    private func stepIngredients(_ step: Step) -> some View {
-        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
-        if !used.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
-                    .padding(.bottom, 6)
-                ForEach(used, id: \.self) { original in
-                    let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                    let key = step.id + "|" + original
-                    let done = added.contains(key)
-                    let parts = Rules.splitAmount(line)
-                    Button {
-                        if done { added.remove(key) } else { added.insert(key) }
-                    } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                .font(.title3)
-                                .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                            (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                             + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                .font(.body)
-                                .strikethrough(done, color: Theme.muted)
-                                .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.vertical, 9)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(line)
-                    .accessibilityValue(done ? "Added" : "Not added yet")
-                    .accessibilityHint("Tick it off once it's in")
-                }
-            }
-            .padding(14)
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 12))
-        }
     }
 
     private var controls: some View {
@@ -452,7 +321,10 @@ struct CookAlongView: View {
     }
 
     private func go(to index: Int) {
-        current = Rules.clampStep(index, count: steps.count)
+        let target = Rules.clampStep(index, count: steps.count)
+        guard target != current else { return }
+        forward = target > current
+        if reduceMotion { current = target } else { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { current = target } }
         UIAccessibility.post(notification: .announcement, argument: "Step \(current + 1)")
     }
 }

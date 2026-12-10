@@ -113,6 +113,14 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Settings holds only you and the app. A Getting started card (add a recipe, invite, ask the cook) until done or hidden.
 - Sheets: Cancel top left, Save or Done top right.
 
+### Decision 2026-12-10: steps and ingredients (Graham picked option 2)
+
+- Recipe screen: each step lists what it needs, amount in a plum column so items line up; video and Ask on one line.
+- Cook along: one step fills the screen, no inner scrolling; a thin progress bar and one line with the finish time;
+  full-width checklist rows; "Up next"; swipe left or right to change steps. Get ready and the ingredients sheet use
+  the same rows.
+- While recording: slide up or down (or pinch) to zoom, also mid-recording; a 1x/2x button for VoiceOver and taps.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

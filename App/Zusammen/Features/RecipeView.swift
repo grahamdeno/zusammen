@@ -353,35 +353,39 @@ struct StepCard: View {
         let clips = Rules.volley(store.clips, stepID: step.id)
         let waiting = Rules.isWaitingForCook(store.clips, stepID: step.id, cookID: recipe.cookID)
         let new = WatchLog.unwatched(clips, myID: store.myID).count
-        HStack(alignment: .top, spacing: 14) {
+        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+            .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(step.position)")
-                .font(.heading(17, relativeTo: .headline))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Theme.pineFill, in: Circle())
-            VStack(alignment: .leading, spacing: 10) {
+                .font(.heading(22, relativeTo: .title2))
+                .foregroundStyle(Theme.pine)
+                .frame(minWidth: 22, alignment: .leading)
+                .accessibilityLabel("Step \(step.position).")
+            VStack(alignment: .leading, spacing: 0) {
                 Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
-                    .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
-                if !used.isEmpty {
-                    Text(used.joined(separator: "  ·  "))
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 if let minutes = Rules.minutes(in: step.text) {
-                    Label(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min",
-                          systemImage: "timer")
+                    Text(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min")
                         .font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        .padding(.top, 6)
                 }
-                if clips.isEmpty {
-                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.pine)
-                } else {
-                    HStack(spacing: 8) {
+                if !used.isEmpty {
+                    Divider().overlay(Theme.line).padding(.vertical, 10)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(used, id: \.self) { IngredientLine(line: $0).font(.subheadline) }
+                    }
+                }
+                Divider().overlay(Theme.line).padding(.vertical, 10)
+                HStack(spacing: 8) {
+                    if clips.isEmpty {
+                        Text("Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    } else {
                         FacePile(names: clips.map(\.authorName), size: 24)
-                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         if new > 0 { Tag(text: "\(new) new") }
                         if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Color(UIColor(hex: 0xA8741F))) }
+                        Spacer(minLength: 0)
+                        Text("Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     }
                 }
             }
@@ -389,7 +393,6 @@ struct StepCard: View {
         }
         .padding(16)
         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
