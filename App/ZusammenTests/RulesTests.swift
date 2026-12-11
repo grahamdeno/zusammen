@@ -86,4 +86,18 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.count(4, "person", plural: "people"), "4 people")
         XCTAssertEqual(Rules.count(0, "video"), "0 videos")
     }
+
+    func testSpoonMeasuresShowShort() {
+        XCTAssertEqual(Rules.tidyUnits("2 Tablespoons butter"), "2 tbsp butter")
+        XCTAssertEqual(Rules.tidyUnits("1 table-spoon oil"), "1 tbsp oil")
+        XCTAssertEqual(Rules.tidyUnits("1 tbs fresh lemon juice"), "1 tbsp fresh lemon juice")
+        XCTAssertEqual(Rules.tidyUnits("2 T sugar"), "2 tbsp sugar")
+        XCTAssertEqual(Rules.tidyUnits("1 1/2 teaspoons salt"), "1 1/2 tsp salt")
+        XCTAssertEqual(Rules.tidyUnits("1 tea spoon cumin"), "1 tsp cumin")
+        XCTAssertEqual(Rules.tidyUnits("½ tsp. pepper"), "½ tsp pepper")
+        XCTAssertEqual(Rules.tidyUnits("1 t vanilla"), "1 tsp vanilla")
+        XCTAssertEqual(Rules.tidyUnits("2 Tea bags"), "2 Tea bags")
+        XCTAssertEqual(Rules.tidyUnits("Salt to taste"), "Salt to taste")
+        XCTAssertEqual(Rules.scaled("1 Tablespoon honey", by: 2), "2 tbsp honey")
+    }
 }

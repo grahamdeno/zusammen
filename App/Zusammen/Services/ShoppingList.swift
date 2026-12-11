@@ -85,7 +85,7 @@ final class ShoppingList: ObservableObject {
         }
         var open = items.filter { !$0.checked }
         for line in recipe.ingredients {
-            let next = Rules.parseIngredient(line)
+            let next = Rules.parseIngredient(Rules.tidyUnits(line))
             guard !next.name.isEmpty else { continue }
             if let i = open.firstIndex(where: { $0.name == next.name && $0.unit == next.unit }) {
                 if let a = open[i].quantity, let b = next.quantity { open[i].quantity = a + b }

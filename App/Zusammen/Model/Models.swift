@@ -401,7 +401,25 @@ enum Rules {
     }
 
     /// An ingredient line with its amount multiplied ("1 1/2 cups flour" at 2× is "3 cups flour").
+    /// Shows spoon measures the short way after an amount: "2 Tablespoons", "2 table-spoon", "2 T" and "2 tbs" all read
+    /// "2 tbsp"; "1 teaspoon", "1 tea spoon" and "1 t" read "1 tsp". Display only; the cook's own text isn't changed.
+    static func tidyUnits(_ line: String) -> String {
+        let amount = #"([0-9½⅓⅔¼¾⅛](?:[0-9½⅓⅔¼¾⅛/.\-–]|\s(?=[0-9½⅓⅔¼¾⅛]))*)\s*"#
+        var out = line
+        let rules: [(String, NSString.CompareOptions, String)] = [
+            (amount + #"(?:table[\s-]?spoons?|tbsps?\.?|tbls?\.?|tbs\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tbsp"),
+            (amount + #"T(?![A-Za-z])"#, [.regularExpression], "$1 tbsp"),
+            (amount + #"(?:tea[\s-]?spoons?|tsps?\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tsp"),
+            (amount + #"t(?![A-Za-z])"#, [.regularExpression], "$1 tsp"),
+        ]
+        for (pattern, options, template) in rules {
+            out = out.replacingOccurrences(of: pattern, with: template, options: options)
+        }
+        return out
+    }
+
     static func scaled(_ line: String, by factor: Double) -> String {
+        let line = tidyUnits(line)
         guard factor != 1 else { return line }
         let parts = splitAmount(line)
         var tokens = parts.amount.split(separator: " ").map(String.init)

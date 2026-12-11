@@ -68,7 +68,7 @@ enum Cookbook {
                     if stories, !recipe.story.isEmpty { draw(recipe.story, small, color: .darkGray, after: 14) }
                     if !recipe.ingredients.isEmpty {
                         draw("Ingredients", sub, color: pine, after: 6)
-                        for line in recipe.ingredients { draw("•  " + line, body, after: 3) }
+                        for line in recipe.ingredients { draw("•  " + Rules.tidyUnits(line), body, after: 3) }
                         y += 10
                     }
                     let mine = steps.filter { $0.recipeID == recipe.id }.sorted { $0.position < $1.position }
