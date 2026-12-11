@@ -85,7 +85,8 @@ Light and dark (2026-12-03). Grounds, cards, text and hairlines have dark versio
 
 ## Rules (one line each, for CLAUDE.md)
 
-- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.
+- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action. Exception (Graham,
+  2026-12-10): the camera's switch-camera button is the standard icon, with a VoiceOver label.
 - Color is never the only signal (answered, waiting, and later Kept close, each have a word or symbol).
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.

@@ -82,7 +82,8 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 ## Design rules
 
 From docs/design-system/README.md and docs/design/pine-cream-gold-direction.md:
-- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.
+- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action. Exception (Graham,
+  2026-12-10): the camera's switch-camera button is the standard icon, with a VoiceOver label.
 - Color is never the only signal.
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.

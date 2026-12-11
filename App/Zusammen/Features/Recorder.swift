@@ -208,7 +208,11 @@ struct RecorderView: View {
                     .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
                     Spacer()
                     Button { camera.flip() } label: {
-                        Text("Flip").font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        Image(systemName: "arrow.triangle.2.circlepath.camera")
+                            .font(.title2).foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(.black.opacity(0.45), in: Circle())
+                            .contentShape(Circle())
                     }
                         .disabled(camera.state != .ready)
                         .accessibilityLabel("Switch camera")
