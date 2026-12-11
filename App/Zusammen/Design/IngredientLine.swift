@@ -5,7 +5,7 @@ import SwiftUI
 struct IngredientLine: View {
     let line: String
     var done: Bool? = nil
-    @ScaledMetric(relativeTo: .body) private var amountWidth: CGFloat = 66
+    @ScaledMetric(relativeTo: .body) private var amountWidth: CGFloat = 76
 
     var body: some View {
         let parts = Rules.splitAmount(line)

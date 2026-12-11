@@ -109,7 +109,10 @@ struct CookAlongView: View {
                         .background(handsFree.problem == nil ? Theme.pineFill : Theme.hearthFill)
                 }
             }
-            .safeAreaInset(edge: .bottom) { controls }
+            .safeAreaInset(edge: .bottom) {
+                // Get ready has its own "Start with step 1"; Back and Next appear once the steps begin.
+                if !(gettingReady && following == nil && !recipe.ingredients.isEmpty) { controls }
+            }
             .sheet(isPresented: $showIngredients) { ingredientsSheet }
         }
         .onAppear {
@@ -151,7 +154,7 @@ struct CookAlongView: View {
                 IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
                                     checked: $readied, doneWord: "Set out")
                 .tickFeedback(readied)
-                Button("Start with step 1") { gettingReady = false }
+                Button("Start with step 1") { current = 0; gettingReady = false }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
                 Text(readied.count == recipe.ingredients.count ? "Everything is out." : "You can start any time; nothing here is required.")
