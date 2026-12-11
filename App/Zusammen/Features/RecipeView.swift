@@ -15,6 +15,7 @@ struct RecipeView: View {
     let recipe: Recipe
 
     @State private var openStep: Step?
+    @State private var nextTimeNote = ""
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
@@ -120,9 +121,21 @@ struct RecipeView: View {
                             Text("In \(live.cookName)'s handwriting, from the card").font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
+                    if !nextTimeNote.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+                            Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
+                            Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityElement(children: .combine)
+                    }
                     if !live.story.isEmpty {
                         Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
                     }
+                    MadeRow(recipe: live)
                     if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
                         NavigationLink(value: original) {
                             Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
@@ -191,6 +204,8 @@ struct RecipeView: View {
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: live, step: step).environmentObject(store)
         }
+        .onAppear { nextTimeNote = CookLog.note(live.id) }
+        .onChange(of: cooking) { _, open in if !open { nextTimeNote = CookLog.note(live.id) } }
         .fullScreenCover(isPresented: $cooking) {
             CookAlongView(recipe: live).environmentObject(store)
         }
@@ -362,7 +377,7 @@ struct StepCard: View {
                 .frame(minWidth: 22, alignment: .leading)
                 .accessibilityLabel("Step \(step.position).")
             VStack(alignment: .leading, spacing: 0) {
-                Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                Text(StepText.attributed(step.text, ingredients: recipe.ingredients)).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if let minutes = Rules.minutes(in: step.text) {
                     Text(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min")

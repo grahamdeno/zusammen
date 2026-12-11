@@ -43,6 +43,8 @@ final class CloudStore: ObservableObject {
     @Published var steps: [Step] = []
     @Published var clips: [Clip] = []
     @Published var cooking: [CookSession] = []
+    /// "I made it" photos and videos, newest first. Kept apart from step questions and answers.
+    @Published var made: [Clip] = []
     /// The people in the current family who have joined and set a name.
     @Published var people: [Person] = []
     struct Person: Identifiable, Hashable, Codable {
@@ -314,16 +316,17 @@ final class CloudStore: ObservableObject {
                     position: (record["position"] as? Int64).map(Int.init) ?? 0,
                     text: record["text"] as? String ?? ""))
             case "Clip":
-                guard let recipe = record["recipe"] as? CKRecord.Reference,
-                      let step = record["step"] as? CKRecord.Reference else { continue }
+                guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
+                let step = record["step"] as? CKRecord.Reference
+                if step == nil && !id.hasPrefix("made-") { continue }
                 newClips.append(Clip(
                     id: id,
                     recipeID: recipe.recordID.recordName,
-                    stepID: step.recordID.recordName,
+                    stepID: step?.recordID.recordName ?? "",
                     authorName: record["authorName"] as? String ?? "Someone",
                     authorID: record["authorID"] as? String ?? "",
                     caption: record["caption"] as? String ?? "",
-                    video: keepAsset(record["video"] as? CKAsset, name: id + ".mp4"),
+                    video: keepAsset(record["video"] as? CKAsset, name: id + (id.hasPrefix("made-photo-") ? ".jpg" : ".mp4")),
                     created: record.creationDate ?? Date(),
                     pinned: (record["pinned"] as? Int64 ?? 0) != 0,
                     hidden: (record["hidden"] as? Int64 ?? 0) != 0,
@@ -354,7 +357,9 @@ final class CloudStore: ObservableObject {
         let blocked = BlockList.shared.ids
         recipes = newRecipes.filter { !blocked.contains($0.cookID) }
         steps = newSteps
-        clips = newClips.filter { !blocked.contains($0.authorID) }
+        // "I made it" photos and videos live with the recipe's last step but aren't questions or answers about it.
+        clips = newClips.filter { !blocked.contains($0.authorID) && !$0.isMade }
+        made = newClips.filter { !blocked.contains($0.authorID) && $0.isMade }.sorted { $0.created > $1.created }
         cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
         people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID) }
             .sorted { ($0.isFounder ? 0 : 1, $0.name) < ($1.isFounder ? 0 : 1, $1.name) }
@@ -490,12 +495,36 @@ final class CloudStore: ObservableObject {
         return clip.recordID.recordName
     }
 
+    /// Posts an "I made it" photo or video on the recipe, or the cook's video answer to one. It's a Clip with a
+    /// "made-" record name and no step, so it needs no new iCloud fields. The family sees it, as with
+    /// questions; the screens say so before sending.
+    func postMade(recipe: Recipe, photo: Data? = nil, video: URL? = nil, caption: String, answering: Clip? = nil) async throws {
+        guard let db = database, let zoneID else { return }
+        let kind = answering != nil ? "answer" : (photo != nil ? "photo" : "video")
+        let record = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: "made-\(kind)-" + UUID().uuidString, zoneID: zoneID))
+        record["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipe.id, zoneID: zoneID), action: .deleteSelf)
+        // No step link on purpose: editing the steps later must never delete the family's photos.
+        record["authorName"] = displayName as CKRecordValue
+        record["authorID"] = myID as CKRecordValue
+        record["caption"] = (answering.map { "For \($0.authorName)" + (caption.isEmpty ? "" : ": " + caption) } ?? caption) as CKRecordValue
+        if let photo {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try photo.write(to: file)
+            record["video"] = CKAsset(fileURL: file)
+        } else if let video {
+            record["video"] = CKAsset(fileURL: video)
+        }
+        try Self.check(try await db.modifyRecords(saving: [record], deleting: []).saveResults)
+        try await refresh()
+    }
+
     /// Only the cook can delete a recipe; its steps and videos go with it.
     func deleteRecipe(_ recipe: Recipe) async throws {
         guard let db = database, let zoneID, recipe.cookID == myID else { return }
         let ids = [recipe.id]
             + steps.filter { $0.recipeID == recipe.id }.map(\.id)
             + clips.filter { $0.recipeID == recipe.id }.map(\.id)
+            + made.filter { $0.recipeID == recipe.id }.map(\.id)
         _ = try await db.modifyRecords(saving: [], deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) })
         try await refresh()
     }
@@ -901,7 +930,7 @@ final class CloudStore: ObservableObject {
 
     private func afterRemoving(_ family: FamilyRef) async {
         guard family.id == currentFamilyID else { return }
-        recipes = []; steps = []; clips = []; cooking = []; people = []; cache = [:]
+        recipes = []; steps = []; clips = []; made = []; cooking = []; people = []; cache = [:]
         if let next = families.first {
             await switchTo(next)
         } else {

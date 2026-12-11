@@ -82,3 +82,10 @@ shared with them (shared database). Each family has its own zone-wide share.
 
 No indexes are needed: the app reads the zone with `recordZoneChanges`, not queries. The app also saves one database
 subscription per person (`family-private` for the founder, `family-shared` for members) for notifications.
+
+### "I made it" posts (2026-12-11, no schema change)
+
+A finished cook can post a photo or video to the recipe. It's a `Clip` whose record name starts `made-photo-`,
+`made-video-` or `made-answer-` (the cook's reply), with `recipe` set and **no `step`**, so editing steps never deletes
+it. A photo is a JPEG in the `video` asset field. The app keeps these apart from step questions and answers. Builds
+before 1026 skip them because they have no step.

@@ -20,6 +20,7 @@ struct CookAlongView: View {
     @State private var added: Set<String> = []
     @State private var showIngredients = false
     @State private var forward = true
+    @State private var finished = false
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
@@ -30,7 +31,12 @@ struct CookAlongView: View {
     var body: some View {
         NavigationStack {
             Group {
-            if gettingReady && following == nil && !recipe.ingredients.isEmpty {
+            if finished {
+                FinishedView(recipe: recipe) {
+                    dismiss()
+                    NotificationCenter.default.post(name: .zusammenGoHome, object: nil)
+                }
+            } else if gettingReady && following == nil && !recipe.ingredients.isEmpty {
                 getReady
             } else {
             ScrollView {
@@ -59,7 +65,7 @@ struct CookAlongView: View {
             }
             .tickFeedback(added)
             .safeAreaInset(edge: .top) {
-                if following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
+                if !finished && following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
                     TimelineView(.everyMinute) { context in
                         let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
                         let ready = context.date.addingTimeInterval(TimeInterval(left * 60))
@@ -90,12 +96,14 @@ struct CookAlongView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .topBarTrailing) {
+                    if !finished {
                     Menu {
                         Button(handsFree.isListening ? "Stop hands-free" : "Hands-free (voice)") { toggleHandsFree() }
                         if !recipe.ingredients.isEmpty { Button("Ingredients") { showIngredients = true } }
                         Button("Read this step aloud") { if steps.indices.contains(current) { handsFree.read(steps[current].text) } }
                     } label: {
                         Text(handsFree.isListening ? "Listening" : "More").font(.subheadline.bold())
+                    }
                     }
                 }
             }
@@ -111,7 +119,7 @@ struct CookAlongView: View {
             }
             .safeAreaInset(edge: .bottom) {
                 // Get ready has its own "Start with step 1"; Back and Next appear once the steps begin.
-                if !(gettingReady && following == nil && !recipe.ingredients.isEmpty) { controls }
+                if !finished && !(gettingReady && following == nil && !recipe.ingredients.isEmpty) { controls }
             }
             .sheet(isPresented: $showIngredients) { ingredientsSheet }
         }
@@ -211,8 +219,9 @@ struct CookAlongView: View {
         let left = lines.filter { !added.contains($0.id) }.count
         let index = steps.firstIndex { $0.id == step.id } ?? current
         return VStack(alignment: .leading, spacing: 18) {
-            Text(step.text)
-                .font(.heading(25, relativeTo: .title))
+            Text(StepText.attributed(step.text, ingredients: recipe.ingredients))
+                .font(.title2)
+                .lineSpacing(3)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Step \(step.position). \(step.text)")
@@ -288,7 +297,11 @@ struct CookAlongView: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(current == 0)
             Button(current >= steps.count - 1 ? "Finished" : "Next step") {
-                if current >= steps.count - 1 { dismiss() } else { go(to: current + 1) }
+                if current >= steps.count - 1 {
+                    if following == nil { finish() } else { dismiss() }
+                } else {
+                    go(to: current + 1)
+                }
             }
             .buttonStyle(PrimaryButtonStyle())
             }
@@ -321,6 +334,14 @@ struct CookAlongView: View {
     private func stopTimer() {
         timerEnd = nil
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer"])
+    }
+
+    /// The last step is done: tell the family the cook has finished, end the lock screen timer, then celebrate.
+    private func finish() {
+        if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: steps.count, done: true) } }
+        CookingLive.end()
+        handsFree.stop()
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { finished = true }
     }
 
     private func go(to index: Int) {

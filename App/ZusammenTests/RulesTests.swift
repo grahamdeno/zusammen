@@ -100,4 +100,21 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.tidyUnits("Salt to taste"), "Salt to taste")
         XCTAssertEqual(Rules.scaled("1 Tablespoon honey", by: 2), "2 tbsp honey")
     }
+
+    func testIngredientSpansBoldAmountAndName() {
+        let text = Rules.tidyUnits("Stir in 2 tablespoons finely chopped fresh cilantro and 2 tablespoons sour cream. Turn off the heat. Taste and season with kosher salt as needed.")
+        let ingredients = ["2 tablespoons finely chopped fresh cilantro", "2 tablespoons sour cream", "Kosher salt"]
+        let bold = Rules.ingredientSpans(in: text, ingredients: ingredients).map { String(text[$0]) }
+        XCTAssertEqual(bold, ["2 tbsp finely chopped fresh cilantro", "2 tbsp sour cream", "kosher salt"])
+    }
+
+    func testIngredientSpansLeaveOtherWordsAlone() {
+        let text = "Turn off the heat and let it rest."
+        XCTAssertTrue(Rules.ingredientSpans(in: text, ingredients: ["1 cup fresh basil"]).isEmpty)
+    }
+
+    func testOrdinals() {
+        XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(Rules.ordinal),
+                       ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"])
+    }
 }

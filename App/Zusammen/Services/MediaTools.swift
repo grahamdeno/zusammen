@@ -94,6 +94,15 @@ enum MediaTools {
     }
 
     /// Shrinks a card photo before it goes to iCloud.
+    /// The first frame of a video, small, for a thumbnail. Runs off the main thread.
+    static func thumbnail(_ url: URL) -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 420, height: 420)
+        guard let image = try? generator.copyCGImage(at: .zero, actualTime: nil) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
     static func jpeg(_ data: Data, maxSide: CGFloat = 2000) -> Data? {
         guard let image = UIImage(data: data) else { return nil }
         let scale = min(1, maxSide / max(image.size.width, image.size.height))

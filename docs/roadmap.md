@@ -121,6 +121,15 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
   the same rows.
 - While recording: slide up or down (or pinch) to zoom, also mid-recording; a 1x/2x button for VoiceOver and taps.
 
+### Decision 2026-12-11: after the last step, and bold ingredients (Graham approved the mockups)
+
+- Finishing a cook opens "You made it": times made (on the phone only, no streaks), send the cook a photo or video,
+  a private note for next time (shown at the top of the recipe), Make my version, Plan it again, Back to the family.
+- The cook sees "Made by the family" on the recipe and one line on home, and can answer with a video. No likes.
+- Directions show each ingredient and its amount in bold plum, in regular-weight text; units show short (tbsp, tsp).
+- Data safety (Opus): a made post is a Clip with a "made-" record name and no step link, visible to the family like
+  questions, and the screen says so before sending. No new iCloud fields. Times made and notes stay on the phone.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

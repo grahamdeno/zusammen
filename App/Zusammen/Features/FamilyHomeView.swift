@@ -51,11 +51,17 @@ struct FamilyHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     header
+                        .onReceive(NotificationCenter.default.publisher(for: .zusammenGoHome)) { _ in
+                            path = NavigationPath()
+                        }
                     if store.isOffline {
                         Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    if query.isEmpty {
+                        MadeOnHomeCard { path.append($0) }
                     }
                     if query.isEmpty, !simpleMode {
                         GettingStartedCard(addRecipe: { addingRecipe = true },
