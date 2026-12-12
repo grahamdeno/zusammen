@@ -351,6 +351,20 @@ enum Rules {
         return !target.isEmpty && plain(typed) == target
     }
 
+    /// Sorts lines read from a recipe card: a line that starts with an amount and is short ("2 cups flour",
+    /// "½ tsp salt") is an ingredient; anything else is a step.
+    static func sortCardLines(_ lines: [String]) -> (ingredients: [String], steps: [String]) {
+        var ingredients: [String] = [], steps: [String] = []
+        for line in lines {
+            let plain = line.trimmed
+            let words = plain.split(separator: " ").count
+            let startsWithAmount = plain.range(of: #"^[0-9½⅓⅔¼¾⅛]"#, options: .regularExpression) != nil
+                || plain.range(of: #"^(a |an |pinch|dash|handful)"#, options: [.regularExpression, .caseInsensitive]) != nil
+            if startsWithAmount && words <= 8 && !plain.hasSuffix(".") { ingredients.append(line) } else { steps.append(line) }
+        }
+        return (ingredients, steps)
+    }
+
     /// "1st", "2nd", "3rd", "4th", "11th", "22nd".
     static func ordinal(_ n: Int) -> String {
         let tens = n % 100, ones = n % 10

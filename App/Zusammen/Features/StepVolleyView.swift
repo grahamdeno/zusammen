@@ -460,6 +460,8 @@ struct StepVolleyView: View {
             if let video { prepared = try await MediaTools.prepareClip(video) }
             let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
             error = nil
+            // Asked here, when it's obviously useful: so you hear when they answer.
+            Notifications.ask()
             if let prepared, let clipID {
                 Task { await makeCaptions(clipID: clipID, video: prepared) }
             }

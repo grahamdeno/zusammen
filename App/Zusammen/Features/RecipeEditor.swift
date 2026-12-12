@@ -50,6 +50,10 @@ struct RecipeEditor: View {
                     if editing == nil {
                         Text("For everyone in \(store.familyTitle).")
                             .font(.subheadline).foregroundStyle(Theme.muted)
+                        if CardScanner.isAvailable {
+                            Button("Scan a recipe card") { scanning = true }
+                                .buttonStyle(SecondaryButtonStyle())
+                        }
                         importCard
                     }
 
@@ -82,9 +86,10 @@ struct RecipeEditor: View {
                             }
                         }
                         if dishData != nil {
-                            Toggle("Smart crop", isOn: $smartCrop).tint(Theme.pineFill)
-                            Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
-                            Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
+                            Toggle("Improve the photo", isOn: Binding(get: { betterLight }, set: { betterLight = $0; smartCrop = $0 }))
+                                .tint(Theme.pineFill)
+                            Text(betterLight ? "Brightened and framed on this iPhone. Turn off to use the original." : "Using the original photo.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         Text("Tip: near a window, no flash, from above. Fixes happen on this iPhone. Without a photo, the card or the cook's face is shown.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -120,37 +125,23 @@ struct RecipeEditor: View {
                                 Task { await readCard() }
                             } label: {
                                 Group {
-                                    if reading { ProgressView() } else { Text("Read the card into steps").font(.subheadline.bold()) }
+                                    if reading { ProgressView() } else { Text("Read the card").font(.subheadline.bold()) }
                                 }
                                 .frame(minHeight: 44).contentShape(Rectangle())
                             }
                         }
-                        Text("The card stays with the recipe. Reading it happens on this iPhone. Lines marked [check] were hard to read; fix them before saving.")
+                        Text("The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines marked [check] were hard to read, so check them.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Ingredients") {
-                        QuickAddLine(placeholder: "Add one, like 2 tbsp mustard, sharp", parsesIngredients: true) { lines in
-                            ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
-                        }
-                        input("One ingredient per line", text: $ingredients, lines: 4...14)
-                        if Rules.lines(from: ingredients).count > 1 {
-                            Button { arrangingIngredients = true } label: {
-                                Text("Arrange ingredients").font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44).contentShape(Rectangle())
-                            }
-                        }
+                        LineRows(text: $ingredients, placeholder: "Like 2 tbsp mustard", addLabel: "Add an ingredient")
+                        Text("Paste several lines at once and each becomes a row. Drag a row's handle to move it.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Steps") {
-                        QuickAddLine(placeholder: "Add the next step") { lines in
-                            stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
-                        }
-                        input("One step per line", text: $stepsText, lines: 4...18)
-                        if Rules.lines(from: stepsText).count > 1 {
-                            Button { arrangingSteps = true } label: {
-                                Text("Arrange steps").font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44).contentShape(Rectangle())
-                            }
-                        }
+                        LineRows(text: $stepsText, numbered: true, placeholder: "What to do", addLabel: "Add a step")
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -216,9 +207,7 @@ struct RecipeEditor: View {
                         reading = true
                         let lines = await MediaTools.readPages(scanned)
                         reading = false
-                        if !lines.isEmpty {
-                            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
-                        }
+                        if !lines.isEmpty { file(lines) }
                     }
                 }
                 .ignoresSafeArea()
@@ -314,7 +303,18 @@ struct RecipeEditor: View {
         if lines.isEmpty {
             error = "No text could be read from that photo. You can type the steps instead."
         } else {
-            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
+            file(lines)
+        }
+    }
+
+    /// Lines read from a card: ingredient-looking lines (an amount and a few words) go to Ingredients, the rest to Steps.
+    private func file(_ lines: [String]) {
+        let split = Rules.sortCardLines(lines)
+        if !split.ingredients.isEmpty {
+            ingredients = (Rules.lines(from: ingredients) + split.ingredients).joined(separator: "\n")
+        }
+        if !split.steps.isEmpty {
+            stepsText = (Rules.lines(from: stepsText) + split.steps).joined(separator: "\n")
         }
     }
 

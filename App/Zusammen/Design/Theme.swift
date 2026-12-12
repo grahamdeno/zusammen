@@ -76,17 +76,38 @@ extension Font {
 }
 
 /// The main action on a screen: a full-width word button, at least 52 points tall.
-struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.pineFill
+/// A word that acts, like "Back" or "Record a video instead": bold plum, at least 44 points tall, tappable across its box.
+struct TextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(.subheadline.bold())
+            .foregroundStyle(Theme.pine)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// The main button. A plain plum fill inside content; Liquid Glass only when it floats over content
+/// (Add a recipe on home, Cook this on a recipe), as `PrimaryButtonStyle(floating: true)`.
+struct PrimaryButtonStyle: ButtonStyle {
+    var color: Color = Theme.pineFill
+    var floating = false
+    func makeBody(configuration: Configuration) -> some View {
+        let label = configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(.white)
             .contentShape(Capsule())
-            .glassCapsule(tint: color, pressed: configuration.isPressed)
-            .pressFeel(configuration.isPressed)
-            .contentShape(Capsule())
+        Group {
+            if floating {
+                label.glassCapsule(tint: color, pressed: configuration.isPressed)
+            } else {
+                label.background(color.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
+            }
+        }
+        .pressFeel(configuration.isPressed)
+        .contentShape(Capsule())
     }
 }
 
@@ -98,6 +119,15 @@ extension View {
         } else {
             self.background(tint.opacity(pressed ? 0.85 : 1), in: Capsule())
                 .shadow(color: tint.opacity(0.25), radius: 10, y: 4)
+        }
+    }
+
+    /// A word in the toolbar: iOS 26 already draws a glass capsule around it, so only older iOS gets one here.
+    @ViewBuilder func toolbarPill() -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            self.background(.ultraThinMaterial, in: Capsule())
         }
     }
 

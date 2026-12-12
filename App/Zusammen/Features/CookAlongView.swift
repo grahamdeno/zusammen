@@ -21,6 +21,7 @@ struct CookAlongView: View {
     @State private var showIngredients = false
     @State private var forward = true
     @State private var finished = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmLeave = false
     @State private var keepPlace = true
     @AppStorage("shareCooking") private var shareCooking = true
@@ -177,6 +178,9 @@ struct CookAlongView: View {
             Button("Keep cooking", role: .cancel) {}
         } message: {
             Text("You're on step \(current + 1) of \(steps.count).")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zusammenCookNext)) { _ in
+            if !finished, !gettingReady, current < steps.count - 1 { go(to: current + 1) }
         }
         .accessibilityAction(named: "Next step") { go(to: current + 1) }
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
@@ -340,7 +344,8 @@ struct CookAlongView: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-            HStack(spacing: 12) {
+            let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+            pair {
             Button("Back") { go(to: current - 1) }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(current == 0)
@@ -370,6 +375,7 @@ struct CookAlongView: View {
     private func startTimer(minutes: Int, step: Step) {
         let end = Date().addingTimeInterval(TimeInterval(minutes * 60))
         timerEnd = end
+        Notifications.ask()
         // With the app open, buzz when it's done too (the notification plays the sound).
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))

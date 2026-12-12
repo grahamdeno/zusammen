@@ -140,6 +140,16 @@ times), timer buzz and banner with the app open, wording fixes, header traits, r
 Removed: Most talked about, the Charcoal dark tone, Simple mode, counts under the family name, press haptics.
 Batch B (home, first launch, editor, finish screen, large text, design tidy) gets mockups first.
 
+### Decision 2026-12-11: design review Batch B (Graham approved all five mockups)
+
+Home with recipes first (faces and controls on one line, the family name as title, Getting started as one line);
+first launch with an example and two doors (Start a family, I have an invite), notifications asked when first useful,
+Open Settings on the iCloud screen; recipe entry as one list of rows (type, drag, delete, paste many lines, Return
+adds a row) with card lines sorted into ingredients and steps and one "Improve the photo" switch; finish screen led by
+the photo with one main button; largest text sizes stack amounts and Back/Next and use one column on home; Liquid
+Glass only on floating buttons; no double capsule on Edit; the lock screen follows dark mode and has Next step;
+recipes zoom out of their cards. Still to do: speak-to-add ("Say it"), fewer type sizes and corner radii, token names.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

@@ -117,4 +117,11 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(Rules.ordinal),
                        ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"])
     }
+
+    func testCardLinesSortIntoIngredientsAndSteps() {
+        let split = Rules.sortCardLines(["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "Mix the dry things together.",
+                                         "Bake 30 minutes at 350", "3 eggs, beaten"])
+        XCTAssertEqual(split.ingredients, ["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "3 eggs, beaten"])
+        XCTAssertEqual(split.steps, ["Mix the dry things together.", "Bake 30 minutes at 350"])
+    }
 }

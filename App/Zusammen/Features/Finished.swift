@@ -59,6 +59,7 @@ struct FinishedView: View {
     @State private var planned = false
     @State private var madeMine = false
     @State private var appeared = false
+    @State private var taken: Data?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var iAmCook: Bool { recipe.cookID == store.myID }
@@ -67,61 +68,44 @@ struct FinishedView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                VStack(spacing: 10) {
-                    AppMark(background: false)
-                        .frame(width: 72, height: 72)
-                        .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
-                        .opacity(appeared || reduceMotion ? 1 : 0)
-                    Text("You made it").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(iAmCook ? recipe.title : "\(recipe.title), from \(recipe.cookName)")
-                        .font(.body).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
-                    if times > 0 {
-                        Text("\(Rules.ordinal(times)) time making it · only you see this")
-                            .font(.footnote).foregroundStyle(Theme.muted)
-                            .padding(.horizontal, 12).padding(.vertical, 6)
-                            .background(Theme.paper, in: Capsule())
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 24)
-                .padding(.bottom, 8)
-
-                sendCard
-                noteCard
-
-                HStack(spacing: 10) {
-                    if !iAmCook {
-                        Button(madeMine ? "Saved as yours" : "Make my version") {
-                            Task {
-                                do { try await store.makeMyVersion(of: recipe); madeMine = true } catch { self.error = CloudStore.friendly(error) }
+                hero
+                VStack(alignment: .leading, spacing: 14) {
+                    sendArea
+                    noteCard
+                    HStack(spacing: 18) {
+                        if !iAmCook {
+                            Button(madeMine ? "Saved as yours" : "Make my version") {
+                                Task {
+                                    do { try await store.makeMyVersion(of: recipe); madeMine = true } catch { self.error = CloudStore.friendly(error) }
+                                }
                             }
+                            .disabled(madeMine)
+                            .buttonStyle(TextButtonStyle())
                         }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .disabled(madeMine)
+                        Button(planned ? "On your shopping list" : "Plan it again") {
+                            shopping.add(recipe, when: "Soon")
+                            planned = true
+                        }
+                        .disabled(planned)
+                        .buttonStyle(TextButtonStyle())
                     }
-                    Button(planned ? "On your list" : "Plan it again") {
-                        shopping.add(recipe, when: "Soon")
-                        planned = true
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(planned)
                 }
-                if planned {
-                    Text("Its ingredients are on your shopping list.").font(.footnote).foregroundStyle(Theme.muted)
-                }
+                .padding(.horizontal, 20)
             }
-            .padding(20)
         }
+        .ignoresSafeArea(edges: .top)
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.cream)
         .safeAreaInset(edge: .bottom) {
-            Button("Done") {
+            Button {
                 CookLog.setNote(note, for: recipe.id)
                 onDone()
+            } label: {
+                Text("Done").font(.headline).foregroundStyle(Theme.pine)
+                    .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .padding(.horizontal, 20).padding(.vertical, 10)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
             .background(Theme.cream)
         }
         .sensoryFeedback(.success, trigger: appeared)
@@ -129,13 +113,13 @@ struct FinishedView: View {
             guard times == 0 else { return }
             times = CookLog.markMade(recipe.id)
             note = CookLog.note(recipe.id)
-            if reduceMotion { appeared = true } else { withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { appeared = true } }
+            if reduceMotion { appeared = true } else { withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { appeared = true } }
         }
         .onChange(of: note) { _, text in CookLog.setNote(text, for: recipe.id) }
         .fullScreenCover(isPresented: $takingPhoto) {
             DishCamera { data in
                 takingPhoto = false
-                if let data { Task { await send(photo: MediaTools.jpeg(data) ?? data) } }
+                if let data { taken = MediaTools.jpeg(data) ?? data }
             }
         }
         .fullScreenCover(isPresented: $recording) {
@@ -150,33 +134,68 @@ struct FinishedView: View {
         } message: { Text(error ?? "") }
     }
 
-    private var sendCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                Avatar(name: recipe.cookName, userID: recipe.cookID, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(iAmCook ? "Show the family how it turned out" : "Show \(recipe.cookName) how it turned out")
-                        .font(.headline).foregroundStyle(Theme.ink)
-                    Text(iAmCook ? "A photo or a short video on your recipe." : "\(recipe.cookName) would love to see it.")
-                        .font(.subheadline).foregroundStyle(Theme.muted)
+    /// The photo you just took fills the top; before that, the recipe's own photo, or a plum field with the mark.
+    private var hero: some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let taken, let image = UIImage(data: taken) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else if let url = recipe.dishPhoto, let image = UIImage(contentsOfFile: url.path) {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    ZStack {
+                        LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
+                        AppMark(background: false).frame(width: 96, height: 96)
+                            .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
+                            .opacity(appeared || reduceMotion ? 1 : 0)
+                            .padding(.bottom, 60)
+                    }
                 }
             }
-            if let sent {
-                Text(sent).font(.callout).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-            } else if sending {
-                HStack(spacing: 10) { ProgressView(); Text("Sending…").foregroundStyle(Theme.muted) }
-                    .frame(minHeight: 50)
-            } else {
-                HStack(spacing: 10) {
-                    Button("Take a photo") { takingPhoto = true }.buttonStyle(PrimaryButtonStyle())
-                    Button("Record a video") { recording = true }.buttonStyle(SecondaryButtonStyle())
-                }
-                Text("Goes on this recipe for everyone in \(store.familyTitle).")
-                    .font(.footnote).foregroundStyle(Theme.muted)
+            .frame(height: 380)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .accessibilityHidden(true)
+            LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .center, endPoint: .bottom)
+                .frame(height: 380)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("You made it").font(.display(34, relativeTo: .largeTitle))
+                    .accessibilityAddTraits(.isHeader)
+                Text((iAmCook ? recipe.title : "\(recipe.title), from \(recipe.cookName)")
+                     + (times > 0 ? " · your \(Rules.ordinal(times)) time" : ""))
+                    .font(.body)
             }
+            .foregroundStyle(.white)
+            .padding(20)
         }
-        .padding(16)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+        .frame(height: 380)
+    }
+
+    @ViewBuilder private var sendArea: some View {
+        if let sent {
+            Text(sent).font(.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+        } else if sending {
+            HStack(spacing: 10) { ProgressView(); Text("Sending…").foregroundStyle(Theme.muted) }.frame(minHeight: 52)
+        } else if taken != nil {
+            Text("Your photo goes on the recipe for everyone in \(store.familyTitle).")
+                .font(.subheadline).foregroundStyle(Theme.muted)
+            Button(iAmCook ? "Share with the family" : "Send to \(recipe.cookName)") {
+                Task { await send(photo: taken) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            HStack(spacing: 18) {
+                Button("Retake") { takingPhoto = true }.buttonStyle(TextButtonStyle())
+                Button("Record a video instead") { taken = nil; recording = true }.buttonStyle(TextButtonStyle())
+            }
+        } else {
+            Text(iAmCook ? "Show the family how it turned out." : "\(recipe.cookName) would love to see how it turned out.")
+                .font(.body).foregroundStyle(Theme.ink)
+            Button("Take a photo") { takingPhoto = true }
+                .buttonStyle(PrimaryButtonStyle())
+            Button("Record a video instead") { recording = true }
+                .buttonStyle(TextButtonStyle())
+        }
     }
 
     private var noteCard: some View {

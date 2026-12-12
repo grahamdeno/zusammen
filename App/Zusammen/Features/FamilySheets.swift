@@ -4,12 +4,13 @@ import SwiftUI
 /// The family button on home: the faces of the people in this family and its name. Opens "Your families".
 struct FamilyButton: View {
     @EnvironmentObject private var store: CloudStore
+    var showFaces = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                if !store.people.isEmpty {
+                if showFaces, !store.people.isEmpty {
                     HStack(spacing: 6) {
                         FacePile(names: store.people.map(\.name), size: 30)
                         if store.people.count > 4 {
@@ -19,7 +20,7 @@ struct FamilyButton: View {
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(store.familyTitle)
-                        .font(.display(34))
+                        .font(.display(30, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.pine)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -467,31 +468,44 @@ struct GettingStartedCard: View {
 
     var shouldShow: Bool { done < 3 && !hidden }
 
+    /// The next thing to do, on one line, with its button.
+    private var next: (title: String, action: String?, run: () -> Void)? {
+        if !addedRecipe { return ("Next: add your first recipe", "Add", addRecipe) }
+        if !invited { return ("Next: invite your family", "Invite", invite) }
+        if !asked {
+            if let recipe = someoneElses { return ("Next: ask the cook about a step", "Ask", { ask(recipe) }) }
+            return ("Next: ask about a step, once someone else adds a recipe", nil, {})
+        }
+        return nil
+    }
+
     var body: some View {
-        if shouldShow {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text("Getting started").font(.heading(18)).foregroundStyle(Theme.ink)
-                    Text("\(done) of 3 done").font(.footnote).foregroundStyle(Theme.muted)
-                    Spacer()
-                    Button {
-                        hiddenFor = (hiddenFor.split(separator: "\n").map(String.init) + [store.currentFamilyID]).joined(separator: "\n")
-                    } label: {
-                        Text("Hide").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+        if shouldShow, let next {
+            HStack(spacing: 10) {
+                Text("\(done) of 3").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                Text(next.title).font(.subheadline).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if let action = next.action {
+                    Button(action: next.run) {
+                        Text(action).font(.subheadline.bold()).foregroundStyle(Theme.pine)
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Hide getting started")
+                    .buttonStyle(.plain)
                 }
-                item("Add your first recipe", done: addedRecipe, action: "Add", run: addRecipe)
-                item("Invite your family", done: invited, action: "Invite", run: invite)
-                if let recipe = someoneElses {
-                    item("Ask the cook about a step", done: asked, action: "Ask") { ask(recipe) }
-                } else {
-                    item("Ask the cook about a step", done: asked, action: nil, note: "Once someone else adds a recipe") {}
+                Button {
+                    hiddenFor = (hiddenFor.split(separator: "\n").map(String.init) + [store.currentFamilyID]).joined(separator: "\n")
+                } label: {
+                    Image(systemName: "xmark").font(.footnote.bold()).foregroundStyle(Theme.muted)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Hide getting started")
             }
-            .padding(16)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.leading, 14).padding(.vertical, 2)
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Getting started, \(done) of 3 done")
         }
     }
 

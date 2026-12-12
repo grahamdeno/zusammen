@@ -16,6 +16,7 @@ struct RecipeView: View {
 
     @State private var openStep: Step?
     @State private var nextTimeNote = ""
+    @State private var confirmBlock = false
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
@@ -180,23 +181,21 @@ struct RecipeView: View {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
                     } else {
                         Button("Report") { Report.compose(what: "the recipe \(live.title)", by: live.cookName, in: store.familyTitle) }
-                        Button("Block \(live.cookName)", role: .destructive) {
-                            Task { await store.block(live.cookID); dismiss() }
-                        }
+                        Button("Block \(live.cookName)", role: .destructive) { confirmBlock = true }
                     }
                 } label: {
                     Text(isMine ? "Edit" : "More")
                         .font(.subheadline.bold())
                         .foregroundStyle(Theme.pine)
                         .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .toolbarPill()
                 }
             }
         }
         .safeAreaInset(edge: .bottom) {
             if !steps.isEmpty {
                 Button("Cook this") { cooking = true }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(floating: true))
                     .padding(.horizontal, 20)
                     .padding(.bottom, 6)
             }
@@ -245,6 +244,11 @@ struct RecipeView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
             }
+        }
+        .confirmationDialog("Block \(live.cookName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await store.block(live.cookID); dismiss() } }
+        } message: {
+            Text("You won't see their recipes, videos or notes on this iPhone. They aren't told. You can unblock them in Settings.")
         }
         .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {

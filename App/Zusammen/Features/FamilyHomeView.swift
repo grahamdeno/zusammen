@@ -12,6 +12,8 @@ struct FamilyHomeView: View {
     @State private var category: FoodCategory?
     @State private var query = ""
     @State private var path = NavigationPath()
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Namespace private var zoom
     @State private var showingFamilies = false
     @State private var showingList = false
     @State private var following: CookSession?
@@ -96,11 +98,14 @@ struct FamilyHomeView: View {
             }
             .background(Theme.cream.ignoresSafeArea())
             .refreshable { try? await store.refresh() }
-            .navigationDestination(for: Recipe.self) { RecipeView(recipe: $0) }
+            .navigationDestination(for: Recipe.self) { recipe in
+                // Opening a recipe grows it out of its card (the system tones this down with Reduce Motion).
+                RecipeView(recipe: recipe).navigationTransition(.zoom(sourceID: recipe.id, in: zoom))
+            }
             .toolbar(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom) {
                 Button("Add a recipe") { addingRecipe = true }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(floating: true))
                     .padding(.horizontal, 20)
                     .padding(.bottom, 6)
             }
@@ -118,36 +123,42 @@ struct FamilyHomeView: View {
         }
     }
 
+    /// Faces and the app's few controls on one line, then the family's name as the title. Recipes follow straight away.
     private var header: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                FamilyButton { showingFamilies = true }
-            }
-            Button { showingList = true } label: {
-                ZStack(alignment: .topTrailing) {
-                    Circle().fill(Theme.paper).frame(width: 44, height: 44)
-                        .overlay(Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine))
-                        .overlay(Circle().stroke(Theme.line))
-                    let open = shopping.items.filter { !$0.checked }.count
-                    if open > 0 {
-                        Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
-                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.pineFill, in: Capsule())
-                    }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button { showingFamilies = true } label: {
+                    FacePile(names: store.people.map(\.name), size: 30)
+                        .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .contentShape(Circle())
+                .buttonStyle(.plain)
+                .accessibilityLabel("Your families")
+                .opacity(store.people.isEmpty ? 0 : 1)
+                Spacer()
+                Button { showingList = true } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Circle().fill(Theme.paper).frame(width: 44, height: 44)
+                            .overlay(Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine))
+                        let open = shopping.items.filter { !$0.checked }.count
+                        if open > 0 {
+                            Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
+                                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                                .background(Theme.pineFill, in: Capsule())
+                        }
+                    }
+                    .contentShape(Circle())
+                }
+                .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
+                Button { showingProfile = true } label: {
+                    Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(Theme.paper, in: Capsule())
+                        .contentShape(Capsule())
+                }
             }
-            .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
-            Button { showingProfile = true } label: {
-                Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    .background(Theme.paper, in: Capsule())
-                    .overlay(Capsule().stroke(Theme.line))
-                    .contentShape(Capsule())
-            }
-            .accessibilityLabel("Settings: you and the app")
+            FamilyButton(showFaces: false) { showingFamilies = true }
         }
-        .padding(.top, 12)
+        .padding(.top, 8)
     }
 
     private func invite() async {
@@ -313,11 +324,13 @@ struct FamilyHomeView: View {
                 .padding(.vertical, 40)
                 .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
             } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), spacing: 14, alignment: .top)],
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
                           alignment: .leading, spacing: 18) {
                     ForEach(shown) { recipe in
-                        NavigationLink(value: recipe) { RecipeCard(recipe: recipe) }
-                            .buttonStyle(.plain)
+                        NavigationLink(value: recipe) {
+                            RecipeCard(recipe: recipe).matchedTransitionSource(id: recipe.id, in: zoom)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -373,7 +386,6 @@ struct NameSheet: View {
             Spacer()
             Button("Save") {
                 Task { try? await store.rename(me: name.trimmed) }
-                Notifications.ask()
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())
