@@ -300,7 +300,7 @@ struct RecipeView: View {
     private var ingredientsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Ingredients").font(.heading(22)).foregroundStyle(Theme.ink)
+                Text("Ingredients").font(.heading(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("\(live.ingredients.count)").font(.subheadline).foregroundStyle(Theme.muted)
             }
@@ -338,7 +338,7 @@ struct RecipeView: View {
 
     private var stepsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink)
+            Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             Text(isMine ? "Tap a step to show how you do it, or to answer the family."
                         : "Tap a step to watch the videos or ask \(live.cookName) about it.")
                 .font(.footnote).foregroundStyle(Theme.muted)
@@ -393,14 +393,14 @@ struct StepCard: View {
                 Divider().overlay(Theme.line).padding(.vertical, 10)
                 HStack(spacing: 8) {
                     if clips.isEmpty {
-                        Text("Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text(recipe.cookID == store.myID ? "Show how you do this" : "Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     } else {
                         FacePile(names: clips.map(\.authorName), size: 24)
                         Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         if new > 0 { Tag(text: "\(new) new") }
-                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Color(UIColor(hex: 0xA8741F))) }
+                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Theme.pineFill) }
                         Spacer(minLength: 0)
-                        Text("Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     }
                 }
             }

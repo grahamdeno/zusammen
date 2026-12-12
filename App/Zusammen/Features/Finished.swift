@@ -116,7 +116,7 @@ struct FinishedView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.cream)
         .safeAreaInset(edge: .bottom) {
-            Button("Back to the family") {
+            Button("Done") {
                 CookLog.setNote(note, for: recipe.id)
                 onDone()
             }
@@ -157,7 +157,7 @@ struct FinishedView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(iAmCook ? "Show the family how it turned out" : "Show \(recipe.cookName) how it turned out")
                         .font(.headline).foregroundStyle(Theme.ink)
-                    Text(iAmCook ? "A photo or a short video on your recipe." : "The cook loves seeing this.")
+                    Text(iAmCook ? "A photo or a short video on your recipe." : "\(recipe.cookName) would love to see it.")
                         .font(.subheadline).foregroundStyle(Theme.muted)
                 }
             }

@@ -1003,7 +1003,11 @@ final class CloudStore: ObservableObject {
         }
     }
 
+    /// The last problem's technical details, for Settings > Copy problem details. Never shown on screen.
+    nonisolated(unsafe) static var lastProblem = ""
+
     static func friendly(_ error: Error) -> String {
+        lastProblem = "\(Date().formatted(.iso8601)) \(String(describing: error))"
         if let ck = error as? CKError {
             switch ck.code {
             case .networkUnavailable, .networkFailure:
@@ -1015,10 +1019,9 @@ final class CloudStore: ObservableObject {
             case .participantMayNeedVerification:
                 return "Apple needs to confirm this invite is for you. Open the link again from Messages or Mail."
             case .invalidArguments, .serverRejectedRequest:
-                // iCloud's own reason helps find the cause; it names fields, never family content.
-                return "iCloud refused the change (\(ck.code.rawValue)): \(ck.localizedDescription)"
+                return "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us."
             default:
-                return "Something went wrong with iCloud (\(ck.code.rawValue)). Try again in a moment."
+                return "iCloud couldn't finish that. Try again in a moment."
             }
         }
         return error.localizedDescription

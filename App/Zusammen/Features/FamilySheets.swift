@@ -140,7 +140,7 @@ struct FamiliesSheet: View {
                     }
                     Spacer(minLength: 8)
                     if current {
-                        Text("Open now").font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        Text("Current").font(.footnote.bold()).foregroundStyle(Theme.pine)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -228,7 +228,7 @@ struct FamilyScreen: View {
                     }
                 }
 
-                section("Keep") {
+                section("Cookbook") {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("A printed cookbook").font(.headline).foregroundStyle(Theme.ink)
                         Text("A PDF of this family's recipes, made on your iPhone, ready to print or keep. You choose where it goes.")

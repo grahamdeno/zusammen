@@ -21,6 +21,9 @@ struct CookAlongView: View {
     @State private var showIngredients = false
     @State private var forward = true
     @State private var finished = false
+    @State private var confirmLeave = false
+    @State private var keepPlace = true
+    @AppStorage("shareCooking") private var shareCooking = true
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
@@ -69,6 +72,7 @@ struct CookAlongView: View {
                     TimelineView(.everyMinute) { context in
                         let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
                         let ready = context.date.addingTimeInterval(TimeInterval(left * 60))
+                        let timed = steps.contains { Rules.minutes(in: $0.text) != nil }
                         VStack(spacing: 8) {
                             HStack(spacing: 4) {
                                 ForEach(steps.indices, id: \.self) { index in
@@ -79,14 +83,16 @@ struct CookAlongView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text("Step \(current + 1) of \(steps.count)")
                                 Spacer()
-                                (Text("Ready at ") + Text(ready, style: .time).bold().foregroundColor(Theme.ink) + Text(" · about \(left) min"))
+                                if timed && left > 0 {
+                                    (Text("Ready at ") + Text(ready, style: .time).bold().foregroundColor(Theme.ink) + Text(" · about \(left) min"))
+                                }
                             }
                             .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 8)
                         .background(Theme.cream)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
+                        .accessibilityLabel(timed && left > 0 ? "Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go" : "Step \(current + 1) of \(steps.count)")
                     }
                 }
             }
@@ -94,7 +100,11 @@ struct CookAlongView: View {
             .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close") {
+                        if !finished && following == nil && (current > 0 || !added.isEmpty) { confirmLeave = true } else { dismiss() }
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     if !finished {
                     Menu {
@@ -128,11 +138,24 @@ struct CookAlongView: View {
             if let following {
                 current = Rules.clampStep(following.step - 1, count: steps.count)
             } else {
-                Task { sessionID = await store.startCooking(recipe) }
+                if shareCooking { Task { sessionID = await store.startCooking(recipe) } }
                 CookingLive.start(title: recipe.title, state: liveState)
+                if let saved = CookPlace.saved(recipe.id) {
+                    current = Rules.clampStep(saved.step, count: steps.count)
+                    added = saved.added
+                    readied = saved.readied
+                    gettingReady = false
+                }
             }
         }
         .onDisappear {
+            if following == nil {
+                if finished || !keepPlace || (current == 0 && added.isEmpty) {
+                    CookPlace.clear(recipe.id)
+                } else {
+                    CookPlace.save(recipe.id, step: current, added: added, readied: readied)
+                }
+            }
             handsFree.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
@@ -148,6 +171,13 @@ struct CookAlongView: View {
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
         }
+        .confirmationDialog("Stop cooking for now?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Stop, and keep my place") { keepPlace = true; dismiss() }
+            Button("Stop, and start over next time") { keepPlace = false; dismiss() }
+            Button("Keep cooking", role: .cancel) {}
+        } message: {
+            Text("You're on step \(current + 1) of \(steps.count).")
+        }
         .accessibilityAction(named: "Next step") { go(to: current + 1) }
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
     }
@@ -162,11 +192,29 @@ struct CookAlongView: View {
                 IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
                                     checked: $readied, doneWord: "Set out")
                 .tickFeedback(readied)
-                Button("Start with step 1") { current = 0; gettingReady = false }
+                Button("Start cooking") { current = 0; gettingReady = false }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
-                Text(readied.count == recipe.ingredients.count ? "Everything is out." : "You can start any time; nothing here is required.")
+                Text(readied.count == recipe.ingredients.count ? "Everything is out." : "Tick things off as you set them out, or just start.")
                     .font(.footnote).foregroundStyle(Theme.muted)
+                Toggle(isOn: $shareCooking) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Let the family see I'm cooking").font(.subheadline.bold())
+                        Text(shareCooking ? "Everyone in \(store.familyTitle) can see you're cooking this and follow along."
+                             : "No one is told you're cooking.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                }
+                .tint(Theme.pineFill)
+                .padding(.top, 8)
+                .onChange(of: shareCooking) { _, on in
+                    if on {
+                        if sessionID == nil { Task { sessionID = await store.startCooking(recipe) } }
+                    } else if let id = sessionID {
+                        Task { await store.updateCooking(sessionID: id, step: current + 1, done: true) }
+                        sessionID = nil
+                    }
+                }
             }
             .padding(20)
         }
@@ -296,7 +344,7 @@ struct CookAlongView: View {
             Button("Back") { go(to: current - 1) }
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(current == 0)
-            Button(current >= steps.count - 1 ? "Finished" : "Next step") {
+            Button(current >= steps.count - 1 ? "Finish" : "Next step") {
                 if current >= steps.count - 1 {
                     if following == nil { finish() } else { dismiss() }
                 } else {
@@ -320,7 +368,16 @@ struct CookAlongView: View {
     }
 
     private func startTimer(minutes: Int, step: Step) {
-        timerEnd = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        let end = Date().addingTimeInterval(TimeInterval(minutes * 60))
+        timerEnd = end
+        // With the app open, buzz when it's done too (the notification plays the sound).
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
+            guard timerEnd == end else { return }
+            let buzz = UINotificationFeedbackGenerator()
+            for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
+            UIAccessibility.post(notification: .announcement, argument: "\(timerLabel) is done")
+        }
         timerLabel = "Step \(step.position) timer"
         let content = UNMutableNotificationContent()
         content.title = "Timer done"
@@ -350,5 +407,42 @@ struct CookAlongView: View {
         forward = target > current
         if reduceMotion { current = target } else { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { current = target } }
         UIAccessibility.post(notification: .announcement, argument: "Step \(current + 1)")
+    }
+}
+
+/// Where you stopped in a recipe, on this iPhone, so closing cook along mid-way doesn't lose your step or ticks.
+/// Forgotten after a day, or when you finish or choose to start over.
+enum CookPlace {
+    struct Place: Codable {
+        var step: Int
+        var added: Set<String>
+        var readied: Set<String>
+        var at: Date
+    }
+
+    private static func all() -> [String: Place] {
+        guard let data = UserDefaults.standard.data(forKey: "cookPlaces") else { return [:] }
+        return (try? JSONDecoder().decode([String: Place].self, from: data)) ?? [:]
+    }
+
+    private static func write(_ places: [String: Place]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "cookPlaces")
+    }
+
+    static func saved(_ recipeID: String) -> Place? {
+        guard let place = all()[recipeID], place.at.timeIntervalSinceNow > -86400 else { return nil }
+        return place
+    }
+
+    static func save(_ recipeID: String, step: Int, added: Set<String>, readied: Set<String>) {
+        var places = all()
+        places[recipeID] = Place(step: step, added: added, readied: readied, at: Date())
+        write(places)
+    }
+
+    static func clear(_ recipeID: String) {
+        var places = all()
+        places[recipeID] = nil
+        write(places)
     }
 }

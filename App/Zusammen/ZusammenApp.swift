@@ -7,23 +7,30 @@ import UserNotifications
 struct ZusammenApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = CloudStore.shared
-    @AppStorage("simpleMode") private var simpleMode = false
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .id(darkTone)
                 .environmentObject(store)
                 .tint(Theme.pine)
                 .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
-                .dynamicTypeSize(simpleMode ? DynamicTypeSize.xxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
         }
     }
 }
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    /// A kitchen timer must make noise even with the app open: show it and play its sound.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {

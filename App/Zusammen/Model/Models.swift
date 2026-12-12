@@ -136,7 +136,8 @@ enum Rules {
     }
 
     /// Minutes each step is likely to take: the time written in it, or a few minutes for hands-on steps.
-    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 5 }
+    /// Minutes a step says it takes, or 0 when it doesn't say. "Ready at" shows only when some step has a time.
+    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 0 }
 
     /// A safe file name from a title: letters, numbers and spaces only, never empty.
     static func fileName(_ title: String) -> String {

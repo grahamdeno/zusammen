@@ -11,6 +11,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     @Published var state: State = .starting
     @Published var elapsed: Double = 0
     @Published var recorded: URL?
+    /// False when the microphone was refused: videos record without sound.
+    @Published var hasMicrophone = true
     /// 1 is no zoom. Changed by sliding up and down on the screen, pinching, or the Zoom button.
     @Published private(set) var zoom: CGFloat = 1
     static let maxZoom: CGFloat = 5
@@ -27,6 +29,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
             let video = await AVCaptureDevice.requestAccess(for: .video)
             let audio = await AVCaptureDevice.requestAccess(for: .audio)
             guard video else { await set(.denied); return }
+            await MainActor.run { self.hasMicrophone = audio }
             queue.async { self.configure(withAudio: audio) }
         }
     }
@@ -95,6 +98,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     func toggleRecording() {
         if state == .recording {
             queue.async { self.output.stopRecording() }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            UIAccessibility.post(notification: .announcement, argument: "Recording stopped")
             return
         }
         guard state == .ready else { return }
@@ -107,6 +112,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
             self.output.startRecording(to: url, recordingDelegate: self)
         }
         state = .recording
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        UIAccessibility.post(notification: .announcement, argument: "Recording")
         elapsed = 0
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -200,7 +207,11 @@ struct RecorderView: View {
                     }
                     Spacer()
                     VStack(spacing: 2) {
-                        Text(prompt).font(.subheadline.bold()).multilineTextAlignment(.center)
+                        Text(prompt).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2)
+                        if !camera.hasMicrophone {
+                            Text("No sound: the microphone is off for Zusammen in Settings.")
+                                .font(.caption.bold()).foregroundStyle(.white)
+                        }
                         Text("\(audience) will see this").font(.caption)
                     }
                     .foregroundStyle(.white)

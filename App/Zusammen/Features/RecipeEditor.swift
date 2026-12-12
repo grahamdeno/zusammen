@@ -32,6 +32,14 @@ struct RecipeEditor: View {
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
+    @State private var original = ""
+    @State private var confirmDiscard = false
+
+    /// Anything typed, picked or removed since the editor opened, so closing never silently loses it.
+    private var changed: Bool {
+        [title, story, ingredients, stepsText].joined(separator: "\u{1}") != original
+            || cardData != nil || dishData != nil || !pages.isEmpty || removeCard || removeDish
+    }
 
     private var hasCard: Bool { cardData != nil || (editing?.cardPhoto != nil && !removeCard) }
 
@@ -39,7 +47,11 @@ struct RecipeEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if editing == nil { importCard }
+                    if editing == nil {
+                        Text("For everyone in \(store.familyTitle).")
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                        importCard
+                    }
 
                     section("Recipe") {
                         input("Name, like Sunday pot roast", text: $title)
@@ -153,10 +165,12 @@ struct RecipeEditor: View {
             .navigationTitle(editing == nil ? "Add a recipe" : "Edit recipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button(editing == nil ? "Share" : "Save") { Task { await save() } }
+                        Button(editing == nil ? "Add" : "Save") { Task { await save() } }
                             .disabled(title.trimmed.isEmpty || Rules.lines(from: stepsText).isEmpty)
                     }
                 }
@@ -170,6 +184,11 @@ struct RecipeEditor: View {
                 }
             }
             .onAppear(perform: load)
+            .interactiveDismissDisabled(changed)
+            .confirmationDialog(editing == nil ? "Discard this recipe?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
             .onChange(of: dishItem) { _, item in
                 Task {
                     if let data = try? await item?.loadTransferable(type: Data.self) {
@@ -257,12 +276,14 @@ struct RecipeEditor: View {
     }
 
     private func load() {
-        guard !loaded, let recipe = editing else { return }
+        guard !loaded else { return }
         loaded = true
+        guard let recipe = editing else { original = ["", "", "", ""].joined(separator: "\u{1}"); return }
         title = recipe.title
         story = recipe.story
         ingredients = recipe.ingredients.joined(separator: "\n")
         stepsText = Rules.steps(store.steps, recipeID: recipe.id).map(\.text).joined(separator: "\n")
+        original = [title, story, ingredients, stepsText].joined(separator: "\u{1}")
     }
 
     @State private var sourceURL = ""
@@ -279,7 +300,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
-            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then Save."
+            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add."
         } catch {
             self.error = error.localizedDescription
         }

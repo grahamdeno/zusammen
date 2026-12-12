@@ -151,7 +151,7 @@ final class Servings: ObservableObject {
         UserDefaults.standard.set(factors, forKey: "servings")
     }
 
-    static func label(_ factor: Double) -> String { factor == 0.5 ? "½×" : "\(Int(factor))×" }
+    static func label(_ factor: Double) -> String { factor == 0.5 ? "Half" : factor == 1 ? "1×" : factor == 2 ? "Double" : factor == 3 ? "Triple" : "\(Int(factor))×" }
 }
 
 /// The ½× 1× 2× 3× control.
@@ -161,7 +161,7 @@ struct ServingsPicker: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
+            Text("Amount").font(.subheadline).foregroundStyle(Theme.muted)
             ForEach(Servings.choices, id: \.self) { factor in
                 let selected = servings.factor(recipeID) == factor
                 Button { servings.set(factor, for: recipeID) } label: {
@@ -173,7 +173,7 @@ struct ServingsPicker: View {
                         .overlay(Capsule().stroke(selected ? .clear : Theme.line))
                         .contentShape(Capsule())
                 }
-                    .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
+                    .accessibilityLabel("Amount: \(Servings.label(factor))")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }

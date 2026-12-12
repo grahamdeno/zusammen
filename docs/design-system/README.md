@@ -85,8 +85,11 @@ Light and dark (2026-12-03). Grounds, cards, text and hairlines have dark versio
 
 ## Rules (one line each, for CLAUDE.md)
 
-- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action. Exception (Graham,
-  2026-12-10): the camera's switch-camera button is the standard icon, with a VoiceOver label.
+- Actions are words. Icon-only is allowed only for the standard system set (back, close, more, search, share, cart,
+  switch camera, play, pause, previous, next), always with a VoiceOver label; main actions may pair a symbol with the
+  word (Graham, 2026-12-11). Every gesture also has a button and a VoiceOver action.
+- Record red (#D93A2B) is the one exception to "red only for warnings" (Graham, 2026-12-11).
+- One dark mode, plum. No Simple mode; home stays calm by default (Graham, 2026-12-11).
 - Color is never the only signal (answered, waiting, and later Kept close, each have a word or symbol).
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.

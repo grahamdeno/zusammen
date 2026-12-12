@@ -130,6 +130,16 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 - Data safety (Opus): a made post is a Clip with a "made-" record name and no step link, visible to the family like
   questions, and the screen says so before sending. No new iCloud fields. Times made and notes stay on the phone.
 
+### Decision 2026-12-11: fresh design review, Batch A (Graham approved)
+
+From an independent Fable review. Built without mockups: video player basics (pause, replay, visible previous and
+next, a captions button, one labeled "with a video" button), never losing work (editor asks before discarding;
+cook along keeps your place for a day and asks before stopping), plain iCloud errors with details to copy in
+Settings, confirm before Block, a "Let the family see I'm cooking" switch, honest "Ready at" (only when steps have
+times), timer buzz and banner with the app open, wording fixes, header traits, recorder announcements.
+Removed: Most talked about, the Charcoal dark tone, Simple mode, counts under the family name, press haptics.
+Batch B (home, first launch, editor, finish screen, large text, design tidy) gets mockups first.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

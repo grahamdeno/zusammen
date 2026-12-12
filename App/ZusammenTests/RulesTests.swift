@@ -61,7 +61,7 @@ final class RulesTests: XCTestCase {
 
     func testStepMinutes() {
         XCTAssertEqual(Rules.stepMinutes("Braise for 90 minutes"), 90)
-        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 5)
+        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 0)
     }
 
     func testMatchStepsFollowsRearrangedWording() {

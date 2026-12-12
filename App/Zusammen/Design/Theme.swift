@@ -4,13 +4,13 @@ import SwiftUI
 import UIKit
 
 /// Zusammen's palette (docs/design-system/README.md, revised 2026-12-03): white, near-black and one accent, plum.
-/// Dark mode comes in two tones the person picks in settings: plum or charcoal.
+/// Dark mode is plum.
 enum Theme {
     enum DarkTone: String, CaseIterable, Identifiable {
         case plum, charcoal
         var id: String { rawValue }
         var label: String { self == .plum ? "Plum" : "Charcoal" }
-        static var current: DarkTone { DarkTone(rawValue: UserDefaults.standard.string(forKey: "darkTone") ?? "") ?? .plum }
+        static var current: DarkTone { .plum }  // Charcoal was removed (Graham, 2026-12-11); one dark mode.
     }
 
     /// A color with a light and a dark version, following the appearance.
@@ -125,7 +125,7 @@ private struct PressFeel: ViewModifier {
         content
             .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: pressed)
-            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pressed) { _, now in now }
+            // No buzz on every press: haptics are kept for things that change (ticks, timers, finishing).
     }
 }
 

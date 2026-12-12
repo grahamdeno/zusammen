@@ -10,7 +10,6 @@ struct FamilyHomeView: View {
     @State private var askName = false
     @State private var cook: String?
     @State private var category: FoodCategory?
-    @AppStorage("simpleMode") private var simpleMode = false
     @State private var query = ""
     @State private var path = NavigationPath()
     @State private var showingFamilies = false
@@ -38,10 +37,6 @@ struct FamilyHomeView: View {
 
     private func videoCount(_ recipe: Recipe) -> Int { store.clips.filter { $0.recipeID == recipe.id }.count }
 
-    private var talkedAbout: [Recipe] {
-        store.recipes.filter { videoCount($0) > 0 }.sorted { videoCount($0) > videoCount($1) }.prefix(8).map { $0 }
-    }
-
     private var newest: [Recipe] {
         Array(store.recipes.sorted { $0.created > $1.created }.prefix(8))
     }
@@ -63,7 +58,7 @@ struct FamilyHomeView: View {
                     if query.isEmpty {
                         MadeOnHomeCard { path.append($0) }
                     }
-                    if query.isEmpty, !simpleMode {
+                    if query.isEmpty {
                         GettingStartedCard(addRecipe: { addingRecipe = true },
                                            invite: { Task { await invite() } },
                                            ask: { path.append($0) })
@@ -88,12 +83,12 @@ struct FamilyHomeView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    if !cooks.isEmpty { cooksRow }
-                    if !simpleMode, query.isEmpty, store.recipes.count >= 3, cook == nil, category == nil {
+                    if cooks.count >= 2 { cooksRow }
+                    // The newest recipes, only once there are more than fit on one screen.
+                    if query.isEmpty, store.recipes.count > 6, cook == nil, category == nil {
                         carousel("New in the family", recipes: newest)
-                        if talkedAbout.count >= 2 { carousel("Most talked about", recipes: talkedAbout) }
                     }
-                    if !simpleMode, categories.count > 1 { categoryTabs }
+                    if categories.count > 1 { categoryTabs }
                     recipesGrid
                 }
                 .padding(.horizontal, 20)
@@ -127,7 +122,6 @@ struct FamilyHomeView: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 FamilyButton { showingFamilies = true }
-                Text(subtitle).font(.subheadline).foregroundStyle(Theme.muted)
             }
             Button { showingList = true } label: {
                 ZStack(alignment: .topTrailing) {
@@ -220,7 +214,7 @@ struct FamilyHomeView: View {
 
     private var cooksRow: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("The cooks").font(.heading(20)).foregroundStyle(Theme.ink)
+            Text("The cooks").font(.heading(20)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) {
                     cookChip(name: nil, label: "Everyone", count: store.recipes.count)
@@ -306,8 +300,10 @@ struct FamilyHomeView: View {
 
     private var recipesGrid: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(gridTitle).font(.heading(20)).foregroundStyle(Theme.ink)
-            if shown.isEmpty {
+            Text(gridTitle).font(.heading(20)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            if shown.isEmpty && !query.isEmpty {
+                Text("Try another word, an ingredient, or a cook's name.").foregroundStyle(Theme.muted)
+            } else if shown.isEmpty {
                 VStack(spacing: 10) {
                     AppMark().frame(width: 64, height: 64)
                     Text("No recipes yet").font(.heading(20)).foregroundStyle(Theme.pine)
@@ -351,7 +347,7 @@ struct RecipeCard: View {
                 Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: 0)
                 if !clips.isEmpty {
-                    Text("\(clips.count) ▶︎").font(.caption.bold()).foregroundStyle(Theme.pine)
+                    Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.caption.bold()).foregroundStyle(Theme.pine)
                         .accessibilityLabel("\(clips.count) videos")
                 }
             }
@@ -406,8 +402,6 @@ struct SettingsSheet: View {
     @State private var deleting = false
     @State private var iconName = UIApplication.shared.alternateIconName ?? ""
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
-    @AppStorage("simpleMode") private var simpleMode = false
 
     var body: some View {
         NavigationStack {
@@ -452,22 +446,10 @@ struct SettingsSheet: View {
                         }
                         Text("Lilac switches to deep plum when your iPhone's home screen is dark.")
                             .font(.footnote).foregroundStyle(Theme.muted)
-                        Text("Dark color").font(.subheadline.bold()).padding(.top, 4)
-                        Picker("Dark color", selection: $darkTone) {
-                            ForEach(Theme.DarkTone.allCases) { Text($0.label).tag($0.rawValue) }
-                        }
-                        .pickerStyle(.segmented)
                     }
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        Toggle("Simple mode", isOn: $simpleMode).font(.headline).tint(Theme.pineFill)
-                        Text("Bigger text and a calmer home screen with just the recipes. Good for anyone who finds the app busy.")
-                            .font(.callout).foregroundStyle(Theme.muted)
-                    }
-                    .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
@@ -506,6 +488,12 @@ struct SettingsSheet: View {
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
 
+                    if !CloudStore.lastProblem.isEmpty {
+                        Button("Copy problem details") { UIPasteboard.general.string = CloudStore.lastProblem }
+                            .buttonStyle(SecondaryButtonStyle())
+                        Text("The technical details of the last thing that went wrong, to paste into a message to us.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                    }
                     Text("Family things (name, people, inviting, the cookbook, leaving or deleting) are under the family's name on home.")
                         .font(.footnote).foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -516,10 +504,10 @@ struct SettingsSheet: View {
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // Everything here takes effect straight away; Done also saves a changed name.
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button("Save") { Task { await save() } }
+                        Button("Done") { Task { await save() } }
                     }
                 }
             }
@@ -627,9 +615,6 @@ struct NewFamilySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") { Task { await start() } }.disabled(name.trimmed.isEmpty || working)
-                }
             }
         }
     }
