@@ -15,6 +15,8 @@ struct RecipeView: View {
     let recipe: Recipe
 
     @State private var openStep: Step?
+    @State private var nextTimeNote = ""
+    @State private var confirmBlock = false
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
@@ -120,9 +122,21 @@ struct RecipeView: View {
                             Text("In \(live.cookName)'s handwriting, from the card").font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
+                    if !nextTimeNote.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+                            Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
+                            Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                        .accessibilityElement(children: .combine)
+                    }
                     if !live.story.isEmpty {
                         Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
                     }
+                    MadeRow(recipe: live)
                     if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
                         NavigationLink(value: original) {
                             Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
@@ -167,23 +181,21 @@ struct RecipeView: View {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
                     } else {
                         Button("Report") { Report.compose(what: "the recipe \(live.title)", by: live.cookName, in: store.familyTitle) }
-                        Button("Block \(live.cookName)", role: .destructive) {
-                            Task { await store.block(live.cookID); dismiss() }
-                        }
+                        Button("Block \(live.cookName)", role: .destructive) { confirmBlock = true }
                     }
                 } label: {
                     Text(isMine ? "Edit" : "More")
                         .font(.subheadline.bold())
                         .foregroundStyle(Theme.pine)
                         .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background(.ultraThinMaterial, in: Capsule())
+                        .toolbarPill()
                 }
             }
         }
         .safeAreaInset(edge: .bottom) {
             if !steps.isEmpty {
                 Button("Cook this") { cooking = true }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(floating: true))
                     .padding(.horizontal, 20)
                     .padding(.bottom, 6)
             }
@@ -191,6 +203,8 @@ struct RecipeView: View {
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: live, step: step).environmentObject(store)
         }
+        .onAppear { nextTimeNote = CookLog.note(live.id) }
+        .onChange(of: cooking) { _, open in if !open { nextTimeNote = CookLog.note(live.id) } }
         .fullScreenCover(isPresented: $cooking) {
             CookAlongView(recipe: live).environmentObject(store)
         }
@@ -230,6 +244,11 @@ struct RecipeView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
             }
+        }
+        .confirmationDialog("Block \(live.cookName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+            Button("Block", role: .destructive) { Task { await store.block(live.cookID); dismiss() } }
+        } message: {
+            Text("You won't see their recipes, videos or notes on this iPhone. They aren't told. You can unblock them in Settings.")
         }
         .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
@@ -285,7 +304,7 @@ struct RecipeView: View {
     private var ingredientsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Ingredients").font(.heading(22)).foregroundStyle(Theme.ink)
+                Text("Ingredients").font(.heading(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text("\(live.ingredients.count)").font(.subheadline).foregroundStyle(Theme.muted)
             }
@@ -323,7 +342,7 @@ struct RecipeView: View {
 
     private var stepsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink)
+            Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             Text(isMine ? "Tap a step to show how you do it, or to answer the family."
                         : "Tap a step to watch the videos or ask \(live.cookName) about it.")
                 .font(.footnote).foregroundStyle(Theme.muted)
@@ -353,35 +372,39 @@ struct StepCard: View {
         let clips = Rules.volley(store.clips, stepID: step.id)
         let waiting = Rules.isWaitingForCook(store.clips, stepID: step.id, cookID: recipe.cookID)
         let new = WatchLog.unwatched(clips, myID: store.myID).count
-        HStack(alignment: .top, spacing: 14) {
+        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+            .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(step.position)")
-                .font(.heading(17, relativeTo: .headline))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Theme.pineFill, in: Circle())
-            VStack(alignment: .leading, spacing: 10) {
-                Text(step.text).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
+                .font(.heading(22, relativeTo: .title2))
+                .foregroundStyle(Theme.pine)
+                .frame(minWidth: 22, alignment: .leading)
+                .accessibilityLabel("Step \(step.position).")
+            VStack(alignment: .leading, spacing: 0) {
+                Text(StepText.attributed(step.text, ingredients: recipe.ingredients)).font(.body).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
-                    .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
-                if !used.isEmpty {
-                    Text(used.joined(separator: "  ·  "))
-                        .font(.footnote).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 if let minutes = Rules.minutes(in: step.text) {
-                    Label(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min",
-                          systemImage: "timer")
+                    Text(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min")
                         .font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        .padding(.top, 6)
                 }
-                if clips.isEmpty {
-                    Text("Ask about this step ›").font(.footnote.bold()).foregroundStyle(Theme.pine)
-                } else {
-                    HStack(spacing: 8) {
+                if !used.isEmpty {
+                    Divider().overlay(Theme.line).padding(.vertical, 10)
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(used, id: \.self) { IngredientLine(line: $0).font(.subheadline) }
+                    }
+                }
+                Divider().overlay(Theme.line).padding(.vertical, 10)
+                HStack(spacing: 8) {
+                    if clips.isEmpty {
+                        Text(recipe.cookID == store.myID ? "Show how you do this" : "Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    } else {
                         FacePile(names: clips.map(\.authorName), size: 24)
-                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         if new > 0 { Tag(text: "\(new) new") }
-                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Color(UIColor(hex: 0xA8741F))) }
+                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Theme.pineFill) }
+                        Spacer(minLength: 0)
+                        Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     }
                 }
             }
@@ -389,7 +412,6 @@ struct StepCard: View {
         }
         .padding(16)
         .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
@@ -428,7 +450,9 @@ struct CopyToFamilySheet: View {
             }
             if working { ProgressView().frame(maxWidth: .infinity) }
             if let error { Text(error).foregroundStyle(Theme.hearth) }
-            Button("Cancel") { onDone(nil) }.frame(maxWidth: .infinity, minHeight: 44)
+            Button { onDone(nil) } label: {
+                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }
         }
         .padding(24)
         .background(Theme.cream)

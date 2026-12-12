@@ -85,7 +85,7 @@ final class ShoppingList: ObservableObject {
         }
         var open = items.filter { !$0.checked }
         for line in recipe.ingredients {
-            let next = Rules.parseIngredient(line)
+            let next = Rules.parseIngredient(Rules.tidyUnits(line))
             guard !next.name.isEmpty else { continue }
             if let i = open.firstIndex(where: { $0.name == next.name && $0.unit == next.unit }) {
                 if let a = open[i].quantity, let b = next.quantity { open[i].quantity = a + b }
@@ -151,7 +151,7 @@ final class Servings: ObservableObject {
         UserDefaults.standard.set(factors, forKey: "servings")
     }
 
-    static func label(_ factor: Double) -> String { factor == 0.5 ? "½×" : "\(Int(factor))×" }
+    static func label(_ factor: Double) -> String { factor == 0.5 ? "Half" : factor == 1 ? "1×" : factor == 2 ? "Double" : factor == 3 ? "Triple" : "\(Int(factor))×" }
 }
 
 /// The ½× 1× 2× 3× control.
@@ -161,16 +161,19 @@ struct ServingsPicker: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
+            Text("Amount").font(.subheadline).foregroundStyle(Theme.muted)
             ForEach(Servings.choices, id: \.self) { factor in
                 let selected = servings.factor(recipeID) == factor
-                Button(Servings.label(factor)) { servings.set(factor, for: recipeID) }
-                    .font(.subheadline.weight(selected ? .bold : .regular))
-                    .foregroundStyle(selected ? .white : Theme.pine)
-                    .frame(minWidth: 44, minHeight: 36)
-                    .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
-                    .overlay(Capsule().stroke(selected ? .clear : Theme.line))
-                    .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
+                Button { servings.set(factor, for: recipeID) } label: {
+                    Text(Servings.label(factor))
+                        .font(.subheadline.weight(selected ? .bold : .regular))
+                        .foregroundStyle(selected ? .white : Theme.pine)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                        .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                        .contentShape(Capsule())
+                }
+                    .accessibilityLabel("Amount: \(Servings.label(factor))")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }

@@ -93,8 +93,62 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 
 ### Possible future enhancements
 
+- Staples that build themselves: items the family checks off often become one-tap suggestions on the shopping list (only if testers ask).
+- Tap an item on the shopping list to move it to another section, remembered for next time (only if the automatic sections miss).
+
 - Brighten dark dish photos with a small on-device model (for example Zero-DCE, converted for the iPhone; license to check).
 - An optional "Sharpen" for soft or small photos with an on-device model (for example Real-ESRGAN; 15 to 65 MB).
+
+### Decision 2026-12-07: shopping list
+
+- No separate stores and no reordering of sections. The list keeps its automatic store sections in one order for
+  everyone. Shopping stays quick and shared; the cook and the recipes come first.
+
+### Decision 2026-12-08: app audit fixes (approved from the Audit fixes mockups)
+
+- Home: the family's name and faces are one button that opens "Your families" (counts per family, remove empty
+  families, start another). A plain "Settings" button replaces the profile picture.
+- Family screen: name, people, invite, printed cookbook, and Delete this family (founder; type the name to confirm,
+  deletes for everyone) or Leave this family (member).
+- Settings holds only you and the app. A Getting started card (add a recipe, invite, ask the cook) until done or hidden.
+- Sheets: Cancel top left, Save or Done top right.
+
+### Decision 2026-12-10: steps and ingredients (Graham picked option 2)
+
+- Recipe screen: each step lists what it needs, amount in a plum column so items line up; video and Ask on one line.
+- Cook along: one step fills the screen, no inner scrolling; a thin progress bar and one line with the finish time;
+  full-width checklist rows; "Up next"; swipe left or right to change steps. Get ready and the ingredients sheet use
+  the same rows.
+- While recording: slide up or down (or pinch) to zoom, also mid-recording; a 1x/2x button for VoiceOver and taps.
+
+### Decision 2026-12-11: after the last step, and bold ingredients (Graham approved the mockups)
+
+- Finishing a cook opens "You made it": times made (on the phone only, no streaks), send the cook a photo or video,
+  a private note for next time (shown at the top of the recipe), Make my version, Plan it again, Back to the family.
+- The cook sees "Made by the family" on the recipe and one line on home, and can answer with a video. No likes.
+- Directions show each ingredient and its amount in bold plum, in regular-weight text; units show short (tbsp, tsp).
+- Data safety (Opus): a made post is a Clip with a "made-" record name and no step link, visible to the family like
+  questions, and the screen says so before sending. No new iCloud fields. Times made and notes stay on the phone.
+
+### Decision 2026-12-11: fresh design review, Batch A (Graham approved)
+
+From an independent Fable review. Built without mockups: video player basics (pause, replay, visible previous and
+next, a captions button, one labeled "with a video" button), never losing work (editor asks before discarding;
+cook along keeps your place for a day and asks before stopping), plain iCloud errors with details to copy in
+Settings, confirm before Block, a "Let the family see I'm cooking" switch, honest "Ready at" (only when steps have
+times), timer buzz and banner with the app open, wording fixes, header traits, recorder announcements.
+Removed: Most talked about, the Charcoal dark tone, Simple mode, counts under the family name, press haptics.
+Batch B (home, first launch, editor, finish screen, large text, design tidy) gets mockups first.
+
+### Decision 2026-12-11: design review Batch B (Graham approved all five mockups)
+
+Home with recipes first (faces and controls on one line, the family name as title, Getting started as one line);
+first launch with an example and two doors (Start a family, I have an invite), notifications asked when first useful,
+Open Settings on the iCloud screen; recipe entry as one list of rows (type, drag, delete, paste many lines, Return
+adds a row) with card lines sorted into ingredients and steps and one "Improve the photo" switch; finish screen led by
+the photo with one main button; largest text sizes stack amounts and Back/Next and use one column on home; Liquid
+Glass only on floating buttons; no double capsule on Edit; the lock screen follows dark mode and has Next step;
+recipes zoom out of their cards. Still to do: speak-to-add ("Say it"), fewer type sizes and corner radii, token names.
 
 ## Release scope
 

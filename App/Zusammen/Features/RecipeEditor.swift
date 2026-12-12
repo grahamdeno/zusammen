@@ -32,6 +32,14 @@ struct RecipeEditor: View {
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
+    @State private var original = ""
+    @State private var confirmDiscard = false
+
+    /// Anything typed, picked or removed since the editor opened, so closing never silently loses it.
+    private var changed: Bool {
+        [title, story, ingredients, stepsText].joined(separator: "\u{1}") != original
+            || cardData != nil || dishData != nil || !pages.isEmpty || removeCard || removeDish
+    }
 
     private var hasCard: Bool { cardData != nil || (editing?.cardPhoto != nil && !removeCard) }
 
@@ -39,7 +47,15 @@ struct RecipeEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if editing == nil { importCard }
+                    if editing == nil {
+                        Text("For everyone in \(store.familyTitle).")
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                        if CardScanner.isAvailable {
+                            Button("Scan a recipe card") { scanning = true }
+                                .buttonStyle(SecondaryButtonStyle())
+                        }
+                        importCard
+                    }
 
                     section("Recipe") {
                         input("Name, like Sunday pot roast", text: $title)
@@ -64,14 +80,16 @@ struct RecipeEditor: View {
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if dishData != nil || (editing?.dishPhoto != nil && !removeDish) {
-                                Button("Remove") { dishData = nil; dishItem = nil; removeDish = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { dishData = nil; dishItem = nil; removeDish = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if dishData != nil {
-                            Toggle("Smart crop", isOn: $smartCrop).tint(Theme.pineFill)
-                            Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
-                            Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
+                            Toggle("Improve the photo", isOn: Binding(get: { betterLight }, set: { betterLight = $0; smartCrop = $0 }))
+                                .tint(Theme.pineFill)
+                            Text(betterLight ? "Brightened and framed on this iPhone. Turn off to use the original." : "Using the original photo.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         Text("Tip: near a window, no flash, from above. Fixes happen on this iPhone. Without a photo, the card or the cook's face is shown.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -97,42 +115,33 @@ struct RecipeEditor: View {
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if hasCard {
-                                Button("Remove") { cardData = nil; cardItem = nil; removeCard = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { cardData = nil; cardItem = nil; removeCard = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if cardData != nil {
                             Button {
                                 Task { await readCard() }
                             } label: {
-                                if reading { ProgressView() } else { Text("Read the card into steps").font(.subheadline.bold()) }
+                                Group {
+                                    if reading { ProgressView() } else { Text("Read the card").font(.subheadline.bold()) }
+                                }
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            .frame(minHeight: 44)
                         }
-                        Text("The card stays with the recipe. Reading it happens on this iPhone. Lines marked [check] were hard to read; fix them before saving.")
+                        Text("The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines marked [check] were hard to read, so check them.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Ingredients") {
-                        QuickAddLine(placeholder: "Add one, like 2 tbsp mustard, sharp", parsesIngredients: true) { lines in
-                            ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
-                        }
-                        input("One ingredient per line", text: $ingredients, lines: 4...14)
-                        if Rules.lines(from: ingredients).count > 1 {
-                            Button("Arrange ingredients") { arrangingIngredients = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
-                        }
+                        LineRows(text: $ingredients, placeholder: "Like 2 tbsp mustard", addLabel: "Add an ingredient")
+                        Text("Paste several lines at once and each becomes a row. Drag a row's handle to move it.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Steps") {
-                        QuickAddLine(placeholder: "Add the next step") { lines in
-                            stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
-                        }
-                        input("One step per line", text: $stepsText, lines: 4...18)
-                        if Rules.lines(from: stepsText).count > 1 {
-                            Button("Arrange steps") { arrangingSteps = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
-                        }
+                        LineRows(text: $stepsText, numbered: true, placeholder: "What to do", addLabel: "Add a step")
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
                                             : "Changing a line keeps its videos. Removing a step removes its videos too.")
                             .font(.footnote).foregroundStyle(Theme.muted)
@@ -147,10 +156,12 @@ struct RecipeEditor: View {
             .navigationTitle(editing == nil ? "Add a recipe" : "Edit recipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button(editing == nil ? "Share" : "Save") { Task { await save() } }
+                        Button(editing == nil ? "Add" : "Save") { Task { await save() } }
                             .disabled(title.trimmed.isEmpty || Rules.lines(from: stepsText).isEmpty)
                     }
                 }
@@ -164,6 +175,11 @@ struct RecipeEditor: View {
                 }
             }
             .onAppear(perform: load)
+            .interactiveDismissDisabled(changed)
+            .confirmationDialog(editing == nil ? "Discard this recipe?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
             .onChange(of: dishItem) { _, item in
                 Task {
                     if let data = try? await item?.loadTransferable(type: Data.self) {
@@ -191,9 +207,7 @@ struct RecipeEditor: View {
                         reading = true
                         let lines = await MediaTools.readPages(scanned)
                         reading = false
-                        if !lines.isEmpty {
-                            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
-                        }
+                        if !lines.isEmpty { file(lines) }
                     }
                 }
                 .ignoresSafeArea()
@@ -216,11 +230,14 @@ struct RecipeEditor: View {
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    Group {
+                        if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    }
+                    .foregroundStyle(Theme.pineFill)
+                    .padding(.horizontal, 16).frame(minHeight: 46)
+                    .background(Color.white, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .foregroundStyle(Theme.pineFill)
-                .padding(.horizontal, 16).frame(minHeight: 46)
-                .background(Color.white, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
             }
             if let importNote {
@@ -248,12 +265,14 @@ struct RecipeEditor: View {
     }
 
     private func load() {
-        guard !loaded, let recipe = editing else { return }
+        guard !loaded else { return }
         loaded = true
+        guard let recipe = editing else { original = ["", "", "", ""].joined(separator: "\u{1}"); return }
         title = recipe.title
         story = recipe.story
         ingredients = recipe.ingredients.joined(separator: "\n")
         stepsText = Rules.steps(store.steps, recipeID: recipe.id).map(\.text).joined(separator: "\n")
+        original = [title, story, ingredients, stepsText].joined(separator: "\u{1}")
     }
 
     @State private var sourceURL = ""
@@ -270,7 +289,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
-            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then Save."
+            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add."
         } catch {
             self.error = error.localizedDescription
         }
@@ -284,7 +303,18 @@ struct RecipeEditor: View {
         if lines.isEmpty {
             error = "No text could be read from that photo. You can type the steps instead."
         } else {
-            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
+            file(lines)
+        }
+    }
+
+    /// Lines read from a card: ingredient-looking lines (an amount and a few words) go to Ingredients, the rest to Steps.
+    private func file(_ lines: [String]) {
+        let split = Rules.sortCardLines(lines)
+        if !split.ingredients.isEmpty {
+            ingredients = (Rules.lines(from: ingredients) + split.ingredients).joined(separator: "\n")
+        }
+        if !split.steps.isEmpty {
+            stepsText = (Rules.lines(from: stepsText) + split.steps).joined(separator: "\n")
         }
     }
 

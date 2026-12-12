@@ -43,6 +43,10 @@ struct MessageScreen: View {
                 Task { await store.load() }
             }
             .buttonStyle(PrimaryButtonStyle())
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .buttonStyle(SecondaryButtonStyle())
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,18 +56,87 @@ struct MessageScreen: View {
 
 struct StartFamilyView: View {
     @EnvironmentObject private var store: CloudStore
+    enum Door { case welcome, start, invite }
+    @State private var door = Door.welcome
     @State private var yourName = ""
     @State private var familyName = ""
     @State private var working = false
     @State private var error: String?
 
     var body: some View {
+        switch door {
+        case .welcome: welcome
+        case .invite: inviteHelp
+        case .start: startForm
+        }
+    }
+
+    /// What the app is for, shown, then two clear ways in so someone joining doesn't start a stray family.
+    private var welcome: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                AppMark().frame(width: 72, height: 72).padding(.top, 48)
+                Text("Your family's recipes, with the cook beside you")
+                    .font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                Text("Stuck on a step? Ask the cook with a quick video. Their answer stays on that step for everyone.")
+                    .font(.body).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Step 3 · Oma's apple cake").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                    Text("Fold the apples in gently.").font(.body).foregroundStyle(Theme.ink)
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(LinearGradient(colors: [Color(UIColor(hex: 0xC9A27A)), Color(UIColor(hex: 0x6B4A35))], startPoint: .top, endPoint: .bottom))
+                            .frame(width: 60, height: 80)
+                            .overlay(Image(systemName: "play.fill").foregroundStyle(.white))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Heidi asked").font(.subheadline.bold())
+                            Text("\u{201C}How gently is gently?\u{201D}").font(.subheadline).foregroundStyle(Theme.muted)
+                            Text("Oma answered · 0:22").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(14)
+                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Example: on step 3 of Oma's apple cake, Heidi asked how gently is gently, and Oma answered with a video.")
+            }
+            .padding(24)
+        }
+        .background(Theme.cream)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
+                Button("Start a family") { door = .start }.buttonStyle(PrimaryButtonStyle())
+                Button("I have an invite") { door = .invite }.buttonStyle(SecondaryButtonStyle())
+                Text("Private: everything stays in your family's iCloud.").font(.footnote).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 24).padding(.vertical, 12)
+            .background(Theme.cream)
+        }
+    }
+
+    private var inviteHelp: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Button("Back") { door = .welcome }.buttonStyle(TextButtonStyle())
+            Text("Joining a family").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
+            Text("Open the invite link they sent you, in Messages or Mail, on this iPhone. Zusammen opens and you join their family.")
+                .font(.body).foregroundStyle(Theme.ink)
+            Text("No link yet? Ask whoever started the family to invite you from the family's screen: tap the family's name, then Manage, then Invite someone.")
+                .font(.callout).foregroundStyle(Theme.muted)
+            Spacer()
+            Button("Start my own family instead") { door = .start }.buttonStyle(SecondaryButtonStyle())
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.cream)
+    }
+
+    private var startForm: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                AppMark().frame(width: 72, height: 72).padding(.top, 40)
-                Text("Zusammen").font(.display(44)).foregroundStyle(Theme.pine)
-                Text("Your family's recipes, taught by the people who make them.")
-                    .font(.title3).foregroundStyle(Theme.ink)
+                Button("Back") { door = .welcome }.buttonStyle(TextButtonStyle())
+                Text("Start a family").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Your name").font(.subheadline.bold())
@@ -98,8 +171,6 @@ struct StartFamilyView: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(working || yourName.trimmed.isEmpty || familyName.trimmed.isEmpty)
 
-                Text("Joining someone else's family? Open the invite link they sent you in Messages or Mail.")
-                    .font(.callout).foregroundStyle(Theme.muted)
             }
             .padding(24)
         }
@@ -112,7 +183,6 @@ struct StartFamilyView: View {
         store.displayName = yourName.trimmed
         do {
             try await store.startFamily(named: familyName.trimmed)
-            Notifications.ask()
         } catch {
             self.error = CloudStore.friendly(error)
         }

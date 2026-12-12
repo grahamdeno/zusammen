@@ -82,7 +82,11 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 ## Design rules
 
 From docs/design-system/README.md and docs/design/pine-cream-gold-direction.md:
-- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.
+- Actions are words. Icon-only is allowed only for the standard system set (back, close, more, search, share, cart,
+  switch camera, play, pause, previous, next), always with a VoiceOver label; main actions may pair a symbol with the
+  word (Graham, 2026-12-11). Every gesture also has a button and a VoiceOver action.
+- Record red (#D93A2B) is the one exception to "red only for warnings" (Graham, 2026-12-11).
+- One dark mode, plum. No Simple mode; home stays calm by default (Graham, 2026-12-11).
 - Color is never the only signal.
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.

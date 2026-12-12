@@ -1,15 +1,16 @@
 import AVFoundation
+import ImageIO
 import SwiftUI
 import UIKit
 
 /// Zusammen's palette (docs/design-system/README.md, revised 2026-12-03): white, near-black and one accent, plum.
-/// Dark mode comes in two tones the person picks in settings: plum or charcoal.
+/// Dark mode is plum.
 enum Theme {
     enum DarkTone: String, CaseIterable, Identifiable {
         case plum, charcoal
         var id: String { rawValue }
         var label: String { self == .plum ? "Plum" : "Charcoal" }
-        static var current: DarkTone { DarkTone(rawValue: UserDefaults.standard.string(forKey: "darkTone") ?? "") ?? .plum }
+        static var current: DarkTone { .plum }  // Charcoal was removed (Graham, 2026-12-11); one dark mode.
     }
 
     /// A color with a light and a dark version, following the appearance.
@@ -75,15 +76,38 @@ extension Font {
 }
 
 /// The main action on a screen: a full-width word button, at least 52 points tall.
-struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.pineFill
+/// A word that acts, like "Back" or "Record a video instead": bold plum, at least 44 points tall, tappable across its box.
+struct TextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(.subheadline.bold())
+            .foregroundStyle(Theme.pine)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// The main button. A plain plum fill inside content; Liquid Glass only when it floats over content
+/// (Add a recipe on home, Cook this on a recipe), as `PrimaryButtonStyle(floating: true)`.
+struct PrimaryButtonStyle: ButtonStyle {
+    var color: Color = Theme.pineFill
+    var floating = false
+    func makeBody(configuration: Configuration) -> some View {
+        let label = configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(.white)
-            .glassCapsule(tint: color, pressed: configuration.isPressed)
-            .pressFeel(configuration.isPressed)
+            .contentShape(Capsule())
+        Group {
+            if floating {
+                label.glassCapsule(tint: color, pressed: configuration.isPressed)
+            } else {
+                label.background(color.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
+            }
+        }
+        .pressFeel(configuration.isPressed)
+        .contentShape(Capsule())
     }
 }
 
@@ -95,6 +119,15 @@ extension View {
         } else {
             self.background(tint.opacity(pressed ? 0.85 : 1), in: Capsule())
                 .shadow(color: tint.opacity(0.25), radius: 10, y: 4)
+        }
+    }
+
+    /// A word in the toolbar: iOS 26 already draws a glass capsule around it, so only older iOS gets one here.
+    @ViewBuilder func toolbarPill() -> some View {
+        if #available(iOS 26, *) {
+            self
+        } else {
+            self.background(.ultraThinMaterial, in: Capsule())
         }
     }
 
@@ -122,7 +155,7 @@ private struct PressFeel: ViewModifier {
         content
             .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: pressed)
-            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pressed) { _, now in now }
+            // No buzz on every press: haptics are kept for things that change (ticks, timers, finishing).
     }
 }
 
@@ -134,6 +167,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Theme.pine)
             .background(Theme.paper, in: Capsule())
             .overlay(Capsule().stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .pressFeel(configuration.isPressed)
     }
@@ -277,14 +311,15 @@ struct RecipeImage: View {
     var cookName: String? = nil
     var cookID: String? = nil
     @State private var still: UIImage?
+    @State private var picture: UIImage?
 
     var body: some View {
         // The picture fills whatever frame it's given and is cropped to it; it never widens the layout.
         Color.clear
             .overlay {
                 ZStack {
-                    if let photo, let image = UIImage(contentsOfFile: photo.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if photo != nil, let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
                     } else if let still {
                         Image(uiImage: still).resizable().scaledToFill()
                     } else if let cookName, !cookName.isEmpty {
@@ -305,7 +340,37 @@ struct RecipeImage: View {
         .task(id: video) {
             if photo == nil, let video { still = await Thumbnails.shared.image(for: video) }
         }
+        .task(id: photo) {
+            picture = nil
+            if let photo { picture = await PictureCache.shared.image(at: photo) }
+        }
         .accessibilityHidden(true)
+    }
+}
+
+/// Recipe pictures, shrunk to screen size and decoded off the main thread, kept in memory while the app runs.
+/// Scrolling stays smooth because full-size photos are never decoded while drawing.
+final class PictureCache: @unchecked Sendable {
+    static let shared = PictureCache()
+    private let cache = NSCache<NSURL, UIImage>()
+
+    init() { cache.countLimit = 120 }
+
+    func image(at url: URL, maxPixels: CGFloat = 1000) async -> UIImage? {
+        if let hit = cache.object(forKey: url as NSURL) { return hit }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ]
+            guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
+        if let image { cache.setObject(image, forKey: url as NSURL) }
+        return image
     }
 }
 

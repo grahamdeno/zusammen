@@ -19,10 +19,9 @@ struct QuickAddLine: View {
                     .onSubmit(add)
                     .padding(12)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
-                Button("Add", action: add)
-                    .font(.headline).foregroundStyle(.white)
-                    .padding(.horizontal, 16).frame(minHeight: 46)
-                    .background(Theme.pineFill, in: Capsule())
+                Button { add() } label: {
+                    Text("Add").font(.headline).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Theme.pineFill, in: Capsule()).contentShape(Rectangle())
+                }
                     .disabled(text.trimmed.isEmpty)
             }
             if parsesIngredients, !text.trimmed.isEmpty, !text.contains("\n") {

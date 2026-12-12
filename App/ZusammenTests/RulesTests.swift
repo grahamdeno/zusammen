@@ -61,7 +61,7 @@ final class RulesTests: XCTestCase {
 
     func testStepMinutes() {
         XCTAssertEqual(Rules.stepMinutes("Braise for 90 minutes"), 90)
-        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 5)
+        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 0)
     }
 
     func testMatchStepsFollowsRearrangedWording() {
@@ -71,5 +71,57 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.matchSteps(existing: ["A", "B"], new: ["A", "B edited", "D"]), [0, 1, nil])
         // A removed step frees nothing for unchanged lines.
         XCTAssertEqual(Rules.matchSteps(existing: ["A", "B", "C"], new: ["A", "C"]), [0, 2])
+    }
+
+    func testFamilyNameConfirmIgnoresCaseSpacesAndQuotes() {
+        XCTAssertTrue(Rules.namesMatch("  the denoyer   family ", "The DeNoyer Family"))
+        XCTAssertTrue(Rules.namesMatch("Oma's Kitchen", "Oma\u{2019}s Kitchen"))
+        XCTAssertFalse(Rules.namesMatch("The DeNoyer", "The DeNoyer Family"))
+        XCTAssertFalse(Rules.namesMatch("", ""))
+    }
+
+    func testCountWording() {
+        XCTAssertEqual(Rules.count(1, "recipe"), "1 recipe")
+        XCTAssertEqual(Rules.count(12, "recipe"), "12 recipes")
+        XCTAssertEqual(Rules.count(4, "person", plural: "people"), "4 people")
+        XCTAssertEqual(Rules.count(0, "video"), "0 videos")
+    }
+
+    func testSpoonMeasuresShowShort() {
+        XCTAssertEqual(Rules.tidyUnits("2 Tablespoons butter"), "2 tbsp butter")
+        XCTAssertEqual(Rules.tidyUnits("1 table-spoon oil"), "1 tbsp oil")
+        XCTAssertEqual(Rules.tidyUnits("1 tbs fresh lemon juice"), "1 tbsp fresh lemon juice")
+        XCTAssertEqual(Rules.tidyUnits("2 T sugar"), "2 tbsp sugar")
+        XCTAssertEqual(Rules.tidyUnits("1 1/2 teaspoons salt"), "1 1/2 tsp salt")
+        XCTAssertEqual(Rules.tidyUnits("1 tea spoon cumin"), "1 tsp cumin")
+        XCTAssertEqual(Rules.tidyUnits("½ tsp. pepper"), "½ tsp pepper")
+        XCTAssertEqual(Rules.tidyUnits("1 t vanilla"), "1 tsp vanilla")
+        XCTAssertEqual(Rules.tidyUnits("2 Tea bags"), "2 Tea bags")
+        XCTAssertEqual(Rules.tidyUnits("Salt to taste"), "Salt to taste")
+        XCTAssertEqual(Rules.scaled("1 Tablespoon honey", by: 2), "2 tbsp honey")
+    }
+
+    func testIngredientSpansBoldAmountAndName() {
+        let text = Rules.tidyUnits("Stir in 2 tablespoons finely chopped fresh cilantro and 2 tablespoons sour cream. Turn off the heat. Taste and season with kosher salt as needed.")
+        let ingredients = ["2 tablespoons finely chopped fresh cilantro", "2 tablespoons sour cream", "Kosher salt"]
+        let bold = Rules.ingredientSpans(in: text, ingredients: ingredients).map { String(text[$0]) }
+        XCTAssertEqual(bold, ["2 tbsp finely chopped fresh cilantro", "2 tbsp sour cream", "kosher salt"])
+    }
+
+    func testIngredientSpansLeaveOtherWordsAlone() {
+        let text = "Turn off the heat and let it rest."
+        XCTAssertTrue(Rules.ingredientSpans(in: text, ingredients: ["1 cup fresh basil"]).isEmpty)
+    }
+
+    func testOrdinals() {
+        XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(Rules.ordinal),
+                       ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"])
+    }
+
+    func testCardLinesSortIntoIngredientsAndSteps() {
+        let split = Rules.sortCardLines(["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "Mix the dry things together.",
+                                         "Bake 30 minutes at 350", "3 eggs, beaten"])
+        XCTAssertEqual(split.ingredients, ["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "3 eggs, beaten"])
+        XCTAssertEqual(split.steps, ["Mix the dry things together.", "Bake 30 minutes at 350"])
     }
 }

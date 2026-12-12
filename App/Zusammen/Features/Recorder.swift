@@ -11,6 +11,11 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     @Published var state: State = .starting
     @Published var elapsed: Double = 0
     @Published var recorded: URL?
+    /// False when the microphone was refused: videos record without sound.
+    @Published var hasMicrophone = true
+    /// 1 is no zoom. Changed by sliding up and down on the screen, pinching, or the Zoom button.
+    @Published private(set) var zoom: CGFloat = 1
+    static let maxZoom: CGFloat = 5
 
     let session = AVCaptureSession()
     private let output = AVCaptureMovieFileOutput()
@@ -24,6 +29,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
             let video = await AVCaptureDevice.requestAccess(for: .video)
             let audio = await AVCaptureDevice.requestAccess(for: .audio)
             guard video else { await set(.denied); return }
+            await MainActor.run { self.hasMicrophone = audio }
             queue.async { self.configure(withAudio: audio) }
         }
     }
@@ -57,8 +63,24 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
         DispatchQueue.main.async { self.state = .ready }
     }
 
+    /// Sets the zoom straight away (no ramp), so it follows the finger. Works while recording.
+    func setZoom(_ value: CGFloat) {
+        let wanted = min(max(value, 1), Self.maxZoom)
+        zoom = wanted
+        queue.async {
+            guard let device = self.videoInput?.device else { return }
+            let target = min(wanted, device.activeFormat.videoMaxZoomFactor)
+            do {
+                try device.lockForConfiguration()
+                device.videoZoomFactor = target
+                device.unlockForConfiguration()
+            } catch {}
+        }
+    }
+
     func flip() {
         guard state == .ready else { return }
+        zoom = 1
         queue.async {
             self.position = self.position == .front ? .back : .front
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: self.position),
@@ -76,6 +98,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
     func toggleRecording() {
         if state == .recording {
             queue.async { self.output.stopRecording() }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            UIAccessibility.post(notification: .announcement, argument: "Recording stopped")
             return
         }
         guard state == .ready else { return }
@@ -88,6 +112,8 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
             self.output.startRecording(to: url, recordingDelegate: self)
         }
         state = .recording
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        UIAccessibility.post(notification: .announcement, argument: "Recording")
         elapsed = 0
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
@@ -135,6 +161,8 @@ struct RecorderView: View {
     @StateObject private var camera = CameraModel()
     @State private var caption = ""
     @State private var libraryItem: PhotosPickerItem?
+    @State private var zoomStart: CGFloat?
+    @State private var pinchStart: CGFloat?
 
     var body: some View {
         ZStack {
@@ -169,29 +197,64 @@ struct RecorderView: View {
                 .padding(32)
             default:
                 CameraPreview(session: camera.session).ignoresSafeArea()
+                    .gesture(zoomGesture)
             }
 
             VStack {
                 HStack(alignment: .top) {
-                    Button("Cancel") { onCancel() }
-                        .font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44)
+                    Button { onCancel() } label: {
+                        Text("Cancel").font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    }
                     Spacer()
                     VStack(spacing: 2) {
-                        Text(prompt).font(.subheadline.bold()).multilineTextAlignment(.center)
+                        Text(prompt).font(.subheadline.bold()).multilineTextAlignment(.center).lineLimit(2)
+                        if !camera.hasMicrophone {
+                            Text("No sound: the microphone is off for Zusammen in Settings.")
+                                .font(.caption.bold()).foregroundStyle(.white)
+                        }
                         Text("\(audience) will see this").font(.caption)
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
                     Spacer()
-                    Button("Flip") { camera.flip() }
-                        .font(.headline).foregroundStyle(.white).frame(minWidth: 44, minHeight: 44)
+                    Button { camera.flip() } label: {
+                        Image(systemName: "arrow.triangle.2.circlepath.camera")
+                            .font(.title2).foregroundStyle(.white)
+                            .frame(width: 48, height: 48)
+                            .background(.black.opacity(0.45), in: Circle())
+                            .contentShape(Circle())
+                    }
                         .disabled(camera.state != .ready)
                         .accessibilityLabel("Switch camera")
                 }
                 .padding(.horizontal, 16)
 
                 Spacer()
+
+                if camera.state == .ready || camera.state == .recording {
+                    Button { camera.setZoom(camera.zoom > 1.05 ? 1 : 2) } label: {
+                        Text(camera.zoom > 1.05 ? String(format: "%.1f×", camera.zoom) : "1×")
+                            .font(.subheadline.bold().monospacedDigit()).foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(minWidth: 56, minHeight: 44)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .accessibilityLabel("Zoom, \(String(format: "%.1f", camera.zoom)) times")
+                    .accessibilityHint("Slide up on the screen to zoom in, down to zoom out. Tap to switch between 1 and 2 times.")
+                    .accessibilityAdjustableAction { direction in
+                        switch direction {
+                        case .increment: camera.setZoom(camera.zoom + 0.5)
+                        case .decrement: camera.setZoom(camera.zoom - 0.5)
+                        @unknown default: break
+                        }
+                    }
+                    .padding(.bottom, 4)
+                    if camera.state == .ready, camera.zoom <= 1.05 {
+                        Text("Slide up or down to zoom").font(.caption).foregroundStyle(.white.opacity(0.85))
+                    }
+                    Color.clear.frame(height: 4)
+                }
 
                 if camera.state == .recording {
                     Text(timeText(camera.elapsed) + " of 1:30")
@@ -216,6 +279,24 @@ struct RecorderView: View {
                 .padding(.bottom, 24)
             }
         }
+    }
+
+    /// Slide up to zoom in and down to zoom out, anywhere on the picture (also while recording), or pinch.
+    private var zoomGesture: some Gesture {
+        SimultaneousGesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in
+                    if zoomStart == nil { zoomStart = camera.zoom }
+                    // About 250 points of travel doubles the zoom.
+                    camera.setZoom((zoomStart ?? 1) * pow(2, -value.translation.height / 250))
+                }
+                .onEnded { _ in zoomStart = nil },
+            MagnifyGesture()
+                .onChanged { value in
+                    if pinchStart == nil { pinchStart = camera.zoom }
+                    camera.setZoom((pinchStart ?? 1) * value.magnification)
+                }
+                .onEnded { _ in pinchStart = nil })
     }
 
     private func review(_ url: URL) -> some View {
@@ -264,6 +345,7 @@ struct RecordButton: View {
                     .animation(.easeOut(duration: 0.2), value: isRecording)
             }
             .frame(width: 84, height: 84)
+            .contentShape(Circle())
         }
         .accessibilityLabel(isRecording ? "Stop recording" : "Start recording")
     }

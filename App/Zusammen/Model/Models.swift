@@ -41,6 +41,11 @@ struct Clip: Identifiable, Hashable, Codable {
     var pinned = false
     var hidden = false
     var transcript = ""
+
+    /// An "I made it" photo or video, or the cook's answer to one, rather than a question or answer on a step.
+    var isMade: Bool { id.hasPrefix("made-") }
+    var isMadePhoto: Bool { id.hasPrefix("made-photo-") }
+    var isMadeAnswer: Bool { id.hasPrefix("made-answer-") }
 }
 
 /// Someone in the family saying "I'm cooking this", so others can follow along.
@@ -131,7 +136,8 @@ enum Rules {
     }
 
     /// Minutes each step is likely to take: the time written in it, or a few minutes for hands-on steps.
-    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 5 }
+    /// Minutes a step says it takes, or 0 when it doesn't say. "Ready at" shows only when some step has a time.
+    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 0 }
 
     /// A safe file name from a title: letters, numbers and spaces only, never empty.
     static func fileName(_ title: String) -> String {
@@ -243,6 +249,64 @@ enum Rules {
     }
 
     /// The ingredient lines a step mentions, in the order of the ingredients list, so the cook sees amounts in place.
+    /// Where the step's ingredients are mentioned in its text, with the amount just before them ("2 tbsp sour cream"),
+    /// so they can be shown in bold. A run of words counts only if it holds a real ingredient word, not just "fresh".
+    static func ingredientSpans(in text: String, ingredients: [String]) -> [Range<String.Index>] {
+        let used = ingredientsUsed(in: text, ingredients: ingredients)
+        guard !used.isEmpty else { return [] }
+        let filler = Set(fillerWords.map(stem))
+        let stop: Set<String> = ["and", "or", "the", "of", "to", "in", "with", "for", "into", "on", "at", "as", "until",
+                                 "about", "your", "it", "them", "then"]
+        var significant = Set<String>(), any = Set<String>()
+        for line in used {
+            let core = (line.split(separator: ",").first.map(String.init) ?? line)
+                .replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            for word in words(core) where !stop.contains(word) {
+                any.insert(word)
+                if !filler.contains(word) { significant.insert(word) }
+            }
+        }
+        var tokens: [(range: Range<String.Index>, stem: String)] = []
+        var i = text.startIndex
+        while i < text.endIndex {
+            if text[i].isLetter {
+                var j = i
+                while j < text.endIndex, text[j].isLetter { j = text.index(after: j) }
+                let folded = String(text[i..<j]).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                tokens.append((i..<j, stem(folded)))
+                i = j
+            } else {
+                i = text.index(after: i)
+            }
+        }
+        func matches(_ word: String, _ set: Set<String>) -> Bool {
+            word.count > 1 && set.contains { $0 == word || (min($0.count, word.count) >= 4 && ($0.hasPrefix(word) || word.hasPrefix($0))) }
+        }
+        let amountBefore = #"[0-9½⅓⅔¼¾⅛][0-9½⅓⅔¼¾⅛/.\- ]*(?:(?:tbsp|tsp|cups?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l|cans?|cloves?|pinch(?:es)?|dash(?:es)?|packages?|jars?|bunch(?:es)?|slices?|sticks?|handfuls?)\.?\s+)?$"#
+        var spans: [Range<String.Index>] = []
+        var k = 0
+        while k < tokens.count {
+            guard matches(tokens[k].stem, any) else { k += 1; continue }
+            var end = k
+            var real = matches(tokens[k].stem, significant)
+            while end + 1 < tokens.count, matches(tokens[end + 1].stem, any),
+                  text[tokens[end].range.upperBound..<tokens[end + 1].range.lowerBound].allSatisfy({ $0 == " " || $0 == "-" }) {
+                end += 1
+                if matches(tokens[end].stem, significant) { real = true }
+            }
+            if real {
+                var start = tokens[k].range.lowerBound
+                let before = String(text[text.startIndex..<start])
+                if let found = before.range(of: amountBefore, options: [.regularExpression, .caseInsensitive]) {
+                    start = text.index(text.startIndex, offsetBy: before.distance(from: before.startIndex, to: found.lowerBound))
+                }
+                spans.append(start..<tokens[end].range.upperBound)
+            }
+            k = end + 1
+        }
+        return spans
+    }
+
     static func ingredientsUsed(in stepText: String, ingredients: [String]) -> [String] {
         let stepWords = words(stepText)
         let filler = Set(fillerWords.map(stem))
@@ -277,6 +341,42 @@ enum Rules {
     }
 
     /// "The DeNoyer Family" from "Graham DeNoyer"; "Graham's family" when there's only one name.
+    /// Typing a family's name to confirm deleting it: case, extra spaces and curly quotes don't matter.
+    static func namesMatch(_ typed: String, _ name: String) -> Bool {
+        func plain(_ s: String) -> String {
+            s.replacingOccurrences(of: "\u{2019}", with: "'")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+        let target = plain(name)
+        return !target.isEmpty && plain(typed) == target
+    }
+
+    /// Sorts lines read from a recipe card: a line that starts with an amount and is short ("2 cups flour",
+    /// "½ tsp salt") is an ingredient; anything else is a step.
+    static func sortCardLines(_ lines: [String]) -> (ingredients: [String], steps: [String]) {
+        var ingredients: [String] = [], steps: [String] = []
+        for line in lines {
+            let plain = line.trimmed
+            let words = plain.split(separator: " ").count
+            let startsWithAmount = plain.range(of: #"^[0-9½⅓⅔¼¾⅛]"#, options: .regularExpression) != nil
+                || plain.range(of: #"^(a |an |pinch|dash|handful)"#, options: [.regularExpression, .caseInsensitive]) != nil
+            if startsWithAmount && words <= 8 && !plain.hasSuffix(".") { ingredients.append(line) } else { steps.append(line) }
+        }
+        return (ingredients, steps)
+    }
+
+    /// "1st", "2nd", "3rd", "4th", "11th", "22nd".
+    static func ordinal(_ n: Int) -> String {
+        let tens = n % 100, ones = n % 10
+        let suffix = (11...13).contains(tens) ? "th" : ones == 1 ? "st" : ones == 2 ? "nd" : ones == 3 ? "rd" : "th"
+        return "\(n)\(suffix)"
+    }
+
+    /// "1 recipe", "12 recipes", "1 person", "4 people".
+    static func count(_ n: Int, _ one: String, plural: String? = nil) -> String {
+        n == 1 ? "1 \(one)" : "\(n) \(plural ?? one + "s")"
+    }
+
     static func defaultFamilyName(for person: String) -> String {
         let parts = person.split(separator: " ").map(String.init)
         if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
@@ -386,7 +486,25 @@ enum Rules {
     }
 
     /// An ingredient line with its amount multiplied ("1 1/2 cups flour" at 2× is "3 cups flour").
+    /// Shows spoon measures the short way after an amount: "2 Tablespoons", "2 table-spoon", "2 T" and "2 tbs" all read
+    /// "2 tbsp"; "1 teaspoon", "1 tea spoon" and "1 t" read "1 tsp". Display only; the cook's own text isn't changed.
+    static func tidyUnits(_ line: String) -> String {
+        let amount = #"([0-9½⅓⅔¼¾⅛](?:[0-9½⅓⅔¼¾⅛/.\-–]|\s(?=[0-9½⅓⅔¼¾⅛]))*)\s*"#
+        var out = line
+        let rules: [(String, NSString.CompareOptions, String)] = [
+            (amount + #"(?:table[\s-]?spoons?|tbsps?\.?|tbls?\.?|tbs\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tbsp"),
+            (amount + #"T(?![A-Za-z])"#, [.regularExpression], "$1 tbsp"),
+            (amount + #"(?:tea[\s-]?spoons?|tsps?\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tsp"),
+            (amount + #"t(?![A-Za-z])"#, [.regularExpression], "$1 tsp"),
+        ]
+        for (pattern, options, template) in rules {
+            out = out.replacingOccurrences(of: pattern, with: template, options: options)
+        }
+        return out
+    }
+
     static func scaled(_ line: String, by factor: Double) -> String {
+        let line = tidyUnits(line)
         guard factor != 1 else { return line }
         let parts = splitAmount(line)
         var tokens = parts.amount.split(separator: " ").map(String.init)

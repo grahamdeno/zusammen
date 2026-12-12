@@ -43,7 +43,11 @@ final class PlaybackController: ObservableObject {
         play()
     }
 
+    var ended: Bool { progress >= 0.999 && !isPlaying }
+
     func play() {
+        // At the end, play again from the start.
+        if ended { player.seek(to: .zero); progress = 0 }
         player.playImmediately(atRate: rate)
         isPlaying = true
     }
@@ -85,6 +89,8 @@ struct StepVolleyView: View {
     @State private var error: String?
     @State private var showCaptions = true
     @State private var suggestion: String?
+    @State private var confirmBlock: Clip?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Hidden clips stay visible to the cook and to whoever posted them.
     private var clips: [Clip] {
@@ -150,6 +156,13 @@ struct StepVolleyView: View {
                 act { try await store.updateStepText(step, to: text, recipe: live) }
             } onDismiss: { suggestion = nil }
         }
+        .confirmationDialog("Block \(confirmBlock?.authorName ?? "")?", isPresented: Binding(get: { confirmBlock != nil }, set: { if !$0 { confirmBlock = nil } }), titleVisibility: .visible) {
+            Button("Block", role: .destructive) {
+                if let clip = confirmBlock { Task { await store.block(clip.authorID) } }
+            }
+        } message: {
+            Text("You won't see their videos, notes or recipes on this iPhone. They aren't told. You can unblock them in Settings.")
+        }
         .confirmationDialog("Delete this video?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
                 if let clip = confirmDelete { Task { try? await store.deleteClip(clip) } }
@@ -167,15 +180,19 @@ struct StepVolleyView: View {
                 if showCaptions, !clip.transcript.isEmpty {
                     VStack {
                         Spacer()
-                        Text(clip.transcript)
-                            .font(.callout.weight(.medium))
-                            .foregroundStyle(.white)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(4)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
-                            .padding(.horizontal, 24)
-                            .padding(.bottom, 230)
+                        ScrollView {
+                            Text(clip.transcript)
+                                .font(.callout.weight(.medium))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .frame(maxHeight: 110)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 300)
                     }
                     .accessibilityHidden(true)
                 }
@@ -187,19 +204,26 @@ struct StepVolleyView: View {
                     .multilineTextAlignment(.center)
                     .padding(36)
             }
-            // Tap the left third to go back, anywhere else to go on. VoiceOver actions do the same.
-            HStack(spacing: 0) {
-                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index - 1) }
-                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index + 1) }
-                Color.clear.contentShape(Rectangle()).frame(maxWidth: .infinity).onTapGesture { show(index + 1) }
+            // Tap the picture to pause or play. Previous and Next are buttons below.
+            if clip.video != nil {
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { playback.toggle() }
+                    .padding(.vertical, 140)
+                if !playback.isPlaying {
+                    Image(systemName: playback.ended ? "arrow.counterclockwise" : "play.fill")
+                        .font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                        .frame(width: 84, height: 84)
+                        .background(.black.opacity(0.45), in: Circle())
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
             }
-            .padding(.vertical, 140)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(clip.authorName) \(clip.authorID == recipe.cookID ? "answered" : "asked"). \(clip.caption) \(clip.transcript)")
         .accessibilityAction(named: "Next") { show(index + 1) }
         .accessibilityAction(named: "Previous") { show(index - 1) }
-        .accessibilityAction(named: "Play or pause") { playback.toggle() }
+        .accessibilityAction(named: playback.isPlaying ? "Pause" : (playback.ended ? "Play again" : "Play")) { playback.toggle() }
     }
 
     private var emptyState: some View {
@@ -237,9 +261,9 @@ struct StepVolleyView: View {
                     Text(step.text).font(.heading(17, relativeTo: .headline)).lineLimit(2)
                 }
                 Spacer()
-                Button("Close") { dismiss() }
-                    .font(.headline)
-                    .frame(minWidth: 44, minHeight: 44)
+                Button { dismiss() } label: {
+                    Text("Close").font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
             }
         }
         .foregroundStyle(.white)
@@ -288,20 +312,17 @@ struct StepVolleyView: View {
                                 act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) }
                             }
                         }
-                        if clip.video != nil, !clip.transcript.isEmpty {
-                            Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }
-                        }
                         if clip.authorID != store.myID {
                             Button("Report") { Report.compose(what: "a video on \(live.title), step \(step.position)", by: clip.authorName, in: store.familyTitle) }
-                            Button("Block \(clip.authorName)", role: .destructive) { Task { await store.block(clip.authorID) } }
+                            Button("Block \(clip.authorName)", role: .destructive) { confirmBlock = clip }
                         }
                     } label: {
                         Text("More").font(.headline).frame(minWidth: 44, minHeight: 44)
                     }
                 }
                 HStack(spacing: 6) {
-                    if clip.pinned { Tag(text: "Watch this first", color: Color(UIColor(hex: 0xA8741F))) }
-                    if clip.hidden { Tag(text: "Hidden from the family", color: Color(UIColor(hex: 0x5E584F))) }
+                    if clip.pinned { Tag(text: "Watch this first", color: Theme.pineFill) }
+                    if clip.hidden { Tag(text: "Hidden from the family", color: Color(white: 0.3)) }
                     Spacer(minLength: 0)
                 }
                 if clip.video != nil, !clip.caption.isEmpty {
@@ -316,35 +337,71 @@ struct StepVolleyView: View {
             if !canPost {
                 Text("\(live.cookName) has turned questions off for this recipe.").font(.footnote).opacity(0.9)
             }
-            HStack(alignment: .center) {
-                Button("Write") { writing = true }
-                    .disabled(!canPost)
-                    .font(.headline).frame(width: 72, height: 44)
-                    .background(.white.opacity(0.15), in: Capsule())
-                Spacer()
-                VStack(spacing: 6) {
-                    if sending {
-                        ProgressView().tint(.white).frame(width: 84, height: 84)
-                    } else {
-                        RecordButton(isRecording: false, progress: 0) {
-                            playback.pause()
-                            recording = true
-                        }
-                        .disabled(!canPost)
-                        .opacity(canPost ? 1 : 0.4)
-                        .accessibilityLabel("\(replyTitle) with a video")
+            if let clip = current, clip.video != nil {
+                HStack(spacing: 10) {
+                    if clips.count > 1 {
+                        playerButton("", symbol: "backward.fill", enabled: index > 0) { show(index - 1) }
                     }
-                    Text(sending ? "Sending…" : replyTitle).font(.caption.bold())
+                    playerButton(playback.isPlaying ? "Pause" : (playback.ended ? "Again" : "Play"),
+                                 symbol: playback.isPlaying ? "pause.fill" : (playback.ended ? "arrow.counterclockwise" : "play.fill"),
+                                 enabled: true) { playback.toggle() }
+                    if clips.count > 1 {
+                        playerButton("", symbol: "forward.fill", enabled: index < clips.count - 1) { show(index + 1) }
+                    }
+                    Spacer(minLength: 0)
+                    Button { playback.cycleRate() } label: {
+                        Text(rateLabel).font(.subheadline.bold().monospacedDigit())
+                            .padding(.horizontal, 12).frame(minWidth: 52, minHeight: 44)
+                            .background(.white.opacity(0.15), in: Capsule()).contentShape(Capsule())
+                    }
+                    .accessibilityLabel("Playback speed \(rateLabel)")
+                    if !clip.transcript.isEmpty {
+                        Button { showCaptions.toggle() } label: {
+                            Text("Captions").font(.subheadline.bold())
+                                .padding(.horizontal, 12).frame(minHeight: 44)
+                                .background(showCaptions ? .white.opacity(0.35) : .white.opacity(0.15), in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .accessibilityValue(showCaptions ? "On" : "Off")
+                    }
                 }
-                Spacer()
-                if current?.video != nil {
-                    Button(rateLabel) { playback.cycleRate() }
-                        .font(.headline.monospacedDigit()).frame(width: 72, height: 44)
-                        .background(.white.opacity(0.15), in: Capsule())
-                        .accessibilityLabel("Playback speed \(rateLabel)")
-                } else {
-                    Color.clear.frame(width: 72, height: 44)
+            } else if clips.count > 1 {
+                HStack(spacing: 10) {
+                    playerButton("Previous", symbol: "backward.fill", enabled: index > 0) { show(index - 1) }
+                    playerButton("Next", symbol: "forward.fill", enabled: index < clips.count - 1) { show(index + 1) }
+                    Spacer(minLength: 0)
                 }
+            }
+
+            HStack(spacing: 10) {
+                Button { writing = true } label: {
+                    Text("Write").font(.headline)
+                        .padding(.horizontal, 18).frame(minHeight: 52)
+                        .background(.white.opacity(0.15), in: Capsule()).contentShape(Capsule())
+                }
+                .disabled(!canPost)
+                Button {
+                    playback.pause()
+                    recording = true
+                } label: {
+                    HStack(spacing: 10) {
+                        if sending {
+                            ProgressView().tint(.white)
+                        } else {
+                            Circle().fill(Color(UIColor(hex: 0xD93A2B))).frame(width: 16, height: 16)
+                                .overlay(Circle().stroke(.white, lineWidth: 2))
+                                .accessibilityHidden(true)
+                        }
+                        Text(sending ? "Sending…" : replyTitle + " with a video").font(.headline)
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .background(.white.opacity(0.22), in: Capsule())
+                    .overlay(Capsule().stroke(.white.opacity(0.5), lineWidth: 1))
+                    .contentShape(Capsule())
+                }
+                .disabled(!canPost || sending)
+                .opacity(canPost ? 1 : 0.4)
             }
         }
         .foregroundStyle(.white)
@@ -354,6 +411,22 @@ struct StepVolleyView: View {
         .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
     }
 
+    /// A round control with a symbol and, when there's room, a word under it.
+    private func playerButton(_ word: String, symbol: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.subheadline.bold())
+                if !word.isEmpty { Text(word).font(.subheadline.bold()) }
+            }
+            .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
+            .background(.white.opacity(0.15), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(word.isEmpty ? (symbol.hasPrefix("backward") ? "Previous" : "Next") : word)
+    }
+
     private var rateLabel: String {
         playback.rate == 1 ? "1×" : (playback.rate == 1.5 ? "1.5×" : "2×")
     }
@@ -361,8 +434,9 @@ struct StepVolleyView: View {
     // MARK: Behavior
 
     private func start() {
-        playback.onEnd = { [clips] in
-            if index < clips.count - 1 { show(index + 1) }
+        playback.onEnd = { [clips, reduceMotion] in
+            // With Reduce Motion on, stay on the clip that ended instead of moving on by itself.
+            if !reduceMotion, index < clips.count - 1 { show(index + 1) }
         }
         let firstNew = clips.firstIndex { $0.authorID != store.myID && !WatchLog.isWatched($0.id) }
         let pinned = clips.firstIndex { $0.pinned }
@@ -386,6 +460,8 @@ struct StepVolleyView: View {
             if let video { prepared = try await MediaTools.prepareClip(video) }
             let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
             error = nil
+            // Asked here, when it's obviously useful: so you hear when they answer.
+            Notifications.ask()
             if let prepared, let clipID {
                 Task { await makeCaptions(clipID: clipID, video: prepared) }
             }

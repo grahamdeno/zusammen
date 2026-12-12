@@ -126,6 +126,8 @@ Created 2026-11-30, made public the same day on Graham's go. The app's family re
 
 Newest first. Refined decisions only. Everything above that is not in this log is a proposal or an assumption until Graham approves.
 
+- **2026-12-07, Live Activity:** Graham approved the extension ID `com.grahamdeno.zusammen.Widgets`. Cook mode shows the step, its timer and the ready time on the lock screen and Dynamic Island; only the recipe title and the current step, nothing new leaves the phone. The same extension will hold the Home Screen widget in 1.1.
+
 - **2026-12-07, 1.0 scope:** 1.0 stays open for refinement and clear enhancements. Added: a coached dish camera (level for shots from above, too-dark and hold-still warnings, keeps the sharpest of three) and smart crop. Possible later: low-light enhancement and sharpening with small on-device models. Photo help stays on the phone; no outside image services.
 
 - **2026-12-03, scope:** Share-button import, widgets and the lock screen timer move to 1.1. Report address support@tangomike.app confirmed.

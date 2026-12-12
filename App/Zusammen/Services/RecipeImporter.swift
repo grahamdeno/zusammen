@@ -105,10 +105,22 @@ enum RecipeImporter {
         let title = clean(node["name"] as? String ?? "")
         let ingredients = ((node["recipeIngredient"] ?? node["ingredients"]) as? [Any] ?? [])
             .compactMap { $0 as? String }.map(clean).filter { !$0.isEmpty }
-        let steps = instructions(node["recipeInstructions"]).map(clean).filter { !$0.isEmpty }
+        let all = instructions(node["recipeInstructions"]).map(clean).filter { !$0.isEmpty }
+        // Sites often put notes (make ahead, storage, variations) in with the steps. They aren't steps to cook,
+        // so they go with the story instead.
+        let steps = all.filter { !isNote($0) }
+        let notes = all.filter(isNote)
         guard !title.isEmpty, !steps.isEmpty || !ingredients.isEmpty else { return nil }
-        return ImportedRecipe(title: title, story: clean(node["description"] as? String ?? ""),
-                              ingredients: ingredients, steps: steps)
+        let story = ([clean(node["description"] as? String ?? "")] + notes).filter { !$0.isEmpty }.joined(separator: "\n\n")
+        return ImportedRecipe(title: title, story: story, ingredients: ingredients, steps: steps)
+    }
+
+    static func isNote(_ text: String) -> Bool {
+        let lower = text.lowercased()
+        let starts = ["note", "notes", "tip", "tips", "make ahead", "make-ahead", "storage", "store", "to store", "leftovers",
+                      "variation", "variations", "ingredient variations", "ingredient/equipment variations",
+                      "equipment", "substitution", "substitutions", "nutrition", "serving suggestion", "freezing", "to freeze"]
+        return starts.contains { lower.hasPrefix($0 + ":") || lower.hasPrefix($0 + " :") }
     }
 
     private static func instructions(_ value: Any?) -> [String] {
@@ -146,6 +158,8 @@ enum RecipeImporter {
             result += ns.substring(from: last)
             s = result
         }
+        // "time.Make ahead" from sites that run sentences together: put the space back.
+        s = s.replacingOccurrences(of: "([a-z0-9)][.!?])([A-Z][a-z])", with: "$1 $2", options: .regularExpression)
         return s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
