@@ -190,7 +190,7 @@ struct StepVolleyView: View {
                         .frame(maxHeight: 110)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+                        .floatingGlass(in: RoundedRectangle(cornerRadius: 16), smoky: true)
                         .padding(.horizontal, 24)
                         .padding(.bottom, 300)
                     }
@@ -213,7 +213,7 @@ struct StepVolleyView: View {
                     Image(systemName: playback.ended ? "arrow.counterclockwise" : "play.fill")
                         .font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
                         .frame(width: 84, height: 84)
-                        .background(.black.opacity(0.45), in: Circle())
+                        .floatingGlass(in: Circle(), smoky: true)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
@@ -260,9 +260,13 @@ struct StepVolleyView: View {
                     Text("STEP \(step.position) · \(recipe.title.uppercased())").font(.caption.bold()).opacity(0.85)
                     Text(step.text).font(.heading(17, relativeTo: .headline)).lineLimit(2)
                 }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .floatingGlass(in: RoundedRectangle(cornerRadius: 18), smoky: true)
                 Spacer()
                 Button { dismiss() } label: {
-                    Text("Close").font(.headline).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                    Text("Close").font(.headline).padding(.horizontal, 16).frame(minHeight: 44)
+                        .floatingGlass(in: Capsule(), smoky: true)
+                        .contentShape(Capsule())
                 }
             }
         }
@@ -352,14 +356,15 @@ struct StepVolleyView: View {
                     Button { playback.cycleRate() } label: {
                         Text(rateLabel).font(.subheadline.bold().monospacedDigit())
                             .padding(.horizontal, 12).frame(minWidth: 52, minHeight: 44)
-                            .background(.white.opacity(0.15), in: Capsule()).contentShape(Capsule())
+                            .floatingGlass(in: Capsule(), smoky: true).contentShape(Capsule())
                     }
                     .accessibilityLabel("Playback speed \(rateLabel)")
                     if !clip.transcript.isEmpty {
                         Button { showCaptions.toggle() } label: {
                             Text("Captions").font(.subheadline.bold())
                                 .padding(.horizontal, 12).frame(minHeight: 44)
-                                .background(showCaptions ? .white.opacity(0.35) : .white.opacity(0.15), in: Capsule())
+                                .background(showCaptions ? .white.opacity(0.3) : .clear, in: Capsule())
+                                .floatingGlass(in: Capsule(), smoky: true)
                                 .contentShape(Capsule())
                         }
                         .accessibilityValue(showCaptions ? "On" : "Off")
@@ -377,7 +382,7 @@ struct StepVolleyView: View {
                 Button { writing = true } label: {
                     Text("Write").font(.headline)
                         .padding(.horizontal, 18).frame(minHeight: 52)
-                        .background(.white.opacity(0.15), in: Capsule()).contentShape(Capsule())
+                        .floatingGlass(in: Capsule(), smoky: true).contentShape(Capsule())
                 }
                 .disabled(!canPost)
                 Button {
@@ -396,8 +401,7 @@ struct StepVolleyView: View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(.white.opacity(0.22), in: Capsule())
-                    .overlay(Capsule().stroke(.white.opacity(0.5), lineWidth: 1))
+                    .floatingGlass(in: Capsule(), smoky: true)
                     .contentShape(Capsule())
                 }
                 .disabled(!canPost || sending)
@@ -419,7 +423,7 @@ struct StepVolleyView: View {
                 if !word.isEmpty { Text(word).font(.subheadline.bold()) }
             }
             .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
-            .background(.white.opacity(0.15), in: Capsule())
+            .floatingGlass(in: Capsule(), smoky: true)
             .contentShape(Capsule())
         }
         .disabled(!enabled)

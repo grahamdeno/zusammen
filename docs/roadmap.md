@@ -150,6 +150,13 @@ the photo with one main button; largest text sizes stack amounts and Back/Next a
 Glass only on floating buttons; no double capsule on Edit; the lock screen follows dark mode and has Next step;
 recipes zoom out of their cards. Still to do: speak-to-add ("Say it"), fewer type sizes and corner radii, token names.
 
+### Decision 2026-12-13: Liquid Glass (Graham approved the mockups)
+
+Glass only on controls that float over content; content stays plain. Home: Families and Settings float at the top,
+Search, Add a recipe and the cart float in a bottom bar, recipes scroll underneath. Recipe: the photo runs to the top
+edge under the glass toolbar and the page slides up over it. Cook along: Back and Next float together in one glass
+bar. Video player: smoky glass for the step, captions and controls. Frosted material before iOS 26.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

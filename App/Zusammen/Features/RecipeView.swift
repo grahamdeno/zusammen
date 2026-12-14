@@ -109,6 +109,7 @@ struct RecipeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 hero
                 VStack(alignment: .leading, spacing: 28) {
+                    titleBlock
                     if let handwriting {
                         VStack(alignment: .leading, spacing: 6) {
                             Image(uiImage: handwriting)
@@ -154,6 +155,8 @@ struct RecipeView: View {
                 }
                 .padding(20)
                 .padding(.bottom, 100)
+                .background(Theme.cream, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
+                .padding(.top, -34)
             }
         }
         .ignoresSafeArea(edges: .top)
@@ -262,25 +265,32 @@ struct RecipeView: View {
         }
     }
 
+    /// The dish photo runs to the top edge under the glass toolbar; the page slides up over it.
     private var hero: some View {
-        ZStack(alignment: .bottomLeading) {
-            RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
-                .frame(height: 380)
-                .frame(maxWidth: .infinity)
-            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .center, endPoint: .bottom)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(live.title)
-                    .font(.display(36))
-                    .foregroundStyle(.white)
-                    .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 8) {
-                    Avatar(name: live.cookName, userID: live.cookID, size: 28, ring: Theme.gold)
-                    Text("From \(live.cookName)").font(.subheadline.bold()).foregroundStyle(.white)
-                }
+        RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
+            .frame(height: 420)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 140).allowsHitTesting(false)
             }
-            .padding(20)
+            .accessibilityHidden(true)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(live.title)
+                .font(.display(32, relativeTo: .largeTitle))
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 8) {
+                Avatar(name: live.cookName, userID: live.cookID, size: 26)
+                Text(live.cookID == store.myID ? "Your recipe" : "\(live.cookName)'s recipe")
+                    .font(.subheadline).foregroundStyle(Theme.muted)
+            }
         }
-        .frame(height: 380)
     }
 
     private var voices: some View {

@@ -122,6 +122,16 @@ extension View {
         }
     }
 
+    /// Clear Liquid Glass for controls that float over content (top buttons, the bottom bar, video controls);
+    /// frosted material before iOS 26. Content itself stays plain.
+    @ViewBuilder func floatingGlass<S: Shape>(in shape: S, smoky: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            self.glassEffect(smoky ? .clear.interactive() : .regular.interactive(), in: shape)
+        } else {
+            self.background(smoky ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.regularMaterial), in: shape)
+        }
+    }
+
     /// A word in the toolbar: iOS 26 already draws a glass capsule around it, so only older iOS gets one here.
     @ViewBuilder func toolbarPill() -> some View {
         if #available(iOS 26, *) {

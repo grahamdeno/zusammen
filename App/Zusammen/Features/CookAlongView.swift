@@ -345,10 +345,15 @@ struct CookAlongView: View {
                 }
             }
             let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+            // Back and Next float together in one glass bar; the step scrolls underneath.
             pair {
-            Button("Back") { go(to: current - 1) }
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(current == 0)
+            Button { go(to: current - 1) } label: {
+                Text("Back").font(.headline).foregroundStyle(Theme.pine)
+                    .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(current == 0)
+            .opacity(current == 0 ? 0.4 : 1)
             Button(current >= steps.count - 1 ? "Finish" : "Next step") {
                 if current >= steps.count - 1 {
                     if following == nil { finish() } else { dismiss() }
@@ -356,12 +361,14 @@ struct CookAlongView: View {
                     go(to: current + 1)
                 }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(floating: true))
+            .layoutPriority(1)
             }
+            .padding(8)
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 35))
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(Theme.cream)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
     }
 
     /// What the lock screen shows: this step, its timer, and when dinner should be ready.

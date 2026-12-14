@@ -14,6 +14,8 @@ struct FamilyHomeView: View {
     @State private var path = NavigationPath()
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
     @State private var showingFamilies = false
     @State private var showingList = false
     @State private var following: CookSession?
@@ -65,7 +67,9 @@ struct FamilyHomeView: View {
                                            invite: { Task { await invite() } },
                                            ask: { path.append($0) })
                     }
-                    searchField
+                    if searching || !query.isEmpty {
+                        searchField
+                    }
                     if query.isEmpty, !waiting.isEmpty { questionsCard }
                     ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
                         if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
@@ -103,12 +107,8 @@ struct FamilyHomeView: View {
                 RecipeView(recipe: recipe).navigationTransition(.zoom(sourceID: recipe.id, in: zoom))
             }
             .toolbar(.hidden, for: .navigationBar)
-            .safeAreaInset(edge: .bottom) {
-                Button("Add a recipe") { addingRecipe = true }
-                    .buttonStyle(PrimaryButtonStyle(floating: true))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 6)
-            }
+            .overlay(alignment: .top) { topControls }
+            .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil) }
             .sheet(isPresented: $showingProfile) { SettingsSheet() }
             .sheet(isPresented: $showingFamilies) { FamiliesSheet() }
@@ -123,42 +123,101 @@ struct FamilyHomeView: View {
         }
     }
 
-    /// Faces and the app's few controls on one line, then the family's name as the title. Recipes follow straight away.
+    /// The family's name as the title, and who's in it. The controls float on glass above and below.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
+            FamilyButton(showFaces: false) { showingFamilies = true }
+            if !store.people.isEmpty {
                 Button { showingFamilies = true } label: {
-                    FacePile(names: store.people.map(\.name), size: 30)
-                        .frame(minHeight: 44).contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        FacePile(names: store.people.map(\.name), size: 24)
+                        Text(peopleLine).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Your families")
-                .opacity(store.people.isEmpty ? 0 : 1)
-                Spacer()
-                Button { showingList = true } label: {
-                    ZStack(alignment: .topTrailing) {
-                        Circle().fill(Theme.paper).frame(width: 44, height: 44)
-                            .overlay(Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine))
-                        let open = shopping.items.filter { !$0.checked }.count
-                        if open > 0 {
-                            Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
-                                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                                .background(Theme.pineFill, in: Capsule())
-                        }
-                    }
-                    .contentShape(Circle())
-                }
-                .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
-                Button { showingProfile = true } label: {
-                    Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                        .padding(.horizontal, 14).frame(minHeight: 44)
-                        .background(Theme.paper, in: Capsule())
-                        .contentShape(Capsule())
-                }
+                .accessibilityLabel("In this family: \(store.people.map(\.name).joined(separator: ", "))")
             }
-            FamilyButton(showFaces: false) { showingFamilies = true }
         }
-        .padding(.top, 8)
+        .padding(.top, 60)
+    }
+
+    private var peopleLine: String {
+        let names = store.people.map(\.name)
+        switch names.count {
+        case 0: return ""
+        case 1: return names[0]
+        case 2...3: return names.dropLast().joined(separator: ", ") + " and " + names.last!
+        default: return names.prefix(3).joined(separator: ", ") + " and \(names.count - 3) more"
+        }
+    }
+
+    /// Families and Settings float on glass at the top while the recipes scroll underneath.
+    private var topControls: some View {
+        HStack {
+            Button { showingFamilies = true } label: {
+                HStack(spacing: 4) {
+                    Text("Families")
+                    Image(systemName: "chevron.down").font(.caption.bold())
+                }
+                .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                .padding(.horizontal, 16).frame(minHeight: 44)
+                .floatingGlass(in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            Spacer()
+            Button { showingProfile = true } label: {
+                Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .floatingGlass(in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .background(alignment: .top) {
+            LinearGradient(colors: [Theme.cream, Theme.cream.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 90).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+        }
+    }
+
+    /// Search, Add a recipe and the shopping list float on glass at the bottom.
+    private var bottomBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                searching = true
+                searchFocused = true
+            } label: {
+                Image(systemName: "magnifyingglass").font(.headline).foregroundStyle(Theme.pine)
+                    .frame(width: 54, height: 54)
+                    .floatingGlass(in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search recipes")
+            Button("Add a recipe") { addingRecipe = true }
+                .buttonStyle(PrimaryButtonStyle(floating: true))
+            Button { showingList = true } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine)
+                        .frame(width: 54, height: 54)
+                        .floatingGlass(in: Circle())
+                    let open = shopping.items.filter { !$0.checked }.count
+                    if open > 0 {
+                        Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
+                            .background(Theme.pineFill, in: Capsule())
+                    }
+                }
+                .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
     }
 
     private func invite() async {
@@ -173,12 +232,13 @@ struct FamilyHomeView: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Theme.muted).accessibilityHidden(true)
             TextField("Search recipes, ingredients or cooks", text: $query)
+                .focused($searchFocused)
+                .onSubmit { if query.isEmpty { searching = false } }
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Text("Clear").font(.subheadline).foregroundStyle(Theme.pine).contentShape(Rectangle())
-                }
+            Button { query = ""; searching = false; searchFocused = false } label: {
+                Text(query.isEmpty ? "Cancel" : "Clear").font(.subheadline).foregroundStyle(Theme.pine)
+                    .frame(minHeight: 44).contentShape(Rectangle())
             }
         }
         .padding(.horizontal, 14)
