@@ -1,6 +1,6 @@
 # Zusammen 1.0: App Store listing (draft for Graham's review)
 
-Status: draft, 2026-12-07. Nothing here is entered in App Store Connect until Graham approves the text and says
+Status: draft, revised 2026-12-18 for builds 1034 and 1035. Nothing here is entered in App Store Connect until Graham approves the text and says
 "Ship 1.0 at [commit]". Grok enters it; Graham presses Submit for Review.
 
 ## Listing
@@ -28,17 +28,23 @@ FOR THE WHOLE FAMILY
 • Only the person who added a recipe can change it. Anyone else can make their own version, linked to the original.
 
 FROM CARD TO KITCHEN
-• Scan Grandma's handwritten card, all the pages. Lines that were hard to read are marked for you to check.
+• Scan Grandma's handwritten card, all the pages. Lines that were hard to read are highlighted for you to check.
 • Import a recipe from a website.
 • A camera that helps with the dish photo: it tells you when it's too dark or the phone is moving, and keeps the
   sharpest shot.
 
 WHILE YOU COOK
 • Get ready with a checklist of everything to set out.
-• One step at a time, with that step's amounts and timers.
-• Hands-free: say "next", "back", "read" or "timer".
+• One step at a time, with that step's amounts.
+• Timers from the step itself. Run several at once; they keep going on your Lock Screen.
+• Hands-free in English: say "next", "back", "read" or "timer".
 • Halve, double or triple a recipe.
-• A shared family shopping list.
+• A shared family shopping list, sorted by aisle.
+
+AFTER YOU COOK
+• Show the cook how it turned out with a photo or video. They can answer you.
+• Say thanks for an answer with one tap.
+• Keep a private note for next time.
 
 PRIVATE BY DESIGN
 Your family's recipes and videos are stored in your own iCloud and shared only with the people you invite. There are
@@ -46,12 +52,15 @@ no ads, no tracking and no accounts with us. Reading cards, captions and voice c
 
 Make a printed cookbook of your family's recipes whenever you like.
 
+Zusammen is in English, Spanish and German.
+
 ## Required links (open: need Graham's choice, then Grok)
 
-- **Privacy policy URL:** required. Proposed: `https://tangomike.app/zusammen/privacy` (a short page saying no data
-  is collected by us; family content lives in the user's iCloud). Needs the page created on tangomike.app.
-- **Support URL:** required. Proposed: `https://tangomike.app/zusammen` with the support address
+- **Privacy policy URL:** `https://zusammen.tangomike.app/privacy` (page written: `site/privacy.html`).
+- **Support URL:** `https://zusammen.tangomike.app` (page written: `site/index.html`), support address
   support@tangomike.app.
+- One subdomain per app, like scales.tangomike.app. Going live is a deploy: Graham's go, then Grok (Vercel project
+  from `site/`, Cloudflare CNAME).
 
 ## App Privacy answers (proposed; Graham approves the exact answers)
 
@@ -74,7 +83,8 @@ Make a printed cookbook of your family's recipes whenever you like.
 Zusammen uses iCloud (CloudKit) for everything; there is no sign-in with us. To review:
 1. Sign in to iCloud on the device. Open the app, enter a name and tap Start a family.
 2. Add a recipe (or import one from any recipe website), then open a step and record a short question.
-3. Sharing: from "You and your family", tap Invite to send a private iCloud share link to a second Apple ID.
+3. Sharing: tap the family's name at the top of home, then Manage, then Invite someone, to send a private iCloud
+   share link to a second Apple ID.
 Report and Block are in each recipe's and video's More menu.
 
 ## Screenshots (open)
