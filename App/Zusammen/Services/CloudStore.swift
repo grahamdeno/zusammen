@@ -973,6 +973,8 @@ final class CloudStore: ObservableObject {
 
     /// My own families with no recipes and nobody else in them, such as ones made before invites worked.
     func emptyFamilies() async -> [FamilyRef] {
+        // The in-memory sample family never touches iCloud (the simulator build has no iCloud and would stop here).
+        if SampleFamily.isOn { return [] }
         var empty: [FamilyRef] = []
         for family in families where family.isOwner {
             guard let records = try? await allRecords(in: family.zoneID, db: db(for: family)) else { continue }

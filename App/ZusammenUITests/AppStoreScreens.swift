@@ -88,9 +88,9 @@ final class AppStoreScreens: XCTestCase {
         XCTFail("Couldn't find \(text)")
     }
 
-    /// Recipe cards are buttons whose label starts with the title.
+    /// Recipe cards are buttons whose label holds the title (after a "2 new" tag, if any).
     private func open(recipe title: String) {
-        let card = NSPredicate(format: "label BEGINSWITH %@", title)
+        let card = NSPredicate(format: "label CONTAINS %@", title)
         for _ in 0..<5 {
             if let found = app.buttons.matching(card).allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
                 found.tap(); wait(1.5); return
