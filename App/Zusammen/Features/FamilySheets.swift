@@ -223,7 +223,13 @@ struct FamilyScreen: View {
                             Text("No one else yet.").font(.callout).foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
                         }
-                        Button(store.isOwner ? "Invite someone" : "See everyone or invite") { Task { await openSharing() } }
+                        if store.isOwner {
+                            Text("The family's videos and photos use your iCloud storage, since you started the family.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.top, 8)
+                        }
+                        Button(store.isOwner ? "Invite someone" : "Invite or manage people") { Task { await openSharing() } }
                             .buttonStyle(SecondaryButtonStyle())
                             .padding(.top, 8)
                     }

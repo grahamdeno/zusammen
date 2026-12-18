@@ -33,6 +33,8 @@ struct RecipeEditor: View {
     @State private var pages: [Data] = []
     @State private var note: String?
     @State private var original = ""
+    @State private var createdID: String?
+    @State private var restoredDraft = false
     @State private var confirmDiscard = false
 
     /// Anything typed, picked or removed since the editor opened, so closing never silently loses it.
@@ -50,6 +52,19 @@ struct RecipeEditor: View {
                     if editing == nil {
                         Text("For everyone in \(store.familyTitle).")
                             .font(.subheadline).foregroundStyle(Theme.muted)
+                        if restoredDraft {
+                            HStack {
+                                Text("Your unsaved recipe is back.").font(.subheadline).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Button("Start fresh") {
+                                    title = ""; story = ""; ingredients = ""; stepsText = ""
+                                    Self.clearDraft(); restoredDraft = false
+                                }
+                                .buttonStyle(TextButtonStyle())
+                            }
+                            .padding(.horizontal, 14)
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                        }
                         if CardScanner.isAvailable {
                             Button("Scan a recipe card") { scanning = true }
                                 .buttonStyle(SecondaryButtonStyle())
@@ -176,8 +191,17 @@ struct RecipeEditor: View {
             }
             .onAppear(perform: load)
             .interactiveDismissDisabled(changed)
+            // A new recipe is kept as a draft on every change, so closing the app or a phone call loses nothing.
+            .onChange(of: [title, story, ingredients, stepsText]) { _, fields in
+                guard editing == nil, loaded else { return }
+                if fields.allSatisfy({ $0.trimmed.isEmpty }) { Self.clearDraft() }
+                else { UserDefaults.standard.set(fields, forKey: Self.draftKey) }
+            }
             .confirmationDialog(editing == nil ? "Discard this recipe?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) { dismiss() }
+                Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) {
+                    if editing == nil { Self.clearDraft() }
+                    dismiss()
+                }
                 Button("Keep editing", role: .cancel) {}
             }
             .onChange(of: dishItem) { _, item in
@@ -264,10 +288,20 @@ struct RecipeEditor: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
     }
 
+    static let draftKey = "recipeDraft"
+    static func clearDraft() { UserDefaults.standard.removeObject(forKey: draftKey) }
+
     private func load() {
         guard !loaded else { return }
         loaded = true
-        guard let recipe = editing else { original = ["", "", "", ""].joined(separator: "\u{1}"); return }
+        guard let recipe = editing else {
+            original = ["", "", "", ""].joined(separator: "\u{1}")
+            if let draft = UserDefaults.standard.stringArray(forKey: Self.draftKey), draft.count == 4 {
+                title = draft[0]; story = draft[1]; ingredients = draft[2]; stepsText = draft[3]
+                restoredDraft = true
+            }
+            return
+        }
         title = recipe.title
         story = recipe.story
         ingredients = recipe.ingredients.joined(separator: "\n")
@@ -330,10 +364,14 @@ struct RecipeEditor: View {
                 try await store.updateRecipe(recipe, title: title.trimmed, story: story.trimmed,
                                              ingredients: cleanIngredients, steps: cleanSteps,
                                              card: card, removeCard: removeCard)
+            } else if let createdID {
+                // The recipe saved on an earlier tap and only its photo failed: don't add it twice.
+                recipeID = createdID
             } else {
                 recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
                                                      ingredients: cleanIngredients, steps: cleanSteps,
                                                      card: card, sourceURL: sourceURL)
+                createdID = recipeID
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {
                 do {
@@ -345,9 +383,14 @@ struct RecipeEditor: View {
                     try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,
                                               pages: pages.count > 1 ? pages : nil)
                 } catch {
-                    note = error.localizedDescription
+                    note = "The recipe is saved, but its photo didn't upload. Tap \(editing == nil ? "Add" : "Save") to try the photo again."
                     return
                 }
+            }
+            if editing == nil {
+                Self.clearDraft()
+                // Asked when it's clearly useful: so you hear when someone asks about your recipe.
+                Notifications.ask()
             }
             dismiss()
         } catch {

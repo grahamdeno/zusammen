@@ -3,6 +3,8 @@ import SwiftUI
 extension Notification.Name {
     /// Go back to the family's home screen from anywhere, closing what's open.
     static let zusammenGoHome = Notification.Name("zusammenGoHome")
+    /// Open a recipe by its ID (from a notification).
+    static let zusammenOpenRecipe = Notification.Name("zusammenOpenRecipe")
 }
 
 /// What only this phone knows about cooking: how many times I've made each recipe and my note for next time.
@@ -47,6 +49,7 @@ struct FinishedView: View {
     @EnvironmentObject private var store: CloudStore
     @ObservedObject private var shopping = ShoppingList.shared
     let recipe: Recipe
+    var onBack: (() -> Void)? = nil
     let onDone: () -> Void
 
     @State private var times = 0
@@ -60,6 +63,7 @@ struct FinishedView: View {
     @State private var madeMine = false
     @State private var appeared = false
     @State private var taken: Data?
+    @State private var pendingVideo: (video: URL, caption: String)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var iAmCook: Bool { recipe.cookID == store.myID }
@@ -111,7 +115,7 @@ struct FinishedView: View {
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear {
             guard times == 0 else { return }
-            times = CookLog.markMade(recipe.id)
+            times = max(CookLog.timesMade(recipe.id), 1)
             note = CookLog.note(recipe.id)
             if reduceMotion { appeared = true } else { withAnimation(.spring(response: 0.5, dampingFraction: 0.7)) { appeared = true } }
         }
@@ -170,6 +174,19 @@ struct FinishedView: View {
             .padding(20)
         }
         .frame(height: 380)
+        .overlay(alignment: .topLeading) {
+            if let onBack {
+                Button(action: onBack) {
+                    Label("Last step", systemImage: "chevron.left")
+                        .font(.subheadline.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .floatingGlass(in: Capsule(), smoky: true)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 16).padding(.top, 100)
+            }
+        }
     }
 
     @ViewBuilder private var sendArea: some View {
@@ -177,6 +194,10 @@ struct FinishedView: View {
             Text(sent).font(.body).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
         } else if sending {
             HStack(spacing: 10) { ProgressView(); Text("Sending…").foregroundStyle(Theme.muted) }.frame(minHeight: 52)
+        } else if let pendingVideo {
+            Text("Your video didn't send.").font(.subheadline).foregroundStyle(Theme.muted)
+            Button("Try sending again") { Task { await send(video: pendingVideo.video, caption: pendingVideo.caption) } }
+                .buttonStyle(PrimaryButtonStyle())
         } else if taken != nil {
             Text("Your photo goes on the recipe for everyone in \(store.familyTitle).")
                 .font(.subheadline).foregroundStyle(Theme.muted)
@@ -217,10 +238,12 @@ struct FinishedView: View {
     private func send(photo: Data? = nil, video: URL? = nil, caption: String = "") async {
         sending = true
         defer { sending = false }
+        if let video { pendingVideo = (video, caption) }
         do {
             var prepared: URL?
             if let video { prepared = try await MediaTools.prepareClip(video) }
             try await store.postMade(recipe: recipe, photo: photo, video: prepared, caption: caption)
+            pendingVideo = nil
             sent = iAmCook ? "Sent. The family will see it on your recipe."
                 : "Sent. \(recipe.cookName) will see it on the recipe and can answer with a video."
         } catch {

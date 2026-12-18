@@ -157,6 +157,22 @@ Search, Add a recipe and the cart float in a bottom bar, recipes scroll undernea
 edge under the glass toolbar and the page slides up over it. Cook along: Back and Next float together in one glass
 bar. Video player: smoky glass for the step, captions and controls. Frosted material before iOS 26.
 
+### Decision 2026-12-17: second design review (Graham approved all 15 changes and the data-safety fixes)
+
+Non-visual part, built first:
+- Data safety (Opus): a recipe copied to another family becomes the copier's own, crediting the cook; one shopping
+  list per family; the family is told someone is cooking only after Start cooking; the founder is told the family's
+  videos use their iCloud storage.
+- Nothing lost: a video or finish video that fails to send stays with Try again; a new recipe is kept as a draft;
+  a photo failure after saving doesn't add the recipe twice; shopping ticks made offline are kept and sent later.
+- The loop: a Member record for everyone (so all show in People), "made your recipe" and "answered your photo"
+  notifications, tapping a notification opens the recipe, refresh when the app comes back, notifications asked for
+  after the first recipe.
+- Cook along: place saved on every change (survives closing the app), no stop question, "Continue at step N" or
+  "Start over" on the recipe, back from the finish screen, stranded lock-screen panels cleared at launch.
+- Shopping: amounts follow Half or Double; aisles match whole words.
+Visual part (home For you, three ways to add, recipe toolbar, player, finish, rebuilt icon) waits on the mockups.
+
 ## Release scope
 
 - **1.0:** planned as milestones M0–M8 in [docs/build-plan.md](build-plan.md): foundation, one family circle, recipes (including adaptations), import, plan and shop, step video, cook along, safety, transcript-to-directions, volley / Ask the Cook.

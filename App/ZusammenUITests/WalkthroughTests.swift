@@ -124,10 +124,8 @@ final class WalkthroughTests: XCTestCase {
         tap(button: "Next step")
         snap("cook step 2")
         tap(button: "Close")
-        snap("stop cooking question")
-        tap(button: "Stop, and keep my place")
-        snap("recipe after stopping")
-        tap(button: "Cook this")
+        snap("recipe after stopping, continue offered")
+        tap(buttonContaining: "Continue at step")
         wait(1)
         snap("cook back at step 2")
     }
@@ -139,7 +137,8 @@ final class WalkthroughTests: XCTestCase {
         wait(1)
         snap("reopened app")
         open(recipe: "Tuna Salad")
-        tap(button: "Cook this")
+        snap("recipe after reopening")
+        tap(buttonContaining: "Continue at step")
         wait(1)
         snap("cook after reopening")
     }

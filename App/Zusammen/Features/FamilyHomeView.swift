@@ -53,6 +53,11 @@ struct FamilyHomeView: View {
                         .onReceive(NotificationCenter.default.publisher(for: .zusammenGoHome)) { _ in
                             path = NavigationPath()
                         }
+                        .onReceive(NotificationCenter.default.publisher(for: .zusammenOpenRecipe)) { note in
+                            guard let id = note.object as? String, let recipe = store.recipes.first(where: { $0.id == id }) else { return }
+                            path = NavigationPath()
+                            path.append(recipe)
+                        }
                     if store.isOffline {
                         Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
                             .font(.footnote).foregroundStyle(Theme.muted)

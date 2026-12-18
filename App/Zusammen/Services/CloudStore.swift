@@ -45,6 +45,7 @@ final class CloudStore: ObservableObject {
     @Published var cooking: [CookSession] = []
     /// "I made it" photos and videos, newest first. Kept apart from step questions and answers.
     @Published var made: [Clip] = []
+    private var memberChecked: Set<String> = []
     /// The people in the current family who have joined and set a name.
     @Published var people: [Person] = []
     struct Person: Identifiable, Hashable, Codable {
@@ -365,6 +366,16 @@ final class CloudStore: ObservableObject {
         clips = newClips.filter { !blocked.contains($0.authorID) && !$0.isMade }
         made = newClips.filter { !blocked.contains($0.authorID) && $0.isMade }.sorted { $0.created > $1.created }
         cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
+        // Everyone shows in People and on faces even before they add a photo: create my Member record if it's missing.
+        if !myID.isEmpty, !displayName.trimmed.isEmpty, !newPeople.contains(where: { $0.id == myID }),
+           !memberChecked.contains(currentFamilyID), let database, let zoneID {
+            memberChecked.insert(currentFamilyID)
+            let member = CKRecord(recordType: "Member", recordID: CKRecord.ID(recordName: "member-" + myID, zoneID: zoneID))
+            member["userID"] = myID as CKRecordValue
+            member["name"] = displayName as CKRecordValue
+            newPeople.append(Person(id: myID, name: displayName))
+            Task { _ = try? await database.modifyRecords(saving: [member], deleting: [], savePolicy: .changedKeys) }
+        }
         people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID) }
             .sorted { ($0.isFounder ? 0 : 1, $0.name) < ($1.isFounder ? 0 : 1, $1.name) }
         stats[currentFamilyID] = [recipes.count, max(accepted, people.count)]

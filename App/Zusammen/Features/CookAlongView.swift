@@ -21,6 +21,7 @@ struct CookAlongView: View {
     @State private var showIngredients = false
     @State private var forward = true
     @State private var finished = false
+    @State private var countedMade = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmLeave = false
     @State private var keepPlace = true
@@ -36,7 +37,9 @@ struct CookAlongView: View {
         NavigationStack {
             Group {
             if finished {
-                FinishedView(recipe: recipe) {
+                FinishedView(recipe: recipe, onBack: {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { finished = false }
+                }) {
                     dismiss()
                     NotificationCenter.default.post(name: .zusammenGoHome, object: nil)
                 }
@@ -102,9 +105,8 @@ struct CookAlongView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        if !finished && following == nil && (current > 0 || !added.isEmpty) { confirmLeave = true } else { dismiss() }
-                    }
+                    // Closing never asks: your place is kept, and the recipe offers "Continue at step N" or "Start over".
+                    Button("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if !finished {
@@ -139,7 +141,6 @@ struct CookAlongView: View {
             if let following {
                 current = Rules.clampStep(following.step - 1, count: steps.count)
             } else {
-                if shareCooking { Task { sessionID = await store.startCooking(recipe) } }
                 CookingLive.start(title: recipe.title, state: liveState)
                 if let saved = CookPlace.saved(recipe.id) {
                     current = Rules.clampStep(saved.step, count: steps.count)
@@ -147,8 +148,12 @@ struct CookAlongView: View {
                     readied = saved.readied
                     gettingReady = false
                 }
+                // The family is told only once the steps begin, after the switch on Get ready has been seen.
+                if !(gettingReady && !recipe.ingredients.isEmpty) { announceCooking() }
             }
         }
+        .onChange(of: current) { _, _ in savePlace() }
+        .onChange(of: added) { _, _ in savePlace() }
         .onDisappear {
             if following == nil {
                 if finished || !keepPlace || (current == 0 && added.isEmpty) {
@@ -196,7 +201,7 @@ struct CookAlongView: View {
                 IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
                                     checked: $readied, doneWord: "Set out")
                 .tickFeedback(readied)
-                Button("Start cooking") { current = 0; gettingReady = false }
+                Button("Start cooking") { current = 0; gettingReady = false; announceCooking() }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
                 Text(readied.count == recipe.ingredients.count ? "Everything is out." : "Tick things off as you set them out, or just start.")
@@ -406,11 +411,23 @@ struct CookAlongView: View {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer"])
     }
 
+    /// Kept on every change, so a closed or force-quit app comes back to the same step and ticks.
+    private func savePlace() {
+        guard following == nil, !finished, !gettingReady else { return }
+        CookPlace.save(recipe.id, step: current, added: added, readied: readied)
+    }
+
+    private func announceCooking() {
+        guard shareCooking, sessionID == nil, following == nil else { return }
+        Task { sessionID = await store.startCooking(recipe) }
+    }
+
     /// The last step is done: tell the family the cook has finished, end the lock screen timer, then celebrate.
     private func finish() {
         if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: steps.count, done: true) } }
         CookingLive.end()
         handsFree.stop()
+        if !countedMade { CookLog.markMade(recipe.id); countedMade = true }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { finished = true }
     }
 

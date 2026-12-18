@@ -37,25 +37,37 @@ enum Notifier {
                 case "Clip":
                     guard let author = record["authorID"] as? String, author != me,
                           let recipeRef = record["recipe"] as? CKRecord.Reference,
-                          let stepRef = record["step"] as? CKRecord.Reference,
                           let recipe = recipes[recipeRef.recordID.recordName] else { continue }
                     let who = record["authorName"] as? String ?? "Someone"
                     let title = recipe["title"] as? String ?? "a recipe"
                     let cook = recipe["cookID"] as? String ?? ""
+                    let recipeID = recipeRef.recordID.recordName
+                    // "I made it" posts have no step: tell the cook, and tell someone when the cook answers theirs.
+                    if record.recordID.recordName.hasPrefix("made-") {
+                        if record.recordID.recordName.hasPrefix("made-answer-") {
+                            let mine = clips.contains { $0.recordID.recordName.hasPrefix("made-") && !$0.recordID.recordName.hasPrefix("made-answer-")
+                                && ($0["recipe"] as? CKRecord.Reference)?.recordID.recordName == recipeID && $0["authorID"] as? String == me }
+                            if mine { post("\(who) answered your photo", body: title, id: record.recordID.recordName, recipeID: recipeID) }
+                        } else if cook == me {
+                            post("\(who) made your \(title)", body: "Tap to see it", id: record.recordID.recordName, recipeID: recipeID)
+                        }
+                        continue
+                    }
+                    guard let stepRef = record["step"] as? CKRecord.Reference else { continue }
                     let position = (steps[stepRef.recordID.recordName]?["position"] as? Int64).map(Int.init) ?? 0
                     let iPostedHere = clips.contains {
                         ($0["step"] as? CKRecord.Reference)?.recordID == stepRef.recordID && $0["authorID"] as? String == me
                     }
                     if cook == me {
-                        post("\(who) asked you about step \(position)", body: title, id: record.recordID.recordName)
+                        post("\(who) asked you about step \(position)", body: title, id: record.recordID.recordName, recipeID: recipeID)
                     } else if iPostedHere {
-                        post("\(who) answered you", body: "\(title), step \(position)", id: record.recordID.recordName)
+                        post("\(who) answered you", body: "\(title), step \(position)", id: record.recordID.recordName, recipeID: recipeID)
                     }
                 case "Recipe":
                     guard let cook = record["cookID"] as? String, cook != me else { continue }
                     let who = record["cookName"] as? String ?? "Someone"
                     post("\(who) added \(record["title"] as? String ?? "a recipe")", body: store.title(ofFamily: family),
-                         id: record.recordID.recordName)
+                         id: record.recordID.recordName, recipeID: record.recordID.recordName)
                 default:
                     continue
                 }
@@ -64,8 +76,9 @@ enum Notifier {
         seen = known
     }
 
-    private static func post(_ title: String, body: String, id: String) {
+    private static func post(_ title: String, body: String, id: String, recipeID: String) {
         let content = UNMutableNotificationContent()
+        content.userInfo = ["recipeID": recipeID]
         content.title = title
         content.body = body
         content.sound = .default

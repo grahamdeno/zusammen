@@ -90,6 +90,7 @@ struct StepVolleyView: View {
     @State private var showCaptions = true
     @State private var suggestion: String?
     @State private var confirmBlock: Clip?
+    @State private var unsent: (video: URL?, caption: String)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Hidden clips stay visible to the cook and to whoever posted them.
@@ -334,6 +335,17 @@ struct StepVolleyView: View {
                 }
             }
 
+            if let unsent, !sending, error != nil {
+                Button {
+                    Task { await send(video: unsent.video, caption: unsent.caption) }
+                } label: {
+                    Text("Couldn't send your video. Try again").font(.subheadline.bold()).foregroundStyle(.white)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .background(Theme.hearthFill, in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
             if let error {
                 Text(error).font(.footnote).foregroundStyle(.white)
             }
@@ -459,11 +471,14 @@ struct StepVolleyView: View {
     private func send(video: URL?, caption: String) async {
         sending = true
         defer { sending = false }
+        // Kept until it goes through, so a failed send never loses what was recorded.
+        unsent = (video, caption)
         do {
             var prepared: URL?
             if let video { prepared = try await MediaTools.prepareClip(video) }
             let clipID = try await store.addClip(recipeID: recipe.id, stepID: step.id, video: prepared, caption: caption)
             error = nil
+            unsent = nil
             // Asked here, when it's obviously useful: so you hear when they answer.
             Notifications.ask()
             if let prepared, let clipID {

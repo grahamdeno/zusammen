@@ -17,6 +17,7 @@ struct RecipeView: View {
     @State private var openStep: Step?
     @State private var nextTimeNote = ""
     @State private var confirmBlock = false
+    @State private var savedPlace: CookPlace.Place?
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
@@ -197,17 +198,28 @@ struct RecipeView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if !steps.isEmpty {
-                Button("Cook this") { cooking = true }
-                    .buttonStyle(PrimaryButtonStyle(floating: true))
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 6)
+                VStack(spacing: 4) {
+                    if let place = savedPlace {
+                        Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
+                            .buttonStyle(TextButtonStyle())
+                        Button("Continue at step \(place.step + 1)") { cooking = true }
+                            .buttonStyle(PrimaryButtonStyle(floating: true))
+                    } else {
+                        Button("Cook this") { cooking = true }
+                            .buttonStyle(PrimaryButtonStyle(floating: true))
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 6)
             }
         }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: live, step: step).environmentObject(store)
         }
-        .onAppear { nextTimeNote = CookLog.note(live.id) }
-        .onChange(of: cooking) { _, open in if !open { nextTimeNote = CookLog.note(live.id) } }
+        .onAppear { nextTimeNote = CookLog.note(live.id); savedPlace = CookPlace.saved(live.id) }
+        .onChange(of: cooking) { _, open in
+            if !open { nextTimeNote = CookLog.note(live.id); savedPlace = CookPlace.saved(live.id) }
+        }
         .fullScreenCover(isPresented: $cooking) {
             CookAlongView(recipe: live).environmentObject(store)
         }

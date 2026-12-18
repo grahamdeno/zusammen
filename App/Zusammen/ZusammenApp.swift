@@ -5,6 +5,7 @@ import UserNotifications
 
 @main
 struct ZusammenApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = CloudStore.shared
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
@@ -13,6 +14,15 @@ struct ZusammenApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
+                // Coming back to the app brings in what changed while it was away.
+                .onChange(of: scenePhase) { _, now in
+                    guard now == .active else { return }
+                    switch store.phase {
+                    case .ready: Task { if (try? await store.refresh()) != nil { store.isOffline = false } }
+                    case .noAccount: Task { await store.load() }
+                    default: break
+                    }
+                }
                 .tint(Theme.pine)
                 .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
         }
@@ -23,12 +33,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Task { @MainActor in CookingLive.endStranded() }
         return true
     }
 
     /// A kitchen timer must make noise even with the app open: show it and play its sound.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
+    }
+
+    /// Tapping a notification opens the recipe it's about.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let recipeID = response.notification.request.content.userInfo["recipeID"] as? String else { return }
+        await MainActor.run { NotificationCenter.default.post(name: .zusammenOpenRecipe, object: recipeID) }
     }
 
     func application(_ application: UIApplication,
