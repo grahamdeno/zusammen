@@ -67,7 +67,7 @@ struct FinishedView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var iAmCook: Bool { recipe.cookID == store.myID }
-    private var audience: String { "Everyone in \(store.familyTitle)" }
+    private var audience: String { String(localized: "Everyone in \(store.familyTitle)") }
 
     var body: some View {
         ScrollView {
@@ -78,7 +78,7 @@ struct FinishedView: View {
                     noteCard
                     HStack(spacing: 18) {
                         if !iAmCook {
-                            Button(madeMine ? "Saved as yours" : "Make my version") {
+                            Button(madeMine ? String(localized: "Saved as yours") : String(localized: "Make my version")) {
                                 Task {
                                     do { try await store.makeMyVersion(of: recipe); madeMine = true } catch { self.error = CloudStore.friendly(error) }
                                 }
@@ -86,7 +86,7 @@ struct FinishedView: View {
                             .disabled(madeMine)
                             .buttonStyle(TextButtonStyle())
                         }
-                        Button(planned ? "On your shopping list" : "Add to list again") {
+                        Button(planned ? String(localized: "On your shopping list") : String(localized: "Add to list again")) {
                             shopping.add(recipe, when: "Soon")
                             planned = true
                         }
@@ -127,7 +127,7 @@ struct FinishedView: View {
             }
         }
         .fullScreenCover(isPresented: $recording) {
-            RecorderView(prompt: iAmCook ? "How \(recipe.title) turned out" : "Show \(recipe.cookName) how it turned out",
+            RecorderView(prompt: iAmCook ? String(localized: "How \(recipe.title) turned out") : String(localized: "Show \(recipe.cookName) how it turned out"),
                          audience: audience) { url, caption in
                 recording = false
                 Task { await send(video: url, caption: caption) }
@@ -166,8 +166,8 @@ struct FinishedView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("You made it").font(.display(34, relativeTo: .largeTitle))
                     .accessibilityAddTraits(.isHeader)
-                Text((iAmCook ? recipe.title : "\(recipe.title), from \(recipe.cookName)")
-                     + (times > 0 ? " · your \(Rules.ordinal(times)) time" : ""))
+                Text((iAmCook ? recipe.title : String(localized: "\(recipe.title), from \(recipe.cookName)"))
+                     + (times > 0 ? String(localized: " · your \(Rules.ordinal(times)) time") : ""))
                     .font(.body)
             }
             .foregroundStyle(.white)
@@ -203,8 +203,8 @@ struct FinishedView: View {
                 Task { await send(photo: taken) }
             }
             .buttonStyle(PrimaryButtonStyle())
-            Text(iAmCook ? "On your recipe for everyone in \(store.familyTitle)."
-                 : "On the recipe for everyone in \(store.familyTitle). \(recipe.cookName) will be told.")
+            Text(iAmCook ? String(localized: "On your recipe for everyone in \(store.familyTitle).")
+                 : String(localized: "On the recipe for everyone in \(store.familyTitle). \(recipe.cookName) will be told."))
                 .font(.subheadline).foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
@@ -213,7 +213,7 @@ struct FinishedView: View {
                 Button("Video instead") { taken = nil; recording = true }.buttonStyle(TextButtonStyle())
             }
         } else {
-            Text(iAmCook ? "Show the family how it turned out." : "\(recipe.cookName) would love to see how it turned out.")
+            Text(iAmCook ? String(localized: "Show the family how it turned out.") : String(localized: "\(recipe.cookName) would love to see how it turned out."))
                 .font(.body).foregroundStyle(Theme.ink)
             Button("Take a photo") { takingPhoto = true }
                 .buttonStyle(PrimaryButtonStyle())
@@ -247,8 +247,8 @@ struct FinishedView: View {
             if let video { prepared = try await MediaTools.prepareClip(video) }
             try await store.postMade(recipe: recipe, photo: photo, video: prepared, caption: caption)
             pendingVideo = nil
-            sent = iAmCook ? "Sent. The family will see it on your recipe."
-                : "Sent. \(recipe.cookName) will see it on the recipe and can answer with a video."
+            sent = iAmCook ? String(localized: "Sent. The family will see it on your recipe.")
+                : String(localized: "Sent. \(recipe.cookName) will see it on the recipe and can answer with a video.")
         } catch {
             self.error = CloudStore.friendly(error)
         }
@@ -274,7 +274,7 @@ struct MadeRow: View {
                             Button { open = post } label: {
                                 VStack(alignment: .leading, spacing: 6) {
                                     MadeThumb(post: post).frame(width: 140, height: 140)
-                                    Text(post.isMadeAnswer ? "\(post.authorName) answered" : post.authorName)
+                                    Text(post.isMadeAnswer ? String(localized: "\(post.authorName) answered") : post.authorName)
                                         .font(.subheadline.bold()).foregroundStyle(Theme.ink).lineLimit(1)
                                     Text(post.created, format: .relative(presentation: .named))
                                         .font(.caption).foregroundStyle(Theme.muted)
@@ -371,17 +371,17 @@ struct MadeViewer: View {
             }
             .padding(20)
             .background(Theme.cream)
-            .navigationTitle(post.isMadeAnswer ? "\(post.authorName) answered" : "\(post.authorName) made it")
+            .navigationTitle(post.isMadeAnswer ? String(localized: "\(post.authorName) answered") : String(localized: "\(post.authorName) made it"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .fullScreenCover(isPresented: $recording) {
-                RecorderView(prompt: "Answer \(post.authorName)", audience: "Everyone in \(store.familyTitle)") { url, caption in
+                RecorderView(prompt: String(localized: "Answer \(post.authorName)"), audience: String(localized: "Everyone in \(store.familyTitle)")) { url, caption in
                     recording = false
                     Task {
                         do {
                             let prepared = try await MediaTools.prepareClip(url)
                             try await store.postMade(recipe: recipe, video: prepared, caption: caption, answering: post)
-                            message = "Sent. \(post.authorName) will see it on the recipe."
+                            message = String(localized: String(localized: "Sent. \(post.authorName) will see it on the recipe."))
                         } catch {
                             message = CloudStore.friendly(error)
                         }
@@ -431,8 +431,8 @@ struct MadeOnHomeCard: View {
                         HStack(spacing: 12) {
                             MadeThumb(post: item.post).frame(width: 54, height: 54)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.post.isMadeAnswer ? "\(item.post.authorName) answered you on \(item.recipe.title)"
-                                     : "\(item.post.authorName) made your \(item.recipe.title)")
+                                Text(item.post.isMadeAnswer ? String(localized: "\(item.post.authorName) answered you on \(item.recipe.title)")
+                                     : String(localized: "\(item.post.authorName) made your \(item.recipe.title)"))
                                     .font(.headline).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
                                 Text("Tap to see it").font(.subheadline).foregroundStyle(Theme.muted)
                             }

@@ -43,7 +43,7 @@ struct ForYouCard: View {
                   let recipe = store.recipes.first(where: { $0.id == step.recipeID }) else { continue }
             list.append(Item(id: "a-" + answer.id, date: answer.created,
                              thumb: AnyView(Avatar(name: answer.authorName, userID: answer.authorID, size: 44)),
-                             title: "\(answer.authorName) answered your question", detail: "\(recipe.title) · step \(step.position)",
+                             title: String(localized: "\(answer.authorName) answered your question"), detail: String(localized: "\(recipe.title) · step \(step.position)"),
                              action: "Watch", run: { openStep = StepRef(recipe: recipe, step: step) }))
         }
         // Questions waiting for me as the cook.
@@ -52,7 +52,7 @@ struct ForYouCard: View {
                   let ask = Rules.volley(store.clips, stepID: step.id).last else { continue }
             list.append(Item(id: "q-" + step.id, date: ask.created,
                              thumb: AnyView(Avatar(name: ask.authorName, userID: ask.authorID, size: 44)),
-                             title: "\(ask.authorName) asked about step \(step.position)", detail: recipe.title,
+                             title: String(localized: "\(ask.authorName) asked about step \(step.position)"), detail: recipe.title,
                              action: "Answer", run: { openStep = StepRef(recipe: recipe, step: step) }))
         }
         // Family who made my recipes, or answered my photo.
@@ -63,7 +63,7 @@ struct ForYouCard: View {
             guard mine || answeredMe else { continue }
             list.append(Item(id: "m-" + post.id, date: post.created,
                              thumb: AnyView(MadeThumb(post: post).frame(width: 44, height: 44)),
-                             title: post.isMadeAnswer ? "\(post.authorName) answered your photo" : "\(post.authorName) made your \(recipe.title)",
+                             title: post.isMadeAnswer ? String(localized: "\(post.authorName) answered your photo") : String(localized: "\(post.authorName) made your \(recipe.title)"),
                              detail: post.created.formatted(.relative(presentation: .named)),
                              action: "See", run: { CookLog.markSeen([post.id]); openRecipe(recipe) }))
         }
@@ -72,7 +72,7 @@ struct ForYouCard: View {
             guard let recipe = store.recipes.first(where: { $0.id == session.recipeID }) else { continue }
             list.append(Item(id: "c-" + session.id, date: .now,
                              thumb: AnyView(Avatar(name: session.cookName, userID: session.cookID, size: 44)),
-                             title: "\(session.cookName) is cooking \(recipe.title)", detail: "Step \(session.step)",
+                             title: String(localized: "\(session.cookName) is cooking \(recipe.title)"), detail: String(localized: "Step \(session.step)"),
                              action: "Follow", run: { follow(session) }))
         }
         list.sort { $0.date > $1.date }
@@ -80,16 +80,16 @@ struct ForYouCard: View {
         if !hiddenFor.split(separator: "\n").contains(Substring(store.currentFamilyID)) {
             if !store.recipes.contains(where: { $0.cookID == me }) {
                 list.append(Item(id: "g-add", date: .distantPast, thumb: AnyView(AppMark().frame(width: 44, height: 44)),
-                                 title: "Add the one everyone asks you for", detail: "Your first recipe", action: "Add", run: addRecipe))
+                                 title: String(localized: "Add the one everyone asks you for"), detail: String(localized: "Your first recipe"), action: "Add", run: addRecipe))
             } else if store.people.count < 2 && store.isOwner {
                 list.append(Item(id: "g-invite", date: .distantPast, thumb: AnyView(AppMark().frame(width: 44, height: 44)),
-                                 title: "Invite your family", detail: "So they can see and ask", action: "Invite", run: invite))
+                                 title: String(localized: "Invite your family"), detail: String(localized: "So they can see and ask"), action: "Invite", run: invite))
             }
         }
         if notificationsOff {
             list.append(Item(id: "n", date: .distantPast, thumb: AnyView(AppMark().frame(width: 44, height: 44)),
-                             title: "Hear when someone asks you", detail: "Notifications for questions and answers",
-                             action: "Turn on", run: {
+                             title: String(localized: "Hear when someone asks you"), detail: String(localized: "Notifications for questions and answers"),
+                             action: String(localized: "Turn on"), run: {
                                  Notifications.ask()
                                  Task { try? await Task.sleep(for: .seconds(2)); await checkNotifications() }
                              }))
@@ -107,7 +107,7 @@ struct ForYouCard: View {
                             .accessibilityAddTraits(.isHeader)
                         Spacer()
                         if all.count > 3 {
-                            Button(showAll ? "Show less" : "See all \(all.count)") { showAll.toggle() }
+                            Button(showAll ? String(localized: "Show less") : String(localized: "See all \(all.count)")) { showAll.toggle() }
                                 .buttonStyle(TextButtonStyle())
                         }
                     }

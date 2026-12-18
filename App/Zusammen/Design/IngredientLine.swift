@@ -68,7 +68,7 @@ struct IngredientChecklist: View {
     }
     let lines: [Item]
     @Binding var checked: Set<String>
-    var doneWord = "Have it"
+    var doneWord = String(localized: "Have it")
 
     var body: some View {
         VStack(spacing: 0) {
@@ -84,7 +84,7 @@ struct IngredientChecklist: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.line)
-                .accessibilityValue(done ? doneWord : "Not yet")
+                .accessibilityValue(done ? doneWord : String(localized: "Not yet"))
                 .accessibilityAddTraits(done ? .isSelected : [])
                 Divider().overlay(Theme.line)
             }

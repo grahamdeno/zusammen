@@ -64,7 +64,7 @@ struct LineRows: View {
             TextField(placeholder, text: binding(for: row.id), axis: .vertical)
                 .focused($focused, equals: row.id)
                 .padding(.vertical, 12)
-                .accessibilityLabel(numbered ? "Step \(index + 1)" : "Ingredient \(index + 1)")
+                .accessibilityLabel(numbered ? String(localized: "Step \(index + 1)") : String(localized: "Ingredient \(index + 1)"))
             Button {
                 rows.removeAll { $0.id == row.id }
             } label: {

@@ -75,7 +75,7 @@ struct FamilyHomeView: View {
                     if cooks.count >= 2 { cooksRow }
                     // The newest recipes, only once there are more than fit on one screen.
                     if query.isEmpty, store.recipes.count > 6, cook == nil, category == nil {
-                        carousel("New in the family", recipes: newest)
+                        carousel(String(localized: "New in the family"), recipes: newest)
                     }
                     if categories.count > 1 { categoryTabs }
                     recipesGrid
@@ -131,7 +131,7 @@ struct FamilyHomeView: View {
         case 0: return ""
         case 1: return names[0]
         case 2...3: return names.dropLast().joined(separator: ", ") + " and " + names.last!
-        default: return names.prefix(3).joined(separator: ", ") + " and \(names.count - 3) more"
+        default: return names.prefix(3).joined(separator: ", ") + String(localized: " and \(names.count - 3) more")
         }
     }
 
@@ -185,7 +185,7 @@ struct FamilyHomeView: View {
                     Button { addStart = .scan; addingRecipe = true } label: { Label("Scan a card", systemImage: "doc.viewfinder") }
                 }
                 Button { addStart = .link; addingRecipe = true } label: {
-                    Label(UIPasteboard.general.hasURLs ? "Import the link you copied" : "Paste a link", systemImage: "link")
+                    Label(UIPasteboard.general.hasURLs ? String(localized: "Import the link you copied") : String(localized: "Paste a link"), systemImage: "link")
                 }
                 Button { addStart = .type; addingRecipe = true } label: {
                     Label(UserDefaults.standard.stringArray(forKey: RecipeEditor.draftKey) != nil ? "Continue your draft" : "Type it",
@@ -247,12 +247,12 @@ struct FamilyHomeView: View {
     }
 
     private var gridTitle: String {
-        if !query.isEmpty { return shown.isEmpty ? "Nothing matches \"\(query)\"" : "Matches for \"\(query)\"" }
+        if !query.isEmpty { return shown.isEmpty ? String(localized: "Nothing matches \"\(query)\"") : String(localized: "Matches for \"\(query)\"") }
         switch (cook, category) {
         case let (c?, k?): return "\(c)'s \(k.rawValue.lowercased())"
         case let (c?, nil): return "\(c)'s recipes"
         case let (nil, k?): return k.rawValue
-        default: return "All recipes"
+        default: return String(localized: "All recipes")
         }
     }
 
@@ -424,7 +424,7 @@ struct RecipeCard: View {
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(alignment: .topLeading) {
-                    if new > 0 { Tag(text: "\(new) new").padding(10) }
+                    if new > 0 { Tag(text: String(localized: "\(new) new")).padding(10) }
                 }
             Text(recipe.title).font(.heading(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(2)
             HStack(spacing: 6) {
@@ -510,7 +510,7 @@ struct SettingsSheet: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    field("Your name", text: $name, hint: "Shown on every recipe and video you share.")
+                    field(String(localized: "Your name"), text: $name, hint: String(localized: "Shown on every recipe and video you share."))
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Appearance").font(.heading(18)).foregroundStyle(Theme.ink)
                         Picker("Appearance", selection: $appearance) {
@@ -602,7 +602,7 @@ struct SettingsSheet: View {
                     }
                 }
             } message: {
-                Text(closeMine ? "This can't be undone. Families you started will be closed for everyone." : "This can't be undone.")
+                Text(closeMine ? String(localized: "This can't be undone. Families you started will be closed for everyone.") : String(localized: "This can't be undone."))
             }
             .photosPicker(isPresented: $choosingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) { _, item in
@@ -643,7 +643,7 @@ struct SettingsSheet: View {
     }
 
     private func save() async {
-        guard !name.trimmed.isEmpty else { error = "Add your name first. It's shown on what you share."; return }
+        guard !name.trimmed.isEmpty else { error = String(localized: String(localized: "Add your name first. It's shown on what you share.")); return }
         saving = true
         defer { saving = false }
         do {
@@ -729,7 +729,7 @@ enum SharingPresenter {
         func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: Error) {}
 
         func itemTitle(for csc: UICloudSharingController) -> String? {
-            csc.share?[CKShare.SystemFieldKey.title] as? String ?? "Our family on Zusammen"
+            csc.share?[CKShare.SystemFieldKey.title] as? String ?? String(localized: String(localized: "Our family on Zusammen"))
         }
 
         func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {

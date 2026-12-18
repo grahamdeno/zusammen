@@ -102,12 +102,12 @@ struct StepVolleyView: View {
     private var canPost: Bool { iAmCook || !live.questionsOff }
     private var iAmCook: Bool { recipe.cookID == store.myID }
     private var current: Clip? { clips.indices.contains(index) ? clips[index] : nil }
-    private var audience: String { "Everyone in \(store.familyTitle)" }
+    private var audience: String { String(localized: "Everyone in \(store.familyTitle)") }
 
     private func who(_ clip: Clip) -> String {
         guard clip.authorID == recipe.cookID else { return "\(clip.authorName) asked" }
         let earlierQuestion = clips.contains { $0.authorID != recipe.cookID && $0.created < clip.created }
-        return earlierQuestion ? "\(clip.authorName) answered" : "\(clip.authorName) showed how"
+        return earlierQuestion ? String(localized: "\(clip.authorName) answered") : String(localized: "\(clip.authorName) showed how")
     }
 
     /// A play control inside the glass group.
@@ -122,7 +122,7 @@ struct StepVolleyView: View {
     }
 
     private var replyTitle: String {
-        if clips.isEmpty { return iAmCook ? "Show how" : "Ask \(recipe.cookName)" }
+        if clips.isEmpty { return iAmCook ? String(localized: "Show how") : "Ask \(recipe.cookName)" }
         return iAmCook ? "Answer" : "Reply"
     }
 
@@ -149,7 +149,7 @@ struct StepVolleyView: View {
             if new > old, started { show(new - 1) }
         }
         .fullScreenCover(isPresented: $recording) {
-            RecorderView(prompt: "Step \(step.position): \(step.text)", audience: audience) { url, caption in
+            RecorderView(prompt: String(localized: "Step \(step.position): \(step.text)"), audience: audience) { url, caption in
                 recording = false
                 Task { await send(video: url, caption: caption) }
             } onCancel: {
@@ -157,7 +157,7 @@ struct StepVolleyView: View {
             }
         }
         .sheet(isPresented: $writing) {
-            NoteSheet(title: "Write a note", text: "", audience: audience) { text in
+            NoteSheet(title: String(localized: "Write a note"), text: "", audience: audience) { text in
                 writing = false
                 Task { await send(video: nil, caption: text) }
             } onCancel: { writing = false }
@@ -246,9 +246,9 @@ struct StepVolleyView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             Avatar(name: recipe.cookName, userID: recipe.cookID, size: 84, ring: Theme.gold)
-            Text(iAmCook ? "Show the family how you do this" : "Ask \(recipe.cookName) about this step")
+            Text(iAmCook ? String(localized: "Show the family how you do this") : String(localized: "Ask \(recipe.cookName) about this step"))
                 .font(.display(26, relativeTo: .title)).multilineTextAlignment(.center)
-            Text(iAmCook ? "Record yourself doing it. It stays on this step for everyone." : "Record a short question. \(recipe.cookName) answers when it suits them, and the answer stays on this step.")
+            Text(iAmCook ? String(localized: "Record yourself doing it. It stays on this step for everyone.") : String(localized: "Record a short question. \(recipe.cookName) answers when it suits them, and the answer stays on this step."))
                 .multilineTextAlignment(.center).opacity(0.85)
         }
         .foregroundStyle(.white)
@@ -303,8 +303,8 @@ struct StepVolleyView: View {
         VStack(spacing: 12) {
             if let clip = current {
                 HStack(spacing: 6) {
-                    if clip.pinned { Tag(text: "Watch this first", color: Theme.pineFill) }
-                    if clip.hidden { Tag(text: "Hidden from the family", color: Color(white: 0.3)) }
+                    if clip.pinned { Tag(text: String(localized: "Watch this first"), color: Theme.pineFill) }
+                    if clip.hidden { Tag(text: String(localized: "Hidden from the family"), color: Color(white: 0.3)) }
                     Spacer(minLength: 0)
                 }
                 if clip.video != nil, !clip.caption.isEmpty {
@@ -344,7 +344,7 @@ struct StepVolleyView: View {
                         }
                         if clip.video != nil {
                             glyph(playback.isPlaying ? "pause.fill" : (playback.ended ? "arrow.counterclockwise" : "play.fill"),
-                                  label: playback.isPlaying ? "Pause" : (playback.ended ? "Play again" : "Play"), enabled: true) { playback.toggle() }
+                                  label: playback.isPlaying ? "Pause" : (playback.ended ? String(localized: "Play again") : "Play"), enabled: true) { playback.toggle() }
                         }
                         if clips.count > 1 {
                             glyph("forward.fill", label: "Next", enabled: index < clips.count - 1) { show(index + 1) }
@@ -353,7 +353,7 @@ struct StepVolleyView: View {
                             if clip.video != nil {
                                 Button("Speed: \(rateLabel)") { playback.cycleRate() }
                                 if !clip.transcript.isEmpty {
-                                    Button(showCaptions ? "Hide captions" : "Show captions") { showCaptions.toggle() }
+                                    Button(showCaptions ? String(localized: "Hide captions") : String(localized: "Show captions")) { showCaptions.toggle() }
                                 }
                             }
                             if canPost { Button("Write instead") { writing = true } }
@@ -363,8 +363,8 @@ struct StepVolleyView: View {
                             Button("Delete", role: .destructive) { confirmDelete = clip }
                         }
                         if iAmCook {
-                            Button(clip.pinned ? "Unpin" : "Pin as Watch this first") { act { try await store.pin(clip, recipe: live) } }
-                            Button(clip.hidden ? "Show on this step" : "Hide from this step") { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
+                            Button(clip.pinned ? "Unpin" : String(localized: "Pin as Watch this first")) { act { try await store.pin(clip, recipe: live) } }
+                            Button(clip.hidden ? String(localized: "Show on this step") : String(localized: "Hide from this step")) { act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) } }
                             if clip.authorID == store.myID, clip.video != nil {
                                 Button("Replace this take") {
                                     act { try await store.setHidden(clip, hidden: true, recipe: live) }
@@ -373,12 +373,12 @@ struct StepVolleyView: View {
                                 }
                             }
                         } else if store.asker(ofStep: step.id, recipe: live) == store.myID {
-                            Button(clip.hidden ? "Keep on this step" : "Don't keep on this step") {
+                            Button(clip.hidden ? String(localized: "Keep on this step") : String(localized: "Don't keep on this step")) {
                                 act { try await store.setHidden(clip, hidden: !clip.hidden, recipe: live) }
                             }
                         }
                         if clip.authorID != store.myID {
-                            Button("Report") { Report.compose(what: "a video on \(live.title), step \(step.position)", by: clip.authorName, in: store.familyTitle) }
+                            Button("Report") { Report.compose(what: String(localized: "a video on \(live.title), step \(step.position)"), by: clip.authorName, in: store.familyTitle) }
                             Button("Block \(clip.authorName)", role: .destructive) { confirmBlock = clip }
                         }
                         } label: {

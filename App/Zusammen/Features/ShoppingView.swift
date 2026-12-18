@@ -64,7 +64,7 @@ struct ShoppingView: View {
                                 }
                             }
                             Text("The same item in the same unit is added together. Different units stay as separate lines. "
-                                 + (list.isShared ? "Everyone in the family shares this list." : "This list is on this iPhone only for now."))
+                                 + (list.isShared ? String(localized: "Everyone in the family shares this list.") : String(localized: "This list is on this iPhone only for now.")))
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }
@@ -140,7 +140,7 @@ struct ShoppingView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(item.text)
-            .accessibilityValue(item.checked ? "In the cart" : "Still to get")
+            .accessibilityValue(item.checked ? String(localized: "In the cart") : String(localized: "Still to get"))
             Divider().overlay(Theme.line)
         }
     }

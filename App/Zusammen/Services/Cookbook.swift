@@ -51,13 +51,13 @@ enum Cookbook {
                 newPage()
                 y = 220
                 draw(title, display, color: pine, after: 12)
-                draw("Family recipes", sub, color: .darkGray, after: 40)
+                draw(String(localized: "Family recipes"), sub, color: .darkGray, after: 40)
                 for recipe in recipes { draw("\(recipe.title)  ·  \(recipe.cookName)", body, after: 4) }
 
                 for recipe in recipes {
                     newPage()
                     draw(recipe.title, heading, color: pine, after: 4)
-                    draw("From \(recipe.cookName)", small, color: .darkGray, after: 14)
+                    draw(String(localized: "From \(recipe.cookName)"), small, color: .darkGray, after: 14)
                     if photos, let photo = recipe.picture, let image = UIImage(contentsOfFile: photo.path) {
                         let ratio = image.size.height / max(image.size.width, 1)
                         let height = min(width * ratio, 260)

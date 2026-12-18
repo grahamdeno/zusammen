@@ -148,7 +148,7 @@ struct FamiliesSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(current ? "This family is open now." : "Switches to this family.")
+            .accessibilityHint(current ? String(localized: "This family is open now.") : String(localized: "Switches to this family."))
             if current {
                 NavigationLink(value: family.id) {
                     Text("Manage").font(.subheadline.bold()).foregroundStyle(Theme.pine)
@@ -182,13 +182,13 @@ struct FamilyScreen: View {
             VStack(alignment: .leading, spacing: 22) {
                 section("Name") {
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField(store.isOwner ? "Family name" : "What you call this family", text: $name)
+                        TextField(store.isOwner ? String(localized: "Family name") : String(localized: "What you call this family"), text: $name)
                             .padding(16)
                             .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                             .submitLabel(.done)
                             .onSubmit { Task { await saveName() } }
-                        Text(store.isOwner ? "You started this family, so the name you choose is the one everyone sees."
-                             : "Only on your iPhone. \(store.familyName.isEmpty ? "The founder's name" : "\"" + store.familyName + "\"") is what everyone else sees.")
+                        Text(store.isOwner ? String(localized: "You started this family, so the name you choose is the one everyone sees.")
+                             : String(localized: "Only on your iPhone. \(store.familyName.isEmpty ? "The founder's name" : "\"" + store.familyName + "\"") is what everyone else sees."))
                             .font(.footnote).foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                         if name.trimmed != store.familyTitle, !name.trimmed.isEmpty {
@@ -229,7 +229,7 @@ struct FamilyScreen: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.top, 8)
                         }
-                        Button(store.isOwner ? "Invite someone" : "Invite or manage people") { Task { await openSharing() } }
+                        Button(store.isOwner ? String(localized: "Invite someone") : String(localized: "Invite or manage people")) { Task { await openSharing() } }
                             .buttonStyle(SecondaryButtonStyle())
                             .padding(.top, 8)
                     }
@@ -258,10 +258,10 @@ struct FamilyScreen: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(store.isOwner ? "Delete this family" : "Leave this family")
+                                Text(store.isOwner ? String(localized: "Delete this family") : String(localized: "Leave this family"))
                                     .font(.headline).foregroundStyle(Theme.hearth)
-                                Text(store.isOwner ? "Removes it and everything in it for everyone"
-                                     : "Takes it off your iPhone; the family keeps its recipes")
+                                Text(store.isOwner ? String(localized: "Removes it and everything in it for everyone")
+                                     : String(localized: "Takes it off your iPhone; the family keeps its recipes"))
                                     .font(.footnote).foregroundStyle(Theme.muted)
                                     .multilineTextAlignment(.leading)
                             }
@@ -333,7 +333,7 @@ struct FamilyScreen: View {
     private func openSharing() async {
         do {
             guard let share = try await store.familyShare() else {
-                error = "The family's invite couldn't be found."
+                error = String(localized: String(localized: "The family's invite couldn't be found."))
                 return
             }
             SharingPresenter.present(share: share, container: store.container)
@@ -401,7 +401,7 @@ struct RemoveFamilyScreen: View {
                     }
                     .buttonStyle(DangerButtonStyle(active: matches))
                     .disabled(!matches || working)
-                    Text(matches ? "This deletes the family for everyone in it." : "The button turns red once the name matches.")
+                    Text(matches ? String(localized: "This deletes the family for everyone in it.") : String(localized: "The button turns red once the name matches."))
                         .font(.footnote).foregroundStyle(Theme.muted)
                 } else {
                     Text("Leave \(store.familyTitle)?").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.ink)
@@ -421,7 +421,7 @@ struct RemoveFamilyScreen: View {
             .padding(20)
         }
         .background(Theme.cream)
-        .navigationTitle(store.isOwner ? "Delete this family" : "Leave this family")
+        .navigationTitle(store.isOwner ? String(localized: "Delete this family") : String(localized: "Leave this family"))
         .navigationBarTitleDisplayMode(.inline)
         .alert("Couldn't finish", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK", role: .cancel) {}
@@ -476,11 +476,11 @@ struct GettingStartedCard: View {
 
     /// The next thing to do, on one line, with its button.
     private var next: (title: String, action: String?, run: () -> Void)? {
-        if !addedRecipe { return ("Next: add your first recipe", "Add", addRecipe) }
-        if !invited { return ("Next: invite your family", "Invite", invite) }
+        if !addedRecipe { return (String(localized: "Next: add your first recipe"), "Add", addRecipe) }
+        if !invited { return (String(localized: "Next: invite your family"), "Invite", invite) }
         if !asked {
-            if let recipe = someoneElses { return ("Next: ask the cook about a step", "Ask", { ask(recipe) }) }
-            return ("Next: ask about a step, once someone else adds a recipe", nil, {})
+            if let recipe = someoneElses { return (String(localized: "Next: ask the cook about a step"), "Ask", { ask(recipe) }) }
+            return (String(localized: "Next: ask about a step, once someone else adds a recipe"), nil, {})
         }
         return nil
     }
@@ -537,6 +537,6 @@ struct GettingStartedCard: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(done ? "\(title), done" : title)
+        .accessibilityLabel(done ? String(localized: "\(title), done") : title)
     }
 }

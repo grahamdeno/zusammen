@@ -23,12 +23,12 @@ final class HandsFree: ObservableObject {
         let speech = await withCheckedContinuation { c in SFSpeechRecognizer.requestAuthorization { c.resume(returning: $0) } }
         let mic = await AVAudioApplication.requestRecordPermission()
         guard speech == .authorized, mic else {
-            problem = "Turn on Microphone and Speech Recognition for Zusammen in Settings to cook hands-free."
+            problem = String(localized: "Turn on Microphone and Speech Recognition for Zusammen in Settings to cook hands-free.")
             return
         }
         guard let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
               recognizer.supportsOnDeviceRecognition else {
-            problem = "Hands-free needs speech recognition on this iPhone, which isn't available for your language yet."
+            problem = String(localized: "Hands-free needs speech recognition on this iPhone, which isn't available for your language yet.")
             return
         }
         self.recognizer = recognizer
@@ -47,7 +47,7 @@ final class HandsFree: ObservableObject {
             problem = nil
             listen()
         } catch {
-            problem = "The microphone couldn't start. Try again."
+            problem = String(localized: "The microphone couldn't start. Try again.")
         }
     }
 

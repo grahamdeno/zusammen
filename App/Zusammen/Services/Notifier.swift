@@ -38,7 +38,7 @@ enum Notifier {
                     guard let author = record["authorID"] as? String, author != me,
                           let recipeRef = record["recipe"] as? CKRecord.Reference,
                           let recipe = recipes[recipeRef.recordID.recordName] else { continue }
-                    let who = record["authorName"] as? String ?? "Someone"
+                    let who = record["authorName"] as? String ?? String(localized: "Someone")
                     let title = recipe["title"] as? String ?? "a recipe"
                     let cook = recipe["cookID"] as? String ?? ""
                     let recipeID = recipeRef.recordID.recordName
@@ -47,9 +47,9 @@ enum Notifier {
                         if record.recordID.recordName.hasPrefix("made-answer-") {
                             let mine = clips.contains { $0.recordID.recordName.hasPrefix("made-") && !$0.recordID.recordName.hasPrefix("made-answer-")
                                 && ($0["recipe"] as? CKRecord.Reference)?.recordID.recordName == recipeID && $0["authorID"] as? String == me }
-                            if mine { post("\(who) answered your photo", body: title, id: record.recordID.recordName, recipeID: recipeID) }
+                            if mine { post(String(localized: "\(who) answered your photo"), body: title, id: record.recordID.recordName, recipeID: recipeID) }
                         } else if cook == me {
-                            post("\(who) made your \(title)", body: "Tap to see it", id: record.recordID.recordName, recipeID: recipeID)
+                            post(String(localized: "\(who) made your \(title)"), body: String(localized: "Tap to see it"), id: record.recordID.recordName, recipeID: recipeID)
                         }
                         continue
                     }
@@ -59,13 +59,13 @@ enum Notifier {
                         ($0["step"] as? CKRecord.Reference)?.recordID == stepRef.recordID && $0["authorID"] as? String == me
                     }
                     if cook == me {
-                        post("\(who) asked you about step \(position)", body: title, id: record.recordID.recordName, recipeID: recipeID)
+                        post(String(localized: "\(who) asked you about step \(position)"), body: title, id: record.recordID.recordName, recipeID: recipeID)
                     } else if iPostedHere {
-                        post("\(who) answered you", body: "\(title), step \(position)", id: record.recordID.recordName, recipeID: recipeID)
+                        post(String(localized: "\(who) answered you"), body: String(localized: "\(title), step \(position)"), id: record.recordID.recordName, recipeID: recipeID)
                     }
                 case "Recipe":
                     guard let cook = record["cookID"] as? String, cook != me else { continue }
-                    let who = record["cookName"] as? String ?? "Someone"
+                    let who = record["cookName"] as? String ?? String(localized: "Someone")
                     post("\(who) added \(record["title"] as? String ?? "a recipe")", body: store.title(ofFamily: family),
                          id: record.recordID.recordName, recipeID: record.recordID.recordName)
                 default:

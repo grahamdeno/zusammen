@@ -96,12 +96,12 @@ struct CookAlongView: View {
                         .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 8)
                         .background(Theme.cream)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(timed && left > 0 ? "Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go" : "Step \(current + 1) of \(steps.count)")
+                        .accessibilityLabel(timed && left > 0 ? String(localized: "Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go") : String(localized: "Step \(current + 1) of \(steps.count)"))
                     }
                 }
             }
             .background(Theme.cream)
-            .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
+            .navigationTitle(following.map { String(localized: "Following \($0.cookName)") } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -111,7 +111,7 @@ struct CookAlongView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     if !finished {
                     Menu {
-                        Button(handsFree.isListening ? "Stop hands-free" : "Hands-free (voice)") { toggleHandsFree() }
+                        Button(handsFree.isListening ? String(localized: "Stop hands-free") : String(localized: "Hands-free (voice)")) { toggleHandsFree() }
                         if !recipe.ingredients.isEmpty { Button("Ingredients") { showIngredients = true } }
                         Button("Read this step aloud") { if steps.indices.contains(current) { handsFree.read(steps[current].text) } }
                     } label: {
@@ -122,7 +122,7 @@ struct CookAlongView: View {
             }
             .safeAreaInset(edge: .top) {
                 if handsFree.isListening || handsFree.problem != nil {
-                    Text(handsFree.problem ?? "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\".")
+                    Text(handsFree.problem ?? String(localized: String(localized: "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\".")))
                         .font(.footnote.bold())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 8)
@@ -199,7 +199,7 @@ struct CookAlongView: View {
                 Text("Set these out before step 1.").foregroundStyle(Theme.muted)
                 ServingsPicker(recipeID: recipe.id)
                 IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
-                                    checked: $readied, doneWord: "Set out")
+                                    checked: $readied, doneWord: String(localized: "Set out"))
                 .tickFeedback(readied)
                 Button("Start cooking") { current = 0; gettingReady = false; announceCooking() }
                     .buttonStyle(PrimaryButtonStyle())
@@ -209,8 +209,8 @@ struct CookAlongView: View {
                 Toggle(isOn: $shareCooking) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Let the family see I'm cooking").font(.subheadline.bold())
-                        Text(shareCooking ? "Everyone in \(store.familyTitle) can see you're cooking this and follow along."
-                             : "No one is told you're cooking.")
+                        Text(shareCooking ? String(localized: "Everyone in \(store.familyTitle) can see you're cooking this and follow along.")
+                             : String(localized: "No one is told you're cooking."))
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
                 }
@@ -359,7 +359,7 @@ struct CookAlongView: View {
             .buttonStyle(.plain)
             .disabled(current == 0)
             .opacity(current == 0 ? 0.4 : 1)
-            Button(current >= steps.count - 1 ? "Finish" : "Next step") {
+            Button(current >= steps.count - 1 ? "Finish" : String(localized: "Next step")) {
                 if current >= steps.count - 1 {
                     if following == nil { finish() } else { dismiss() }
                 } else {
@@ -394,12 +394,12 @@ struct CookAlongView: View {
             guard timerEnd == end else { return }
             let buzz = UINotificationFeedbackGenerator()
             for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
-            UIAccessibility.post(notification: .announcement, argument: "\(timerLabel) is done")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "\(timerLabel) is done"))
         }
-        timerLabel = "Step \(step.position) timer"
+        timerLabel = String(localized: "Step \(step.position) timer")
         let content = UNMutableNotificationContent()
-        content.title = "Timer done"
-        content.body = "Step \(step.position) of \(recipe.title): \(minutes) minutes are up."
+        content.title = String(localized: "Timer done")
+        content.body = String(localized: "Step \(step.position) of \(recipe.title): \(minutes) minutes are up.")
         content.sound = .default
         let request = UNNotificationRequest(identifier: "cook-timer", content: content,
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false))
@@ -436,7 +436,7 @@ struct CookAlongView: View {
         guard target != current else { return }
         forward = target > current
         if reduceMotion { current = target } else { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { current = target } }
-        UIAccessibility.post(notification: .announcement, argument: "Step \(current + 1)")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "Step \(current + 1)"))
     }
 }
 

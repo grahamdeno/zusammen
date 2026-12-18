@@ -24,6 +24,7 @@ Anything below uploads a build or changes something live. Check this list before
 | Running `testflight.yml` by hand with `dry_run` off | Same upload | Test build only |
 | Running `testflight.yml` with `icloud_environment` Development | Uploads a test build; App Store packaging switches it back to Production, so this option doesn't reach Development | Test build only |
 | Running `devbuild.yml` by hand | Registers Graham's iPhone with Apple (if new) and builds an ad hoc app for it that uses iCloud's Development environment; kept as a one-day workflow artifact, installed from a Mac with Finder. Uploads nothing to TestFlight | Graham's go (device registration) |
+| Running `strings.yml` by hand | Lists the app's on-screen text for translation; kept as a 7-day workflow file. Uploads nothing | None |
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
 | Running `walkthrough.yml` by hand | Walks the app in a simulator with a made-up family (launch argument `-sampleFamily` or `-firstLaunch`, never iCloud) and keeps the screenshots as a 7-day workflow file; uploads nothing to Apple | None |

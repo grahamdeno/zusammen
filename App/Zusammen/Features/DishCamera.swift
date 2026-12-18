@@ -92,8 +92,8 @@ final class DishCameraModel: NSObject, ObservableObject {
     var ready: Bool { !isMoving && !isDark && (mode == .side || isLevel) }
 
     var hint: String {
-        if isDark { return "Too dark. Move near a window, no flash." }
-        if isMoving { return "Hold still." }
+        if isDark { return String(localized: "Too dark. Move near a window, no flash.") }
+        if isMoving { return String(localized: "Hold still.") }
         if mode == .above && !isLevel { return "Hold the phone flat above the dish." }
         return mode == .above ? "Looks good. Fill the circle." : "Looks good. Get down to plate level."
     }

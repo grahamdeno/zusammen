@@ -84,7 +84,7 @@ struct RecipeView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(node.depth == 0 ? "\(node.recipe.cookName)'s original" : "\(node.recipe.cookName)'s version")
                     .font(.subheadline.bold()).foregroundStyle(Theme.ink)
-                Text(here ? "You're here" : node.recipe.title).font(.caption).foregroundStyle(Theme.muted)
+                Text(here ? String(localized: "You're here") : node.recipe.title).font(.caption).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 0)
         }
@@ -183,7 +183,7 @@ struct RecipeView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if isMine {
-                        Button(live.questionsOff ? "Turn questions on" : "Turn questions off") {
+                        Button(live.questionsOff ? String(localized: "Turn questions on") : String(localized: "Turn questions off")) {
                             Task {
                                 do { try await store.setQuestionsOff(!live.questionsOff, recipe: live); message = nil }
                                 catch { message = error.localizedDescription }
@@ -198,7 +198,7 @@ struct RecipeView: View {
                     if isMine {
                         Button("Delete recipe", role: .destructive) { confirmDelete = true }
                     } else {
-                        Button("Report") { Report.compose(what: "the recipe \(live.title)", by: live.cookName, in: store.familyTitle) }
+                        Button("Report") { Report.compose(what: String(localized: "the recipe \(live.title)"), by: live.cookName, in: store.familyTitle) }
                         Button("Block \(live.cookName)", role: .destructive) { confirmBlock = true }
                     }
                 } label: {
@@ -235,7 +235,7 @@ struct RecipeView: View {
                 planning = false
                 if let when {
                     shopping.add(live, when: when)
-                    message = "Added to your shopping list for \(when.lowercased())."
+                    message = String(localized: String(localized: "Added to your shopping list for \(when.lowercased())."))
                 }
             }
         }
@@ -341,7 +341,7 @@ struct RecipeView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(item)
-                    .accessibilityValue(done ? "Have it" : "Not yet")
+                    .accessibilityValue(done ? String(localized: "Have it") : String(localized: "Not yet"))
                     if index < live.ingredients.count - 1 { Divider().overlay(Theme.line) }
                 }
             }
@@ -354,8 +354,8 @@ struct RecipeView: View {
     private var stepsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Steps").font(.heading(22)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-            Text(isMine ? "Tap a step to show how you do it, or to answer the family."
-                        : "Tap a step to watch the videos or ask \(live.cookName) about it.")
+            Text(isMine ? String(localized: "Tap a step to show how you do it, or to answer the family.")
+                        : String(localized: "Tap a step to watch the videos or ask \(live.cookName) about it."))
                 .font(.footnote).foregroundStyle(Theme.muted)
             ForEach(steps) { step in
                 Button { openStep = step } label: { StepCard(step: step, recipe: live) }
@@ -395,7 +395,7 @@ struct RecipeView: View {
                     .buttonStyle(.plain)
                     .disabled(live.ingredients.isEmpty)
                     if !steps.isEmpty {
-                        Button(savedPlace.map { "Continue at step \($0.step + 1)" } ?? "Cook this") { cooking = true }
+                        Button(savedPlace.map { String(localized: "Continue at step \($0.step + 1)") } ?? String(localized: String(localized: "Cook this"))) { cooking = true }
                             .buttonStyle(PrimaryButtonStyle(floating: true))
                             .layoutPriority(1)
                     }
@@ -423,7 +423,7 @@ struct RecipeView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
-                .navigationTitle(pages.count > 1 ? "The original card (\(pages.count) pages)" : "The original card")
+                .navigationTitle(pages.count > 1 ? String(localized: "The original card (\(pages.count) pages)") : String(localized: "The original card"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
             }
@@ -474,8 +474,8 @@ struct StepCard: View {
                     } else {
                         FacePile(names: clips.map(\.authorName), size: 24)
                         Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                        if new > 0 { Tag(text: "\(new) new") }
-                        if waiting { Tag(text: "Waiting for \(recipe.cookName)", color: Theme.pineFill) }
+                        if new > 0 { Tag(text: String(localized: "\(new) new")) }
+                        if waiting { Tag(text: String(localized: "Waiting for \(recipe.cookName)"), color: Theme.pineFill) }
                         Spacer(minLength: 0)
                         Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     }
@@ -512,7 +512,7 @@ struct CopyToFamilySheet: View {
                         defer { working = false }
                         do {
                             try await store.copy(recipe, to: family)
-                            onDone("Copied to \(store.title(of: family)).")
+                            onDone(String(localized: "Copied to \(store.title(of: family))."))
                         } catch {
                             self.error = CloudStore.friendly(error)
                         }

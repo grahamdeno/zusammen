@@ -99,7 +99,7 @@ final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordin
         if state == .recording {
             queue.async { self.output.stopRecording() }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            UIAccessibility.post(notification: .announcement, argument: "Recording stopped")
+            UIAccessibility.post(notification: .announcement, argument: String(localized: "Recording stopped"))
             return
         }
         guard state == .ready else { return }
@@ -347,7 +347,7 @@ struct RecordButton: View {
             .frame(width: 84, height: 84)
             .contentShape(Circle())
         }
-        .accessibilityLabel(isRecording ? "Stop recording" : "Start recording")
+        .accessibilityLabel(isRecording ? String(localized: "Stop recording") : String(localized: "Start recording"))
     }
 }
 

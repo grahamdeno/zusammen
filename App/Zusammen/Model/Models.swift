@@ -147,7 +147,7 @@ enum Rules {
     static func fileName(_ title: String) -> String {
         let kept = title.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " }
         let name = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? "Family cookbook" : String(name.prefix(60))
+        return name.isEmpty ? String(localized: "Family cookbook") : String(name.prefix(60))
     }
 
     /// Splits a block of text into trimmed, non-empty lines, dropping list markers like "1.", "-" or "•".
@@ -383,9 +383,9 @@ enum Rules {
 
     static func defaultFamilyName(for person: String) -> String {
         let parts = person.split(separator: " ").map(String.init)
-        if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
-        if let first = parts.first { return "\(first)'s family" }
-        return "Your family"
+        if parts.count >= 2, let last = parts.last { return String(localized: "The \(last) Family") }
+        if let first = parts.first { return String(localized: "\(first)'s family") }
+        return String(localized: "Your family")
     }
 
     // MARK: Shopping

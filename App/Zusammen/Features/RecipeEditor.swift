@@ -82,11 +82,11 @@ struct RecipeEditor: View {
                     }
 
                     section("Recipe") {
-                        input("Name, like Sunday pot roast", text: $title)
-                        input("The story behind it (optional)", text: $story, lines: 2...6)
+                        input(String(localized: "Name, like Sunday pot roast"), text: $title)
+                        input(String(localized: "The story behind it (optional)"), text: $story, lines: 2...6)
                     }
 
-                    section("The finished dish") {
+                    section(String(localized: "The finished dish")) {
                         HStack(spacing: 12) {
                             Button {
                                 takingDishPhoto = true
@@ -112,14 +112,14 @@ struct RecipeEditor: View {
                         if dishData != nil {
                             Toggle("Improve the photo", isOn: Binding(get: { betterLight }, set: { betterLight = $0; smartCrop = $0 }))
                                 .tint(Theme.pineFill)
-                            Text(betterLight ? "Brightened and framed on this iPhone. Turn off to use the original." : "Using the original photo.")
+                            Text(betterLight ? String(localized: "Brightened and framed on this iPhone. Turn off to use the original.") : String(localized: "Using the original photo."))
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         Text("Tip: near a window, no flash, from above. Fixes happen on this iPhone. Without a photo, the card or the cook's face is shown.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
-                    section("The original card") {
+                    section(String(localized: "The original card")) {
                         if CardScanner.isAvailable {
                             Button {
                                 scanning = true
@@ -132,7 +132,7 @@ struct RecipeEditor: View {
                         }
                         HStack(spacing: 12) {
                             PhotosPicker(selection: $cardItem, matching: .images) {
-                                Text(hasCard ? "Change photo" : "Add a photo of the card")
+                                Text(hasCard ? String(localized: "Change photo") : String(localized: "Add a photo of the card"))
                                     .font(.subheadline.bold()).foregroundStyle(Theme.pine)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
                                     .background(Theme.paper, in: Capsule())
@@ -159,15 +159,15 @@ struct RecipeEditor: View {
                     }
 
                     section("Ingredients") {
-                        LineRows(text: $ingredients, placeholder: "Like 2 tbsp mustard", addLabel: "Add an ingredient")
+                        LineRows(text: $ingredients, placeholder: String(localized: "Like 2 tbsp mustard"), addLabel: String(localized: "Add an ingredient"))
                         Text("Paste several lines at once and each becomes a row. Drag a row's handle to move it.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Steps") {
-                        LineRows(text: $stepsText, numbered: true, placeholder: "What to do", addLabel: "Add a step")
+                        LineRows(text: $stepsText, numbered: true, placeholder: String(localized: "What to do"), addLabel: String(localized: "Add a step"))
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
-                                            : "Changing a line keeps its videos. Removing a step removes its videos too.")
+                                            : String(localized: "Changing a line keeps its videos. Removing a step removes its videos too."))
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
@@ -221,8 +221,8 @@ struct RecipeEditor: View {
                     }
                 }
             }
-            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: "Arrange ingredients", text: $ingredients) }
-            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: "Arrange steps", text: $stepsText) }
+            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: String(localized: "Arrange ingredients"), text: $ingredients) }
+            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: String(localized: "Arrange steps"), text: $stepsText) }
             .fullScreenCover(isPresented: $takingDishPhoto) {
                 DishCamera { data in
                     takingDishPhoto = false
@@ -351,7 +351,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
-            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add."
+            importNote = String(localized: String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add."))
         } catch {
             self.error = error.localizedDescription
         }
@@ -363,7 +363,7 @@ struct RecipeEditor: View {
         let lines = await MediaTools.readCard(cardData)
         reading = false
         if lines.isEmpty {
-            error = "No text could be read from that photo. You can type the steps instead."
+            error = String(localized: String(localized: "No text could be read from that photo. You can type the steps instead."))
         } else {
             file(lines)
         }
@@ -411,7 +411,7 @@ struct RecipeEditor: View {
                     try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,
                                               pages: pages.count > 1 ? pages : nil)
                 } catch {
-                    note = "The recipe is saved, but its photo didn't upload. Tap \(editing == nil ? "Add" : "Save") to try the photo again."
+                    note = String(localized: "The recipe is saved, but its photo didn't upload. Tap \(editing == nil ? "Add" : "Save") to try the photo again.")
                     return
                 }
             }

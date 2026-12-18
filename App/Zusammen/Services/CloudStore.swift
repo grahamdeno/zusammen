@@ -299,10 +299,10 @@ final class CloudStore: ObservableObject {
             case "Recipe":
                 newRecipes.append(Recipe(
                     id: id,
-                    title: record["title"] as? String ?? "Untitled",
+                    title: record["title"] as? String ?? String(localized: "Untitled"),
                     story: record["story"] as? String ?? "",
                     ingredients: Rules.lines(from: record["ingredients"] as? String ?? ""),
-                    cookName: record["cookName"] as? String ?? "Someone",
+                    cookName: record["cookName"] as? String ?? String(localized: "Someone"),
                     cookID: record["cookID"] as? String ?? "",
                     cardPhoto: keepAsset(record["card"] as? CKAsset, name: id + "-card.jpg"),
                     created: record.creationDate ?? .distantPast,
@@ -328,7 +328,7 @@ final class CloudStore: ObservableObject {
                     id: id,
                     recipeID: recipe.recordID.recordName,
                     stepID: step?.recordID.recordName ?? "",
-                    authorName: record["authorName"] as? String ?? "Someone",
+                    authorName: record["authorName"] as? String ?? String(localized: "Someone"),
                     authorID: record["authorID"] as? String ?? "",
                     caption: record["caption"] as? String ?? "",
                     video: keepAsset(record["video"] as? CKAsset, name: id + (id.hasPrefix("made-photo-") ? ".jpg" : ".mp4")),
@@ -351,7 +351,7 @@ final class CloudStore: ObservableObject {
                     id: id,
                     recipeID: recipe.recordID.recordName,
                     cookID: record["cookID"] as? String ?? "",
-                    cookName: record["cookName"] as? String ?? "Someone",
+                    cookName: record["cookName"] as? String ?? String(localized: "Someone"),
                     step: (record["step"] as? Int64).map(Int.init) ?? 1,
                     done: (record["done"] as? Int64 ?? 0) != 0,
                     updated: record.modificationDate ?? .distantPast))
@@ -450,7 +450,7 @@ final class CloudStore: ObservableObject {
         do {
             _ = try await container.accept(metadata)
         } catch {
-            phase = .failed("That invite couldn't be opened. " + Self.friendly(error))
+            phase = .failed(String(localized: "That invite couldn't be opened. ") + Self.friendly(error))
             return
         }
         await load()
@@ -643,7 +643,7 @@ final class CloudStore: ObservableObject {
 
     struct PhotoNotReady: LocalizedError {
         var errorDescription: String? {
-            "Your picture is saved on this iPhone. Your family will see it after the next iCloud update to Zusammen."
+            String(localized: "Your picture is saved on this iPhone. Your family will see it after the next iCloud update to Zusammen.")
         }
     }
 
@@ -705,8 +705,8 @@ final class CloudStore: ObservableObject {
 
     /// "Make my version": a copy under my name that remembers whose recipe it came from.
     func makeMyVersion(of recipe: Recipe) async throws {
-        let origin = "Adapted from \(recipe.cookName)'s \(recipe.title)."
-        try await addRecipe(title: "\(recipe.title) (\(displayName)'s version)",
+        let origin = String(localized: "Adapted from \(recipe.cookName)'s \(recipe.title).")
+        try await addRecipe(title: String(localized: "\(recipe.title) (\(displayName)'s version)"),
                             story: recipe.story.isEmpty ? origin : origin + "\n\n" + recipe.story,
                             ingredients: recipe.ingredients,
                             steps: Rules.steps(steps, recipeID: recipe.id).map(\.text),
@@ -729,7 +729,7 @@ final class CloudStore: ObservableObject {
     /// These need the newer iCloud fields. On an older schema they fail with this plain message.
     struct NeedsUpdate: LocalizedError {
         var errorDescription: String? {
-            "This needs the next iCloud update to Zusammen. Everything else keeps working."
+            String(localized: "This needs the next iCloud update to Zusammen. Everything else keeps working.")
         }
     }
 
@@ -1012,13 +1012,13 @@ final class CloudStore: ObservableObject {
     static func accountMessage(_ status: CKAccountStatus) -> String {
         switch status {
         case .noAccount:
-            return "Zusammen keeps your family's recipes in iCloud. Open Settings, tap your name at the top, and sign in to iCloud, then come back."
+            return String(localized: "Zusammen keeps your family's recipes in iCloud. Open Settings, tap your name at the top, and sign in to iCloud, then come back.")
         case .restricted:
             return "iCloud is restricted on this iPhone, for example by Screen Time or a work profile, so Zusammen can't open your family."
         case .temporarilyUnavailable:
             return "iCloud isn't ready yet. Check that you're signed in to iCloud in Settings, then try again."
         default:
-            return "Zusammen couldn't check your iCloud account. Make sure you're online and signed in to iCloud, then try again."
+            return String(localized: "Zusammen couldn't check your iCloud account. Make sure you're online and signed in to iCloud, then try again.")
         }
     }
 
@@ -1030,13 +1030,13 @@ final class CloudStore: ObservableObject {
         if let ck = error as? CKError {
             switch ck.code {
             case .networkUnavailable, .networkFailure:
-                return "You seem to be offline. Try again when you have a connection."
+                return String(localized: "You seem to be offline. Try again when you have a connection.")
             case .quotaExceeded:
-                return "The family's iCloud storage is full, so new videos can't be saved yet."
+                return String(localized: "The family's iCloud storage is full, so new videos can't be saved yet.")
             case .notAuthenticated:
-                return "You're not signed in to iCloud."
+                return String(localized: "You're not signed in to iCloud.")
             case .participantMayNeedVerification:
-                return "Apple needs to confirm this invite is for you. Open the link again from Messages or Mail."
+                return String(localized: "Apple needs to confirm this invite is for you. Open the link again from Messages or Mail.")
             case .invalidArguments, .serverRejectedRequest:
                 return "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us."
             default:

@@ -14,9 +14,9 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.cream)
             case .noAccount(let message):
-                MessageScreen(title: "Sign in to iCloud", message: message)
+                MessageScreen(title: String(localized: "Sign in to iCloud"), message: message)
             case .failed(let message):
-                MessageScreen(title: "Something went wrong", message: message)
+                MessageScreen(title: String(localized: "Something went wrong"), message: message)
             case .needsFamily:
                 StartFamilyView()
             case .ready:

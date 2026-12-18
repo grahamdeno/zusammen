@@ -31,7 +31,7 @@ enum Report {
     static let address = "support@tangomike.app"
 
     static func compose(what: String, by person: String, in family: String) {
-        let subject = "Zusammen report: \(what)"
+        let subject = String(localized: "Zusammen report: \(what)")
         let body = """
         I'd like to report \(what) posted by \(person) in \(family).
 
