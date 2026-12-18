@@ -1,48 +1,105 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zusammen: Family Recipes</title>
-<meta name="description" content="Your family's recipes, with the cook beside you. Help and contact.">
-<style>
-:root{--ink:#1A1220;--muted:#5F5566;--accent:#6B2E6F;--card:#F7F5F8;--ground:#fff}
-@media (prefers-color-scheme:dark){:root{--ink:#F5EEF3;--muted:#BFB2C4;--accent:#D7A6DB;--card:#2A1D30;--ground:#1C1320}}
-*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:17px/1.55 -apple-system,system-ui,sans-serif}
-main{max-width:680px;margin:0 auto;padding:48px 22px 64px}h1{font-size:34px;line-height:1.15;margin:12px 0 8px}
-h2{font-size:21px;margin:34px 0 8px}p,li{color:var(--ink)}.muted{color:var(--muted)}a{color:var(--accent)}
-.card{background:var(--card);border-radius:16px;padding:16px 18px;margin:18px 0}ul{padding-left:20px}
-nav{font-size:15px;margin-bottom:24px}nav a{margin-right:16px}footer{margin-top:48px;font-size:14px;color:var(--muted)}
-.mark{width:64px;height:64px;border-radius:15px}
-</style>
+<meta name="description" content="Your family's recipes, with the cook beside you. Free on iPhone. No account, no subscription. Uses your iCloud.">
+<meta property="og:title" content="Zusammen: Family Recipes">
+<meta property="og:description" content="Your family's recipes, with the cook beside you. Free on iPhone.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://zusammen.tangomike.app/">
+<meta property="og:site_name" content="Zusammen">
+<meta property="og:image" content="https://zusammen.tangomike.app/img/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zusammen: Your family's recipes, with the cook beside you. The family recipe box on an iPhone.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Zusammen: Family Recipes">
+<meta name="twitter:description" content="Your family's recipes, with the cook beside you. Free on iPhone.">
+<meta name="twitter:image" content="https://zusammen.tangomike.app/img/og.jpg">
+<meta name="twitter:image:alt" content="Zusammen: Your family's recipes, with the cook beside you. The family recipe box on an iPhone.">
+<meta name="theme-color" content="#F3E8F4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1320" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://zusammen.tangomike.app/">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/ZusammenDisplay-ExtraBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/site.css?v=1">
 </head>
 <body>
-<main>
-<nav><a href="/">Zusammen</a><a href="/privacy">Privacy</a></nav>
-<img class="mark" src="icon.png" alt="">
-<h1>Zusammen: Family Recipes</h1>
-<p class="muted">Your family's recipes, with the cook beside you.</p>
-<p>Zusammen keeps your family's recipes in one private place, with the people who make them. Stuck on a step? Ask the cook with a short video, right on that step. Their answer stays with the recipe for everyone in the family.</p>
-<div class="card"><b>Need help?</b> Email <a href="mailto:support@tangomike.app?subject=Zusammen">support@tangomike.app</a>. Put "Zusammen" in the subject so it reaches the right place.</div>
+<a class="skip" href="#main">Skip to the page</a>
+<header class="wrap top">
+  <a class="home" href="/"><img src="/img/icon.png" width="36" height="36" alt="">Zusammen</a>
+  <nav aria-label="Main"><a href="/support">Support</a><a href="/privacy">Privacy</a></nav>
+</header>
+<main id="main">
+<section class="hero wrap">
+  <img class="hero-mark" src="/img/icon.png" width="84" height="84" alt="">
+  <h1>Your family's recipes, with the cook beside you.</h1>
+  <p class="lede">Zusammen keeps your family's recipes in one private place, with the people who make them. Stuck on a step? Ask the cook with a short video, right on that step. Their answer stays with the recipe for everyone in the family.</p>
+  <!-- 1.0 is in App Store review, so this is a status, not a link.
+       When it is live: delete the .soon paragraph and remove hidden from .live.
+       The link is https://apps.apple.com/app/id6841264968 -->
+  <p class="soon"><span class="tag">Coming soon to the App Store</span></p>
+  <p class="live" hidden>
+    <a href="https://apps.apple.com/app/id6841264968">
+      <picture>
+        <source srcset="/img/app-store-white.svg" media="(prefers-color-scheme: dark)">
+        <img src="/img/app-store-black.svg" width="162" height="54" alt="Download on the App Store">
+      </picture>
+    </a>
+  </p>
+  <p class="fine">Free on iPhone. No subscription. No account. Uses your iCloud.</p>
+</section>
 
-<h2>Getting started</h2>
-<ul>
-<li><b>Start a family:</b> open Zusammen, tap Start a family, and give your name.</li>
-<li><b>Invite someone:</b> tap your family's name at the top of home, then Manage, then Invite someone. Send the private link by Messages or Mail.</li>
-<li><b>Join a family:</b> tap the invite link on your iPhone. If you copied the link instead, open Zusammen and tap Paste invite link.</li>
-</ul>
+<section class="block wrap" aria-labelledby="look">
+  <p class="kicker">In the app</p>
+  <h2 id="look">The recipe, the cook, the list.</h2>
+  <div class="shots">
+    <figure>
+      <img src="/img/home.webp" width="880" height="1912" alt="The Hale Family home, with the cooks and the recipes.">
+      <figcaption>Your family's recipe box.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/recipe.webp" width="880" height="1912" alt="Apple Cake, Oma's recipe, with the ingredients and Cook this." loading="lazy">
+      <figcaption>Every recipe in one private place.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/answer.webp" width="880" height="1912" alt="A video answer on step 3 of Apple Cake, playing over the photo." loading="lazy">
+      <figcaption>Ask the cook with a short video right on the step; the answer stays for everyone.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/cook.webp" width="880" height="1912" alt="Cook Mode on the last step of Apple Cake, with a 45 minute timer." loading="lazy">
+      <figcaption>Step-by-step Cook Mode.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/shopping.webp" width="880" height="1912" alt="The shopping list, with ingredients from Apple Cake and Sunday Pot Roast." loading="lazy">
+      <figcaption>Shopping list straight from the recipe.</figcaption>
+    </figure>
+    <figure>
+      <img src="/img/families.webp" width="880" height="1912" alt="Two families, The Hale Family and Oma's Kitchen, listed apart." loading="lazy">
+      <figcaption>Multiple families, kept separate and private.</figcaption>
+    </figure>
+  </div>
+</section>
 
-<h2>Common questions</h2>
-<p><b>Do I need an account?</b> No. Zusammen uses your iCloud. You need to be signed in to iCloud on your iPhone.</p>
-<p><b>Who can see our recipes and videos?</b> Only the people in your family, the ones invited with your family's link.</p>
-<p><b>Whose iCloud storage do videos use?</b> The family's recipes, photos and videos are stored in the iCloud of the person who started the family.</p>
-<p><b>Can I belong to more than one family?</b> Yes. Tap the family's name on home to switch, or to start another family.</p>
-<p><b>How do I leave a family?</b> Tap the family's name, then Manage, then Leave this family. The family keeps its recipes.</p>
-<p><b>How do I delete everything I've added?</b> Tap your picture at the top right of home, then Delete everything I've added.</p>
-<p><b>Someone posted something they shouldn't have.</b> Use Report or Block in the More menu (•••) on the recipe or video. Blocking hides that person on your iPhone; they aren't told.</p>
-<p><b>Languages:</b> Zusammen is in English, Spanish and German, following your iPhone's language.</p>
-
-<footer>Zusammen is made by Graham D. Questions: <a href="mailto:support@tangomike.app">support@tangomike.app</a></footer>
+<section class="block wrap" aria-labelledby="price">
+  <p class="kicker">Price and privacy</p>
+  <h2 id="price">Free on iPhone.</h2>
+  <ul class="facts">
+    <li><b>No subscription.</b> Zusammen is free.</li>
+    <li><b>No account.</b> It uses your iCloud. You need to be signed in to iCloud on your iPhone.</li>
+    <li><b>Data Not Collected.</b> That's the App Store privacy label. <a href="/privacy">Privacy policy</a>.</li>
+    <li><b>English, Spanish and German.</b> Zusammen follows your iPhone's language.</li>
+  </ul>
+  <p class="help">Need help? Email <a href="mailto:support@tangomike.app?subject=Zusammen">support@tangomike.app</a>. Put "Zusammen" in the subject so it reaches the right place.</p>
+</section>
 </main>
+<footer class="wrap">
+  <p><a href="/support">Support</a> · <a href="/privacy">Privacy</a> · <a href="mailto:support@tangomike.app?subject=Zusammen">support@tangomike.app</a></p>
+  <p>© 2026 Graham D. · <a href="https://tangomike.app">tangomike.app</a></p>
+</footer>
 </body>
 </html>
