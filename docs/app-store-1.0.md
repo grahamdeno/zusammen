@@ -90,15 +90,15 @@ Report and Block are in each recipe's and video's More menu.
 ## Screenshots (open)
 
 Six screens at 6.9-inch: home, a recipe, a step with a video answer, cook mode, the card scan, the family switcher.
-Sample recipes need photos: Graham's own dish photos, or free stock photos used only for the sample recipes
-(Graham to choose). No real family recipes or people in screenshots.
+Sample recipes use public photos that Grok finds, free for commercial use with no attribution required, each license
+recorded in `docs/screenshots/photos/LICENSES.md` (Graham, 2026-12-18). No real family recipes or people in screenshots.
 
 ## Before the ship go (checklist)
 
 - [ ] Invites work in Production (`cloudkit.share` deployed; see roadmap).
 - [ ] Test build of 1.0 passed on Graham's phone.
-- [ ] Graham approves this text, the privacy answers, the age rating and the links.
-- [ ] Privacy and support pages live.
+- [x] Graham approved the listing text as written (2026-12-18). Still to approve: the privacy answers and the age rating.
+- [ ] Privacy and support pages live (Graham's go 2026-12-18; Grok puts `site/` on zusammen.tangomike.app).
 - [ ] Screenshots made.
 - [ ] Fable go-live assessment (Zusammen Review).
 - [ ] Graham: "Ship 1.0 at [commit]". Grok fills in App Store Connect and stops. Graham presses Submit for Review.
