@@ -406,9 +406,18 @@ struct RecipeView: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens cook-along")
                 }
-                if let place = savedPlace, !steps.isEmpty {
-                    Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
-                        .buttonStyle(TextButtonStyle())
+                // On its own glass, like the timers, so it never sits bare over the ingredients.
+                if savedPlace != nil, !steps.isEmpty {
+                    HStack {
+                        Spacer()
+                        Button { CookPlace.clear(live.id); savedPlace = nil } label: {
+                            Text("Start over").font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                                .padding(.horizontal, 18).frame(minHeight: 44)
+                                .contentShape(Capsule())
+                                .floatingGlass(in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
                 HStack(spacing: 8) {
                     Button {
