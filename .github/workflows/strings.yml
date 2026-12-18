@@ -5,12 +5,16 @@ name: strings
 
 on:
   workflow_dispatch:
+  # Also on a push whose commit message contains [strings], so it can run before this file reaches main.
+  push:
+    branches: ['**']
 
 permissions:
   contents: read
 
 jobs:
   strings:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[strings]')
     runs-on: macos-26
     timeout-minutes: 30
     steps:
