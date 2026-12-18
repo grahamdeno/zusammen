@@ -122,8 +122,8 @@ struct StepVolleyView: View {
     }
 
     private var replyTitle: String {
-        if clips.isEmpty { return iAmCook ? String(localized: "Show how") : "Ask \(recipe.cookName)" }
-        return iAmCook ? "Answer" : "Reply"
+        if clips.isEmpty { return iAmCook ? String(localized: "Show how") : String(localized: "Ask \(recipe.cookName)") }
+        return iAmCook ? String(localized: "Answer") : String(localized: "Reply")
     }
 
     var body: some View {

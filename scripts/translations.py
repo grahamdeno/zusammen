@@ -87,6 +87,8 @@ T = {
 "Arrange ingredients": ("Ordenar ingredientes", "Zutaten anordnen"),
 "Arrange steps": ("Ordenar pasos", "Schritte anordnen"),
 "Ask": ("Preguntar", "Fragen"),
+"Ask %@": ("Preguntar a %@", "%@ fragen"),
+"Reply": ("Responder", "Antworten"),
 "Ask %@ about this step": ("Preguntar a %@ por este paso", "%@ zu diesem Schritt fragen"),
 "Ask about this step": ("Preguntar por este paso", "Zu diesem Schritt fragen"),
 "Back": ("Atrás", "Zurück"),

@@ -1345,6 +1345,22 @@
         }
       }
     },
+    "Ask %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar a %@"
+          }
+        }
+      }
+    },
     "Ask %@ about this step": {
       "localizations": {
         "de": {
@@ -4749,6 +4765,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reemplazar esta toma"
+          }
+        }
+      }
+    },
+    "Reply": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responder"
           }
         }
       }

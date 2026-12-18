@@ -306,7 +306,8 @@ struct RecorderView: View {
                 TextField("Add a caption (optional)", text: $caption, axis: .vertical)
                     .lineLimit(1...3)
                     .padding(12)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
+                    .foregroundStyle(Theme.ink)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                 Text("\(audience) will see this.").font(.footnote).foregroundStyle(.white.opacity(0.85))
                 HStack(spacing: 12) {
                     Button("Retake") { camera.recorded = nil; caption = "" }
@@ -340,7 +341,7 @@ struct RecordButton: View {
                     .stroke(Theme.gold, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 RoundedRectangle(cornerRadius: isRecording ? 8 : 40)
-                    .fill(Theme.hearth)
+                    .fill(Color(UIColor(hex: 0xD93A2B)))
                     .frame(width: isRecording ? 32 : 66, height: isRecording ? 32 : 66)
                     .animation(.easeOut(duration: 0.2), value: isRecording)
             }
