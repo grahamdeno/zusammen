@@ -167,7 +167,7 @@ struct FinishedView: View {
                 Text("You made it").font(.display(34, relativeTo: .largeTitle))
                     .accessibilityAddTraits(.isHeader)
                 Text((iAmCook ? recipe.title : String(localized: "\(recipe.title), from \(recipe.cookName)"))
-                     + (times > 0 ? String(localized: " · your \(Rules.ordinal(times)) time") : ""))
+                     + (times > 0 ? String(localized: " · your \(Rules.ordinalForDisplay(times)) time") : ""))
                     .font(.body)
             }
             .foregroundStyle(.white)

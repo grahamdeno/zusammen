@@ -27,6 +27,12 @@ jobs:
           python3 -I scripts/privacy_guard.py check
           python3 -I scripts/tap_guard.py
 
+      - name: Translations match
+        # Spanish and German keep every placeholder, and the catalog matches scripts/translations.py.
+        run: |
+          python3 scripts/build_strings.py
+          git diff --exit-code App/Shared/Localizable.xcstrings
+
       - name: Select Xcode 26
         run: |
           XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)

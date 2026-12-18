@@ -370,6 +370,11 @@ enum Rules {
     }
 
     /// "1st", "2nd", "3rd", "4th", "11th", "22nd".
+    /// "3rd" in English; a plain "3" in other languages, where the translation supplies the ordinal wording.
+    static func ordinalForDisplay(_ n: Int) -> String {
+        Bundle.main.preferredLocalizations.first == "en" ? ordinal(n) : String(n)
+    }
+
     static func ordinal(_ n: Int) -> String {
         let tens = n % 100, ones = n % 10
         let suffix = (11...13).contains(tens) ? "th" : ones == 1 ? "st" : ones == 2 ? "nd" : ones == 3 ? "rd" : "th"
