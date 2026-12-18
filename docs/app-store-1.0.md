@@ -93,6 +93,15 @@ Six screens at 6.9-inch: home, a recipe, a step with a video answer, cook mode, 
 Sample recipes use public photos that Grok finds, free for commercial use with no attribution required, each license
 recorded in `docs/screenshots/photos/LICENSES.md` (Graham, 2026-12-18). No real family recipes or people in screenshots.
 
+## Entered in App Store Connect (Grok, 2026-12-18; nothing submitted, no build attached)
+
+- Listing text, subtitle, keywords, promotional text, URLs, copyright, review notes, categories.
+- App Privacy: Data Not Collected (published). Age rating 4+.
+- Price Free. 174 countries and regions, China mainland excluded; EU on (DSA status: not a trader, active since
+  2026-11-25); new countries automatically.
+- Content rights: yes, with the necessary rights (recipe import). Release: manual. Review contact: Graham DeNoyer,
+  support@tangomike.app.
+
 ## Before the ship go (checklist)
 
 - [ ] Invites work in Production (`cloudkit.share` deployed; see roadmap).
