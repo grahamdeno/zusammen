@@ -25,6 +25,26 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(Rules.isWaitingForCook([], stepID: "s1", cookID: "ruth"))
     }
 
+    func testThanksIsNotAQuestion() {
+        let asked = [clip("a", step: "s1", author: "sam", at: 10), clip("b", step: "s1", author: "ruth", at: 20)]
+        XCTAssertTrue(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "sam"))
+        XCTAssertFalse(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "ben"), "only the person who asked")
+        XCTAssertFalse(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "ruth"), "not the cook")
+        let thanked = asked + [clip("thanks-1", step: "s1", author: "sam", at: 30)]
+        XCTAssertFalse(Rules.isWaitingForCook(thanked, stepID: "s1", cookID: "ruth"))
+        XCTAssertFalse(Rules.canThank(thanked, stepID: "s1", cookID: "ruth", myID: "sam"), "thanked once per answer")
+        XCTAssertEqual(Rules.volley(thanked, stepID: "s1").map(\.id), ["a", "b"])
+        XCTAssertEqual(Rules.thanks(thanked, stepID: "s1").map(\.id), ["thanks-1"])
+        // A real follow-up after thanks is waiting again.
+        XCTAssertTrue(Rules.isWaitingForCook(thanked + [clip("c", step: "s1", author: "sam", at: 40)], stepID: "s1", cookID: "ruth"))
+    }
+
+    func testEveryTimeInAStep() {
+        XCTAssertEqual(Rules.allMinutes(in: "Simmer 20 minutes. Meanwhile boil the pasta 10 mins, then rest 20 minutes."), [20, 10])
+        XCTAssertEqual(Rules.allMinutes(in: "Bake 1 hour"), [60])
+        XCTAssertEqual(Rules.allMinutes(in: "Stir well"), [])
+    }
+
     func testWaitingStepsOnlyForMyRecipes() {
         let mine = Recipe(id: "r1", title: "Pot roast", story: "", ingredients: [], cookName: "Ruth", cookID: "ruth", cardPhoto: nil, created: .distantPast)
         let theirs = Recipe(id: "r2", title: "Brisket", story: "", ingredients: [], cookName: "Dave", cookID: "dave", cardPhoto: nil, created: .distantPast)

@@ -8,6 +8,7 @@ struct ShoppingView: View {
     @State private var newItem = ""
     @State private var confirmClear = false
     @State private var lastChecked: ShoppingList.Item?
+    @State private var fixing: ShoppingList.Item?
 
     var body: some View {
         NavigationStack {
@@ -50,7 +51,7 @@ struct ShoppingView: View {
                                 .foregroundStyle(Theme.muted).padding(.vertical, 20)
                         } else {
                             ForEach(Rules.aisles, id: \.self) { aisle in
-                                let rows = list.items.filter { Rules.aisle(for: $0.name) == aisle }
+                                let rows = list.items.filter { list.aisle(for: $0) == aisle }
                                 if !rows.isEmpty {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(aisle.uppercased()).font(.caption.bold()).tracking(1).foregroundStyle(Theme.muted)
@@ -107,6 +108,10 @@ struct ShoppingView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+            .sheet(item: $fixing) { item in
+                FixItemSheet(item: item, aisle: list.aisle(for: item)) { text, aisle in list.edit(item, text: text, aisle: aisle) }
+                    .presentationDetents([.medium, .large])
+            }
             .confirmationDialog("Clear the plan and the whole list?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear everything", role: .destructive) { list.clearAll() }
             }
@@ -141,6 +146,11 @@ struct ShoppingView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(item.text)
             .accessibilityValue(item.checked ? String(localized: "In the cart") : String(localized: "Still to get"))
+            // Press and hold to fix the wording or the aisle; a tap still ticks it off.
+            .contextMenu {
+                Button { fixing = item } label: { Label("Fix wording or aisle", systemImage: "pencil") }
+            }
+            .accessibilityAction(named: Text("Fix wording or aisle")) { fixing = item }
             Divider().overlay(Theme.line)
         }
     }
@@ -149,6 +159,61 @@ struct ShoppingView: View {
         guard !newItem.trimmed.isEmpty else { return }
         list.addManual(newItem.trimmed)
         newItem = ""
+    }
+}
+
+/// Fix an item's wording, or move it to the aisle it really belongs in.
+struct FixItemSheet: View {
+    let item: ShoppingList.Item
+    @State var aisle: String
+    let onSave: (String, String) -> Void
+    @State private var text = ""
+    @Environment(\.dismiss) private var dismiss
+
+    init(item: ShoppingList.Item, aisle: String, onSave: @escaping (String, String) -> Void) {
+        self.item = item
+        _aisle = State(initialValue: aisle)
+        self.onSave = onSave
+        _text = State(initialValue: item.text)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    TextField("Item", text: $text, axis: .vertical)
+                        .padding(12)
+                        .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
+                    Text("Aisle").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    FlowRow(spacing: 8) {
+                        ForEach(Rules.aisles, id: \.self) { choice in
+                            Button { aisle = choice } label: {
+                                Text(choice).font(.subheadline.weight(choice == aisle ? .bold : .regular))
+                                    .foregroundStyle(choice == aisle ? .white : Theme.ink)
+                                    .padding(.horizontal, 14).frame(minHeight: 44)
+                                    .background(choice == aisle ? Theme.pineFill : Theme.paper, in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(choice == aisle ? .isSelected : [])
+                        }
+                    }
+                    Text("Remembered on this iPhone for this item.").font(.footnote).foregroundStyle(Theme.muted)
+                }
+                .padding(20)
+            }
+            .background(Theme.cream)
+            .navigationTitle(item.name.capitalized)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { onSave(text.trimmed, aisle); dismiss() }
+                        .disabled(text.trimmed.isEmpty)
+                }
+            }
+        }
     }
 }
 

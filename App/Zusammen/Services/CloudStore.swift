@@ -495,10 +495,15 @@ final class CloudStore: ObservableObject {
         return recipeID.recordName
     }
 
+    /// A one-line thank-you on a step: a Clip with a "thanks-" record name and no video, so it needs no new iCloud fields.
+    func sayThanks(recipeID: String, stepID: String) async throws {
+        try await addClip(recipeID: recipeID, stepID: stepID, video: nil, caption: "", prefix: "thanks-")
+    }
+
     @discardableResult
-    func addClip(recipeID: String, stepID: String, video: URL?, caption: String) async throws -> String? {
+    func addClip(recipeID: String, stepID: String, video: URL?, caption: String, prefix: String = "clip-") async throws -> String? {
         guard let db = database, let zoneID else { return nil }
-        let clip = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: "clip-" + UUID().uuidString, zoneID: zoneID))
+        let clip = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: prefix + UUID().uuidString, zoneID: zoneID))
         clip["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipeID, zoneID: zoneID), action: .deleteSelf)
         clip["step"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: stepID, zoneID: zoneID), action: .deleteSelf)
         clip["authorName"] = displayName as CKRecordValue

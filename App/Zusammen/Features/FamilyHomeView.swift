@@ -90,6 +90,14 @@ struct FamilyHomeView: View {
                 RecipeView(recipe: recipe).navigationTransition(.zoom(sourceID: recipe.id, in: zoom))
             }
             .toolbar(.hidden, for: .navigationBar)
+            // Recipes scroll away under a plain band behind the clock, never through it.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0)
+                    .background(alignment: .bottom) {
+                        LinearGradient(colors: [Theme.cream, Theme.cream, Theme.cream.opacity(0)], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 80).offset(y: 16).ignoresSafeArea(edges: .top).allowsHitTesting(false)
+                    }
+            }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil, start: addStart) }
             .sheet(isPresented: $showingProfile) { SettingsSheet() }

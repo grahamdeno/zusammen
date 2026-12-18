@@ -55,6 +55,11 @@ enum Notifier {
                     }
                     guard let stepRef = record["step"] as? CKRecord.Reference else { continue }
                     let position = (steps[stepRef.recordID.recordName]?["position"] as? Int64).map(Int.init) ?? 0
+                    // A thank-you tells the cook, quietly, and is never a question.
+                    if record.recordID.recordName.hasPrefix("thanks-") {
+                        if cook == me { post(String(localized: "\(who) said thanks"), body: String(localized: "\(title), step \(position)"), id: record.recordID.recordName, recipeID: recipeID) }
+                        continue
+                    }
                     let iPostedHere = clips.contains {
                         ($0["step"] as? CKRecord.Reference)?.recordID == stepRef.recordID && $0["authorID"] as? String == me
                     }

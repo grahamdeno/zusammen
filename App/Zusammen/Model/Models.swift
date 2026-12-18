@@ -46,6 +46,8 @@ struct Clip: Identifiable, Hashable, Codable {
     var isMade: Bool { id.hasPrefix("made-") }
     var isMadePhoto: Bool { id.hasPrefix("made-photo-") }
     var isMadeAnswer: Bool { id.hasPrefix("made-answer-") }
+    /// A one-line thank-you on a step. It isn't a question: it never shows as a page, a count or "waiting".
+    var isThanks: Bool { id.hasPrefix("thanks-") }
 }
 
 /// Someone in the family saying "I'm cooking this", so others can follow along.
@@ -165,7 +167,20 @@ enum Rules {
 
     /// Clips of one step, oldest first.
     static func volley(_ clips: [Clip], stepID: String) -> [Clip] {
-        clips.filter { $0.stepID == stepID }.sorted { $0.created < $1.created }
+        clips.filter { $0.stepID == stepID && !$0.isThanks }.sorted { $0.created < $1.created }
+    }
+
+    /// Thank-yous on a step, oldest first.
+    static func thanks(_ clips: [Clip], stepID: String) -> [Clip] {
+        clips.filter { $0.stepID == stepID && $0.isThanks }.sorted { $0.created < $1.created }
+    }
+
+    /// Whether this person can say thanks: they asked, the cook has answered since, and they haven't thanked that answer.
+    static func canThank(_ clips: [Clip], stepID: String, cookID: String, myID: String) -> Bool {
+        let volley = volley(clips, stepID: stepID)
+        guard myID != cookID, let last = volley.last, last.authorID == cookID,
+              volley.contains(where: { $0.authorID == myID && $0.created < last.created }) else { return false }
+        return !thanks(clips, stepID: stepID).contains { $0.authorID == myID && $0.created >= last.created }
     }
 
     /// A step is waiting for its cook when its newest clip was posted by someone else.
@@ -196,6 +211,26 @@ enum Rules {
     }
 
     /// The cooking time a step mentions, in minutes ("simmer 20 minutes", "bake 1 to 2 hours" gives the longer).
+    /// Every time a step mentions, in order, without repeats: "simmer 20 minutes … boil 10 minutes" gives [20, 10].
+    static func allMinutes(in text: String) -> [Int] {
+        let pattern = #"\d+\s*(?:-|–|to)?\s*(?:\d+)?\s*(?:minutes?|mins?|hours?|hrs?)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
+        var found: [Int] = []
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let range = Range(match.range, in: text), let value = minutes(in: String(text[range])),
+                  !found.contains(value) else { continue }
+            found.append(value)
+        }
+        return found
+    }
+
+    /// "20 min", "1 h 30 min", "2 h".
+    static func duration(_ minutes: Int) -> String {
+        if minutes < 60 { return String(localized: "\(minutes) min") }
+        let rest = minutes % 60
+        return rest == 0 ? String(localized: "\(minutes / 60) h") : String(localized: "\(minutes / 60) h \(rest) min")
+    }
+
     static func minutes(in text: String) -> Int? {
         let pattern = #"(\d+)\s*(?:-|–|to)?\s*(\d+)?\s*(minutes?|mins?|hours?|hrs?)\b"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),

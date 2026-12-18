@@ -25,6 +25,7 @@ struct RecipeView: View {
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
+    @ObservedObject private var timers = CookTimers.shared
     @State private var editingRecipe = false
     @State private var checked: Set<String> = []
     @State private var message: String?
@@ -387,6 +388,34 @@ struct RecipeView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .accessibilityElement(children: .contain)
                 }
+                // Timers left running after closing cook-along.
+                let running = timers.timers(for: live.id)
+                if !running.isEmpty {
+                    Button { cooking = true } label: {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            let next = running.first { $0.end > context.date }
+                            HStack(spacing: 10) {
+                                Image(systemName: "timer").foregroundStyle(Theme.pine).accessibilityHidden(true)
+                                Group {
+                                    if let next {
+                                        let left = CookAlongView.clock(Int(next.end.timeIntervalSince(context.date).rounded(.up)))
+                                        Text(running.count == 1 ? String(localized: "1 timer · \(left) left") : String(localized: "\(running.count) timers · next in \(left)"))
+                                    } else {
+                                        Text("Timer done")
+                                    }
+                                }
+                                .font(.subheadline).foregroundStyle(Theme.ink).monospacedDigit()
+                                Spacer(minLength: 4)
+                                Text("See").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                            }
+                            .padding(.horizontal, 18).frame(minHeight: 52)
+                            .floatingGlass(in: Capsule())
+                            .contentShape(Capsule())
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Opens cook-along")
+                }
                 if let place = savedPlace, !steps.isEmpty {
                     Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
                         .buttonStyle(TextButtonStyle())
@@ -398,14 +427,16 @@ struct RecipeView: View {
                         show(count == 1 ? "1 item added to your list" : "\(count) items added to your list") { shopping.undoLastAdd() }
                     } label: {
                         Text("Add to list").font(.headline).foregroundStyle(Theme.pine)
-                            .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
+                            .lineLimit(1).fixedSize()
+                            .padding(.horizontal, 16)
+                            .frame(minHeight: 54).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(live.ingredients.isEmpty)
                     if !steps.isEmpty {
                         Button(savedPlace.map { String(localized: "Continue at step \($0.step + 1)") } ?? String(localized: "Cook this")) { cooking = true }
-                            .buttonStyle(PrimaryButtonStyle(floating: true))
-                            .layoutPriority(1)
+                            .buttonStyle(PrimaryButtonStyle())
+                            .lineLimit(1)
                     }
                 }
                 .padding(7)
@@ -484,6 +515,9 @@ struct StepCard: View {
                         Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                         if new > 0 { Tag(text: String(localized: "\(new) new")) }
                         if waiting { Tag(text: String(localized: "Waiting for \(recipe.cookName)"), color: Theme.pineFill) }
+                        if !Rules.thanks(store.clips, stepID: step.id).isEmpty, !waiting {
+                            Text("Thanked").font(.caption.bold()).foregroundStyle(Theme.muted)
+                        }
                         Spacer(minLength: 0)
                         Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
                     }

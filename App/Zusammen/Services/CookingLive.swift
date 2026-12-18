@@ -26,9 +26,14 @@ enum CookingLive {
         }
     }
 
-    static func end() {
+    /// Ends the panel; with a date, it stays on the lock screen until then (a timer still counting down).
+    static func end(keepUntil: Date? = nil) {
         guard let activity else { return }
         self.activity = nil
-        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        if let keepUntil, keepUntil > Date() {
+            Task { await activity.end(nil, dismissalPolicy: .after(keepUntil.addingTimeInterval(60))) }
+        } else {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+        }
     }
 }

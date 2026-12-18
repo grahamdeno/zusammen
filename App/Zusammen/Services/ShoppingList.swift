@@ -166,6 +166,32 @@ final class ShoppingList: ObservableObject {
         push([item])
     }
 
+    // MARK: Aisles you've corrected
+
+    /// Aisles chosen by hand, by item name, remembered on this iPhone.
+    @Published private(set) var aisleChoices: [String: String] = UserDefaults.standard.dictionary(forKey: "aisleChoices") as? [String: String] ?? [:]
+
+    private static func aisleKey(_ name: String) -> String { name.lowercased().trimmingCharacters(in: .whitespaces) }
+
+    /// The aisle you picked for this item before, or the automatic guess.
+    func aisle(for item: Item) -> String {
+        aisleChoices[Self.aisleKey(item.name)] ?? Rules.aisle(for: item.name)
+    }
+
+    /// Fixes an item's wording and aisle. The aisle is remembered for that item from now on.
+    func edit(_ item: Item, text: String, aisle: String) {
+        guard let i = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let parsed = Rules.parseIngredient(text)
+        items[i].quantity = parsed.quantity
+        items[i].unit = parsed.unit
+        items[i].name = parsed.name.isEmpty ? text : parsed.name
+        let key = Self.aisleKey(items[i].name)
+        if aisle == Rules.aisle(for: items[i].name) { aisleChoices[key] = nil } else { aisleChoices[key] = aisle }
+        UserDefaults.standard.set(aisleChoices, forKey: "aisleChoices")
+        persist()
+        push([items[i]])
+    }
+
     func toggle(_ item: Item) {
         guard let i = items.firstIndex(of: item) else { return }
         items[i].checked.toggle()

@@ -391,7 +391,33 @@ struct StepVolleyView: View {
                 }
             }
 
-            // Row 2: the one reply.
+            // Thank-yous are one line, not pages.
+            let thanked = Rules.thanks(store.clips, stepID: step.id)
+            if !thanked.isEmpty, index == clips.count - 1 {
+                Text(thanked.count == 1 ? String(localized: "\(thanked[0].authorName) said thanks")
+                                        : String(localized: "\(thanked.map(\.authorName).joined(separator: ", ")) said thanks"))
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
+            // Row 2: Thanks once the cook has answered you, and the one reply.
+            HStack(spacing: 10) {
+            if Rules.canThank(store.clips, stepID: step.id, cookID: recipe.cookID, myID: store.myID), !sending {
+                Button {
+                    Task {
+                        do { try await store.sayThanks(recipeID: recipe.id, stepID: step.id); error = nil }
+                        catch { self.error = CloudStore.friendly(error) }
+                    }
+                } label: {
+                    Text("Thanks").font(.headline).foregroundStyle(.white)
+                        .lineLimit(1).fixedSize()
+                        .padding(.horizontal, 22).frame(minHeight: 54)
+                        .contentShape(Capsule())
+                        .floatingGlass(in: Capsule(), smoky: true)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Tells \(recipe.cookName) thanks, without a video"))
+            }
             Button {
                 playback.pause()
                 recording = true
@@ -415,6 +441,7 @@ struct StepVolleyView: View {
             .disabled(!canPost || sending)
             .opacity(canPost ? 1 : 0.4)
             .accessibilityHint("Records a video")
+            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 16)

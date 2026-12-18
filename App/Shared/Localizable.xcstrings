@@ -289,6 +289,22 @@
         }
       }
     },
+    "%@ said thanks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat sich bedankt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ dio las gracias"
+          }
+        }
+      }
+    },
     "%@ showed how": {
       "localizations": {
         "de": {
@@ -301,6 +317,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ mostró cómo"
+          }
+        }
+      }
+    },
+    "%@ timer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador de %@"
           }
         }
       }
@@ -593,6 +625,54 @@
         }
       }
     },
+    "%lld h": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Std."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld h"
+          }
+        }
+      }
+    },
+    "%lld h %lld min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Std. %2$lld Min."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Min."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        }
+      }
+    },
     "%lld new": {
       "localizations": {
         "de": {
@@ -653,6 +733,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld preguntas para ti"
+          }
+        }
+      }
+    },
+    "%lld timers · next in %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Timer · nächster in %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld temporizadores · el próximo en %2$@"
           }
         }
       }
@@ -765,6 +861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 pregunta para ti"
+          }
+        }
+      }
+    },
+    "1 timer · %@ left": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Timer · noch %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 temporizador · quedan %@"
           }
         }
       }
@@ -1085,6 +1197,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añadido a tu lista de compras para %@."
+          }
+        }
+      }
+    },
+    "Aisle": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gang"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasillo"
           }
         }
       }
@@ -1581,6 +1709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mejor elige un video que ya tengas."
+          }
+        }
+      }
+    },
+    "Choose how long": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dauer auswählen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige cuánto tiempo"
           }
         }
       }
@@ -2465,6 +2609,22 @@
         }
       }
     },
+    "Fix wording or aisle": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text oder Gang korrigieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corregir texto o pasillo"
+          }
+        }
+      }
+    },
     "Fold the apples in gently.": {
       "localizations": {
         "de": {
@@ -3117,6 +3277,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aparece en las recetas y videos que compartes. Puedes cambiarlo después."
+          }
+        }
+      }
+    },
+    "Item": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artikel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Artículo"
           }
         }
       }
@@ -4145,6 +4321,22 @@
         }
       }
     },
+    "Opens cook-along": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet den Kochmodus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre el modo cocina"
+          }
+        }
+      }
+    },
     "Opens this step's videos": {
       "localizations": {
         "de": {
@@ -4625,6 +4817,22 @@
         }
       }
     },
+    "Remembered on this iPhone for this item.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird auf diesem iPhone für diesen Artikel gemerkt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se recuerda en este iPhone para este artículo."
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "de": {
@@ -4817,6 +5025,22 @@
         }
       }
     },
+    "Running": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En marcha"
+          }
+        }
+      }
+    },
     "STEP %lld · %@": {
       "localizations": {
         "de": {
@@ -4957,6 +5181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Busca recetas, ingredientes o personas"
+          }
+        }
+      }
+    },
+    "See": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver"
           }
         }
       }
@@ -5713,6 +5953,22 @@
         }
       }
     },
+    "Step %lld · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schritt %1$lld · %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paso %1$lld · %2$@"
+          }
+        }
+      }
+    },
     "Step %lld.": {
       "localizations": {
         "de": {
@@ -6145,6 +6401,54 @@
         }
       }
     },
+    "Tells %@ thanks, without a video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedankt sich bei %@, ohne Video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le da las gracias a %@, sin video"
+          }
+        }
+      }
+    },
+    "Thanked": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedankt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agradecido"
+          }
+        }
+      }
+    },
+    "Thanks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danke"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gracias"
+          }
+        }
+      }
+    },
     "That invite couldn't be opened. ": {
       "localizations": {
         "de": {
@@ -6525,6 +6829,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Márcalas a medida que las preparas, o simplemente empieza."
+          }
+        }
+      }
+    },
+    "Timer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temporizador"
           }
         }
       }

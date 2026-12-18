@@ -15,8 +15,7 @@ struct CookAlongView: View {
     @State private var current = 0
     @State private var sessionID: String?
     @State private var openStep: Step?
-    @State private var timerEnd: Date?
-    @State private var timerLabel = ""
+    @ObservedObject private var timers = CookTimers.shared
     @State private var added: Set<String> = []
     @State private var showIngredients = false
     @State private var forward = true
@@ -165,13 +164,14 @@ struct CookAlongView: View {
             handsFree.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
-            CookingLive.end()
+            // Timers still running keep the lock screen panel until the last one is done.
+            CookingLive.end(keepUntil: following == nil ? timers.timers(for: recipe.id).last?.end : nil)
         }
         .onChange(of: current) { _, index in
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: index + 1) } }
             if following == nil { CookingLive.update(liveState) }
         }
-        .onChange(of: timerEnd) { _, _ in
+        .onReceive(timers.$all) { _ in
             if following == nil { CookingLive.update(liveState) }
         }
         .fullScreenCover(item: $openStep) { step in
@@ -240,8 +240,9 @@ struct CookAlongView: View {
             case .back: go(to: current - 1)
             case .read: if steps.indices.contains(current) { handsFree.read(steps[current].text) }
             case .timer:
-                if steps.indices.contains(current), let minutes = Rules.minutes(in: steps[current].text), timerEnd == nil {
-                    startTimer(minutes: minutes, step: steps[current])
+                if steps.indices.contains(current),
+                   let minutes = Rules.allMinutes(in: steps[current].text).first(where: { !timers.isRunning(stepID: steps[current].id, minutes: $0) }) {
+                    timers.start(recipe: recipe, step: steps[current], minutes: minutes)
                 }
             }
         }
@@ -282,18 +283,7 @@ struct CookAlongView: View {
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Step \(step.position). \(step.text)")
-            if let minutes = Rules.minutes(in: step.text), timerEnd == nil {
-                Button {
-                    startTimer(minutes: minutes, step: step)
-                } label: {
-                    Text("Start \(minutes)-minute timer")
-                        .font(.headline).foregroundStyle(Theme.pine)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .overlay(Capsule().stroke(Theme.pine, lineWidth: 1.5))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
+            timerButtons(for: step)
             if !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
@@ -331,22 +321,27 @@ struct CookAlongView: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
-            if let timerEnd {
+            // Running timers stack above Back and Next, soonest first, each with its own Stop.
+            ForEach(timers.timers(for: recipe.id)) { timer in
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let left = max(0, Int(timerEnd.timeIntervalSince(context.date)))
-                    HStack {
-                        Text(timerLabel).font(.subheadline).lineLimit(1)
-                        Spacer()
-                        Text(left == 0 ? "Done" : String(format: "%d:%02d", left / 60, left % 60))
-                            .font(.heading(22, relativeTo: .title3).monospacedDigit())
-                        Button { stopTimer() } label: {
-                            Text("Stop").font(.subheadline.bold()).frame(minHeight: 44).contentShape(Rectangle())
+                    let left = max(0, Int(timer.end.timeIntervalSince(context.date).rounded(.up)))
+                    HStack(spacing: 10) {
+                        Text(timer.label).font(.subheadline.bold()).foregroundStyle(Theme.ink).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(left == 0 ? String(localized: "Done") : Self.clock(left))
+                            .font(.heading(20, relativeTo: .title3).monospacedDigit())
+                            .foregroundStyle(left == 0 ? Theme.hearth : Theme.pine)
+                        Button { timers.stop(timer) } label: {
+                            Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .background(left == 0 ? Theme.hearthFill : Theme.pineFill, in: Capsule())
+                    .padding(.leading, 18).padding(.trailing, 4)
+                    .frame(minHeight: 52)
+                    .floatingGlass(in: Capsule())
                     .accessibilityElement(children: .combine)
+                    .accessibilityAction(named: Text("Stop")) { timers.stop(timer) }
                 }
             }
             let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
@@ -354,7 +349,9 @@ struct CookAlongView: View {
             pair {
             Button { go(to: current - 1) } label: {
                 Text("Back").font(.headline).foregroundStyle(Theme.pine)
-                    .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 54).contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .disabled(current == 0)
@@ -366,8 +363,8 @@ struct CookAlongView: View {
                     go(to: current + 1)
                 }
             }
-            .buttonStyle(PrimaryButtonStyle(floating: true))
-            .layoutPriority(1)
+            .buttonStyle(PrimaryButtonStyle())
+            .lineLimit(1)
             }
             .padding(8)
             .floatingGlass(in: RoundedRectangle(cornerRadius: 35))
@@ -381,34 +378,49 @@ struct CookAlongView: View {
         let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
         return .init(step: current + 1, total: max(steps.count, 1),
                      stepText: steps.indices.contains(current) ? steps[current].text : recipe.title,
-                     timerEnd: timerEnd, readyAt: Date().addingTimeInterval(TimeInterval(left * 60)))
+                     timerEnd: timers.nextEnd(for: recipe.id), readyAt: Date().addingTimeInterval(TimeInterval(left * 60)))
     }
 
-    private func startTimer(minutes: Int, step: Step) {
-        let end = Date().addingTimeInterval(TimeInterval(minutes * 60))
-        timerEnd = end
-        Notifications.ask()
-        // With the app open, buzz when it's done too (the notification plays the sound).
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
-            guard timerEnd == end else { return }
-            let buzz = UINotificationFeedbackGenerator()
-            for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
-            UIAccessibility.post(notification: .announcement, argument: String(localized: "\(timerLabel) is done"))
+    /// "9:41", or "1:05:00" past an hour.
+    static func clock(_ seconds: Int) -> String {
+        seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+                        : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// One button for each time the step mentions, plus a plain Timer for any length.
+    private func timerButtons(for step: Step) -> some View {
+        let found = Rules.allMinutes(in: step.text)
+        return FlowRow(spacing: 10) {
+            ForEach(found, id: \.self) { minutes in
+                let running = timers.isRunning(stepID: step.id, minutes: minutes)
+                Button {
+                    timers.start(recipe: recipe, step: step, minutes: minutes)
+                } label: {
+                    HStack(spacing: 6) {
+                        if running { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        Text("\(Rules.duration(minutes)) timer")
+                    }
+                    .font(.headline).foregroundStyle(Theme.pine)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(Theme.wash, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(running)
+                .accessibilityValue(running ? Text("Running") : Text(""))
+            }
+            Menu {
+                ForEach([1, 3, 5, 10, 15, 20, 30, 45, 60, 90], id: \.self) { minutes in
+                    Button(Rules.duration(minutes)) { timers.start(recipe: recipe, step: step, minutes: minutes) }
+                }
+            } label: {
+                Text("Timer").font(.headline).foregroundStyle(Theme.pine)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(Theme.paper, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .accessibilityHint("Choose how long")
         }
-        timerLabel = String(localized: "Step \(step.position) timer")
-        let content = UNMutableNotificationContent()
-        content.title = String(localized: "Timer done")
-        content.body = String(localized: "Step \(step.position) of \(recipe.title): \(minutes) minutes are up.")
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: "cook-timer", content: content,
-                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false))
-        UNUserNotificationCenter.current().add(request)
-    }
-
-    private func stopTimer() {
-        timerEnd = nil
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer"])
     }
 
     /// Kept on every change, so a closed or force-quit app comes back to the same step and ticks.
