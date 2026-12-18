@@ -99,18 +99,18 @@ struct FinishedView: View {
         }
         .ignoresSafeArea(edges: .top)
         .scrollDismissesKeyboard(.interactively)
-        .background(Theme.cream)
+        .background(Theme.ground)
         .safeAreaInset(edge: .bottom) {
             Button {
                 CookLog.setNote(note, for: recipe.id)
                 onDone()
             } label: {
-                Text("Done").font(.headline).foregroundStyle(Theme.pine)
+                Text("Done").font(.headline).foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 20)
-            .background(Theme.cream)
+            .background(Theme.ground)
         }
         .sensoryFeedback(.success, trigger: appeared)
         .onAppear {
@@ -148,7 +148,7 @@ struct FinishedView: View {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     ZStack {
-                        LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [Theme.accentFill, Theme.accentDeep], startPoint: .top, endPoint: .bottom)
                         AppMark(background: false).frame(width: 96, height: 96)
                             .scaleEffect(appeared || reduceMotion ? 1 : 0.6)
                             .opacity(appeared || reduceMotion ? 1 : 0)
@@ -231,11 +231,11 @@ struct FinishedView: View {
             TextField("For example, more cheese, less salt", text: $note, axis: .vertical)
                 .lineLimit(1...4)
                 .padding(14)
-                .background(Theme.cream, in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.ground, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
         }
         .padding(16)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func send(photo: Data? = nil, video: URL? = nil, caption: String = "") async {
@@ -305,7 +305,7 @@ struct MadeThumb: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Theme.pineFill.opacity(0.12)
+                Theme.accentFill.opacity(0.12)
             }
             if !post.isMadePhoto {
                 Image(systemName: "play.fill").font(.title2).foregroundStyle(.white)
@@ -370,7 +370,7 @@ struct MadeViewer: View {
                 }
             }
             .padding(20)
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle(post.isMadeAnswer ? String(localized: "\(post.authorName) answered") : String(localized: "\(post.authorName) made it"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -397,58 +397,6 @@ struct MadeViewer: View {
     }
 }
 
-/// On home, for the cook: who has made their recipes lately. Disappears once seen.
-struct MadeOnHomeCard: View {
-    @EnvironmentObject private var store: CloudStore
-    let open: (Recipe) -> Void
-
-    struct Item: Identifiable {
-        let post: Clip
-        let recipe: Recipe
-        var id: String { post.id }
-    }
-
-    private var fresh: [Item] {
-        store.made
-            .filter { $0.authorID != store.myID && !CookLog.seen($0.id) && $0.created.timeIntervalSinceNow > -14 * 86400 }
-            .compactMap { post in
-                guard let recipe = store.recipes.first(where: { $0.id == post.recipeID }), recipe.cookID == store.myID || post.isMadeAnswer else { return nil }
-                if post.isMadeAnswer && !store.made.contains(where: { $0.recipeID == post.recipeID && $0.authorID == store.myID }) { return nil }
-                return Item(post: post, recipe: recipe)
-            }
-            .prefix(3)
-            .map { $0 }
-    }
-
-    var body: some View {
-        if !fresh.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(fresh) { item in
-                    Button {
-                        CookLog.markSeen([item.post.id])
-                        open(item.recipe)
-                    } label: {
-                        HStack(spacing: 12) {
-                            MadeThumb(post: item.post).frame(width: 54, height: 54)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.post.isMadeAnswer ? String(localized: "\(item.post.authorName) answered you on \(item.recipe.title)")
-                                     : String(localized: "\(item.post.authorName) made your \(item.recipe.title)"))
-                                    .font(.headline).foregroundStyle(Theme.ink).multilineTextAlignment(.leading)
-                                Text("Tap to see it").font(.subheadline).foregroundStyle(Theme.muted)
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(16)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-        }
-    }
-}
 
 /// A step's directions with its ingredients, and their amounts, in bold plum; units shown short.
 enum StepText {
@@ -461,7 +409,7 @@ enum StepText {
             let lower = result.index(result.startIndex, offsetByCharacters: start)
             let upper = result.index(lower, offsetByCharacters: length)
             result[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
-            result[lower..<upper].foregroundColor = Theme.pine
+            result[lower..<upper].foregroundColor = Theme.accent
         }
         return result
     }

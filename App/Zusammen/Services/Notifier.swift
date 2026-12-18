@@ -68,6 +68,13 @@ enum Notifier {
                     } else if iPostedHere {
                         post(String(localized: "\(who) answered you"), body: String(localized: "\(title), step \(position)"), id: record.recordID.recordName, recipeID: recipeID)
                     }
+                case "Member":
+                    // Only the person who started the family hears who joined.
+                    guard family.isOwner, let who = record["userID"] as? String, who != me,
+                          let name = record["name"] as? String, !name.trimmed.isEmpty else { continue }
+                    let familyName = store.title(ofFamily: family)
+                    post(String(localized: "\(name) joined \(familyName)"), body: String(localized: "They can see the family's recipes and videos now."),
+                         id: record.recordID.recordName, recipeID: "")
                 case "Recipe":
                     guard let cook = record["cookID"] as? String, cook != me else { continue }
                     let who = record["cookName"] as? String ?? String(localized: "Someone")

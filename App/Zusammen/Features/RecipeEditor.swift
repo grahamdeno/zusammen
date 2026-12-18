@@ -31,8 +31,6 @@ struct RecipeEditor: View {
     @State private var betterLight = true
     @State private var plainBackground = false
     @State private var smartCrop = true
-    @State private var arrangingIngredients = false
-    @State private var arrangingSteps = false
     @State private var takingDishPhoto = false
     @State private var scanning = false
     @State private var pages: [Data] = []
@@ -61,7 +59,7 @@ struct RecipeEditor: View {
                                 Text("Reading your card…").font(.headline).foregroundStyle(Theme.ink)
                             }
                             .frame(maxWidth: .infinity, minHeight: 64)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
                         }
                         Text("For everyone in \(store.familyTitle).")
                             .font(.subheadline).foregroundStyle(Theme.muted)
@@ -76,7 +74,7 @@ struct RecipeEditor: View {
                                 .buttonStyle(TextButtonStyle())
                             }
                             .padding(.horizontal, 14)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                         }
                         if start == .link || !link.isEmpty { importCard }
                     }
@@ -94,24 +92,24 @@ struct RecipeEditor: View {
                                 Text("Take a photo")
                                     .font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.pineFill, in: Capsule())
+                                    .background(Theme.accentFill, in: Capsule())
                             }
                             PhotosPicker(selection: $dishItem, matching: .images) {
                                 Text("Choose one")
-                                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                    .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.paper, in: Capsule())
+                                    .background(Theme.card, in: Capsule())
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if dishData != nil || (editing?.dishPhoto != nil && !removeDish) {
                                 Button { dishData = nil; dishItem = nil; removeDish = true } label: {
-                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.danger).frame(minHeight: 44).contentShape(Rectangle())
                                 }
                             }
                         }
                         if dishData != nil {
                             Toggle("Improve the photo", isOn: Binding(get: { betterLight }, set: { betterLight = $0; smartCrop = $0 }))
-                                .tint(Theme.pineFill)
+                                .tint(Theme.accentFill)
                             Text(betterLight ? String(localized: "Brightened and framed on this iPhone. Turn off to use the original.") : String(localized: "Using the original photo."))
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
@@ -127,20 +125,20 @@ struct RecipeEditor: View {
                                 Text(pages.isEmpty ? "Scan the card (any number of pages)" : "Scan again (\(pages.count) \(pages.count == 1 ? "page" : "pages") scanned)")
                                     .font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.pineFill, in: Capsule())
+                                    .background(Theme.accentFill, in: Capsule())
                             }
                         }
                         HStack(spacing: 12) {
                             PhotosPicker(selection: $cardItem, matching: .images) {
                                 Text(hasCard ? String(localized: "Change photo") : String(localized: "Add a photo of the card"))
-                                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                    .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.paper, in: Capsule())
+                                    .background(Theme.card, in: Capsule())
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if hasCard {
                                 Button { cardData = nil; cardItem = nil; removeCard = true } label: {
-                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.danger).frame(minHeight: 44).contentShape(Rectangle())
                                 }
                             }
                         }
@@ -154,7 +152,7 @@ struct RecipeEditor: View {
                                 .frame(minHeight: 44).contentShape(Rectangle())
                             }
                         }
-                        Text("The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines marked [check] were hard to read, so check them.")
+                        Text("The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines that were hard to read are highlighted.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
@@ -172,11 +170,11 @@ struct RecipeEditor: View {
                     }
 
                     if let note { Text(note).font(.footnote).foregroundStyle(Theme.muted) }
-                    if let error { Text(error).foregroundStyle(Theme.hearth) }
+                    if let error { Text(error).foregroundStyle(Theme.danger) }
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle(adapting.map { "Your version of \($0.title)" } ?? (editing == nil ? "Add a recipe" : "Edit recipe"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -221,8 +219,6 @@ struct RecipeEditor: View {
                     }
                 }
             }
-            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: String(localized: "Arrange ingredients"), text: $ingredients) }
-            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: String(localized: "Arrange steps"), text: $stepsText) }
             .fullScreenCover(isPresented: $takingDishPhoto) {
                 DishCamera { data in
                     takingDishPhoto = false
@@ -264,9 +260,9 @@ struct RecipeEditor: View {
                     Task { await importFromWeb() }
                 } label: {
                     Group {
-                        if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                        if importing { ProgressView().tint(Theme.accentFill) } else { Text("Import").font(.headline) }
                     }
-                    .foregroundStyle(Theme.pineFill)
+                    .foregroundStyle(Theme.accentFill)
                     .padding(.horizontal, 16).frame(minHeight: 46)
                     .background(Color.white, in: Capsule())
                     .contentShape(Capsule())
@@ -279,7 +275,7 @@ struct RecipeEditor: View {
             }
         }
         .padding(18)
-        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
+        .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

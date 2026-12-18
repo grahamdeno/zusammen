@@ -40,10 +40,11 @@ struct FamilyHomeView: View {
         return FoodCategory.allCases.filter { present.contains($0) }
     }
 
-    private func videoCount(_ recipe: Recipe) -> Int { store.clips.filter { $0.recipeID == recipe.id }.count }
 
+    /// Recipes others added since you last left the app.
     private var newest: [Recipe] {
-        Array(store.recipes.sorted { $0.created > $1.created }.prefix(8))
+        Array(store.recipes.filter { $0.created > Visits.previous && $0.cookID != store.myID }
+            .sorted { $0.created > $1.created }.prefix(8))
     }
 
     var body: some View {
@@ -63,7 +64,7 @@ struct FamilyHomeView: View {
                         Text("You're offline. You're seeing the last copy on this iPhone; new videos and changes will wait.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if query.isEmpty {
                         ForYouCard(openRecipe: { path.append($0) }, follow: { following = $0 },
@@ -73,9 +74,9 @@ struct FamilyHomeView: View {
                         searchField
                     }
                     if cooks.count >= 2 { cooksRow }
-                    // The newest recipes, only once there are more than fit on one screen.
-                    if query.isEmpty, store.recipes.count > 6, cook == nil, category == nil {
-                        carousel(String(localized: "New in the family"), recipes: newest)
+                    // Only when there's something new since you were last here.
+                    if query.isEmpty, !newest.isEmpty, cook == nil, category == nil {
+                        carousel(String(localized: "New since you were here"), recipes: newest)
                     }
                     if categories.count > 1 { categoryTabs }
                     recipesGrid
@@ -83,7 +84,7 @@ struct FamilyHomeView: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 110)
             }
-            .background(Theme.cream.ignoresSafeArea())
+            .background(Theme.ground.ignoresSafeArea())
             .refreshable { try? await store.refresh() }
             .navigationDestination(for: Recipe.self) { recipe in
                 // Opening a recipe grows it out of its card (the system tones this down with Reduce Motion).
@@ -94,7 +95,7 @@ struct FamilyHomeView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 Color.clear.frame(height: 0)
                     .background(alignment: .bottom) {
-                        LinearGradient(colors: [Theme.cream, Theme.cream, Theme.cream.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        LinearGradient(colors: [Theme.ground, Theme.ground, Theme.ground.opacity(0)], startPoint: .top, endPoint: .bottom)
                             .frame(height: 80).offset(y: 16).ignoresSafeArea(edges: .top).allowsHitTesting(false)
                     }
             }
@@ -103,13 +104,17 @@ struct FamilyHomeView: View {
             .sheet(isPresented: $showingProfile) { SettingsSheet() }
             .sheet(isPresented: $showingFamilies) { FamiliesSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
+            .sheet(isPresented: $store.justJoined) { JoinedSheet() }
+            .alert("Couldn't join", isPresented: Binding(get: { store.joinProblem != nil }, set: { if !$0 { store.joinProblem = nil } })) {
+                Button("OK", role: .cancel) { store.joinProblem = nil }
+            } message: { Text(store.joinProblem ?? "") }
             .sheet(isPresented: $showingList) { ShoppingView() }
             .fullScreenCover(item: $following) { session in
                 if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
                     CookAlongView(recipe: recipe, following: session).environmentObject(store)
                 }
             }
-            .onAppear { askName = store.displayName.trimmed.isEmpty }
+            .onAppear { askName = store.displayName.trimmed.isEmpty && !store.justJoined }
         }
     }
 
@@ -143,36 +148,6 @@ struct FamilyHomeView: View {
         }
     }
 
-    /// Families and Settings float on glass at the top while the recipes scroll underneath.
-    private var topControls: some View {
-        HStack {
-            Button { showingFamilies = true } label: {
-                HStack(spacing: 4) {
-                    Text("Families")
-                    Image(systemName: "chevron.down").font(.caption.bold())
-                }
-                .font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                .padding(.horizontal, 16).frame(minHeight: 44)
-                .floatingGlass(in: Capsule())
-                .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            Spacer()
-            Button { showingProfile = true } label: {
-                Text("Settings").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                    .padding(.horizontal, 16).frame(minHeight: 44)
-                    .floatingGlass(in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .background(alignment: .top) {
-            LinearGradient(colors: [Theme.cream, Theme.cream.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 90).ignoresSafeArea(edges: .top).allowsHitTesting(false)
-        }
-    }
 
     /// Search, Add a recipe and the shopping list float on glass at the bottom.
     private var bottomBar: some View {
@@ -181,7 +156,7 @@ struct FamilyHomeView: View {
                 searching = true
                 searchFocused = true
             } label: {
-                Image(systemName: "magnifyingglass").font(.headline).foregroundStyle(Theme.pine)
+                Image(systemName: "magnifyingglass").font(.headline).foregroundStyle(Theme.accent)
                     .frame(width: 54, height: 54)
                     .floatingGlass(in: Circle())
                     .contentShape(Circle())
@@ -203,25 +178,25 @@ struct FamilyHomeView: View {
                 Label("Add", systemImage: "plus").font(.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
                     .contentShape(Capsule())
-                    .glassCapsule(tint: Theme.pineFill, pressed: false)
+                    .glassCapsule(tint: Theme.accentFill, pressed: false)
             }
             .accessibilityLabel("Add a recipe")
             Button { showingList = true } label: {
                 ZStack(alignment: .topTrailing) {
-                    Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine)
+                    Image(systemName: "cart").font(.headline).foregroundStyle(Theme.accent)
                         .frame(width: 54, height: 54)
                         .floatingGlass(in: Circle())
                     let open = shopping.items.filter { !$0.checked }.count
                     if open > 0 {
                         Text("\(open)").font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.pineFill, in: Capsule())
+                            .background(Theme.accentFill, in: Capsule())
                     }
                 }
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Plan and shop, \(shopping.items.filter { !$0.checked }.count) items to get")
+            .accessibilityLabel("Shopping list, \(shopping.items.filter { !$0.checked }.count) items to get")
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
@@ -244,7 +219,7 @@ struct FamilyHomeView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             Button { query = ""; searching = false; searchFocused = false } label: {
-                Text(query.isEmpty ? "Cancel" : "Clear").font(.subheadline).foregroundStyle(Theme.pine)
+                Text(query.isEmpty ? "Cancel" : "Clear").font(.subheadline).foregroundStyle(Theme.accent)
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
         }
@@ -264,31 +239,7 @@ struct FamilyHomeView: View {
         }
     }
 
-    private var subtitle: String {
-        let r = store.recipes.count, v = store.clips.count
-        return "\(r) \(r == 1 ? "recipe" : "recipes") · \(v) \(v == 1 ? "video" : "videos")"
-    }
 
-    private var questionsCard: some View {
-        NavigationLink {
-            QuestionsView()
-        } label: {
-            HStack(spacing: 14) {
-                FacePile(names: waiting.compactMap { Rules.volley(store.clips, stepID: $0.id).last?.authorName }, size: 34)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(waiting.count == 1 ? "1 question for you" : "\(waiting.count) questions for you")
-                        .font(.heading(19, relativeTo: .headline))
-                    Text("Answer whenever it suits you").font(.subheadline).opacity(0.9)
-                }
-                Spacer()
-                Text("Open").font(.subheadline.bold())
-            }
-            .foregroundStyle(.white)
-            .padding(18)
-            .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
-    }
 
     private var cooksRow: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -311,11 +262,11 @@ struct FamilyHomeView: View {
             VStack(spacing: 8) {
                 Group {
                     if let name {
-                        Avatar(name: name, size: 62, ring: selected ? Theme.gold : nil)
+                        Avatar(name: name, size: 62, ring: selected ? Theme.ring : nil)
                     } else {
-                        Circle().fill(Theme.paper).frame(width: 62, height: 62)
+                        Circle().fill(Theme.card).frame(width: 62, height: 62)
                             .overlay(AppMark(background: false).padding(12))
-                            .overlay(Circle().stroke(selected ? Theme.gold : Theme.line, lineWidth: selected ? 3 : 1).padding(-3))
+                            .overlay(Circle().stroke(selected ? Theme.ring : Theme.line, lineWidth: selected ? 3 : 1).padding(-3))
                     }
                 }
                 Text(label).font(.footnote.weight(selected ? .bold : .regular)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -366,10 +317,10 @@ struct FamilyHomeView: View {
         return Button { category = value } label: {
             Text(label)
                 .font(.subheadline.weight(selected ? .bold : .medium))
-                .foregroundStyle(selected ? .white : Theme.pine)
+                .foregroundStyle(selected ? .white : Theme.accent)
                 .padding(.horizontal, 16)
                 .frame(minHeight: 40)
-                .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                .background(selected ? Theme.accentFill : Theme.card, in: Capsule())
                 .overlay(Capsule().stroke(selected ? .clear : Theme.line))
         }
         .buttonStyle(.plain)
@@ -384,12 +335,12 @@ struct FamilyHomeView: View {
             } else if shown.isEmpty {
                 VStack(spacing: 10) {
                     AppMark().frame(width: 64, height: 64)
-                    Text("No recipes yet").font(.heading(20)).foregroundStyle(Theme.pine)
+                    Text("No recipes yet").font(.heading(20)).foregroundStyle(Theme.accent)
                     Text("Add the one everyone asks you for.").foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
             } else {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
                           alignment: .leading, spacing: 18) {
@@ -418,7 +369,7 @@ struct RecipeCard: View {
                 if recipe.picture == nil && !clips.contains(where: { $0.video != nil }) {
                     // No photo yet: the title on a soft plum tile, not the cook's face again.
                     Text(recipe.title)
-                        .font(.heading(19, relativeTo: .headline)).foregroundStyle(Theme.pine)
+                        .font(.heading(19, relativeTo: .headline)).foregroundStyle(Theme.accent)
                         .lineLimit(4).minimumScaleFactor(0.8)
                         .padding(14)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -440,7 +391,7 @@ struct RecipeCard: View {
                 Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: 0)
                 if !clips.isEmpty {
-                    Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.caption.bold()).foregroundStyle(Theme.pine)
+                    Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.caption.bold()).foregroundStyle(Theme.accent)
                         .accessibilityLabel("\(clips.count) videos")
                 }
             }
@@ -457,7 +408,7 @@ struct NameSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("What does your family call you?").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.pine)
+            Text("What does your family call you?").font(.display(28, relativeTo: .title)).foregroundStyle(Theme.accent)
             TextField("For example, Uncle Dave", text: $name)
                 .textContentType(.name)
                 .padding(16)
@@ -472,8 +423,56 @@ struct NameSheet: View {
             .disabled(name.trimmed.isEmpty)
         }
         .padding(24)
-        .background(Theme.cream)
+        .background(Theme.ground)
         .interactiveDismissDisabled()
+    }
+}
+
+/// Right after joining: the family you're in, who's there, and your name. One button.
+struct JoinedSheet: View {
+    @EnvironmentObject private var store: CloudStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+
+    private var cooks: [String] {
+        var seen: [String] = []
+        for recipe in store.recipes where !seen.contains(recipe.cookName) && recipe.cookID != store.myID { seen.append(recipe.cookName) }
+        return seen
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("You're in").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+            Text(store.familyTitle).font(.display(30, relativeTo: .title)).foregroundStyle(Theme.ink)
+            if !store.people.isEmpty {
+                FacePile(names: store.people.map(\.name), size: 40)
+            }
+            if !store.recipes.isEmpty {
+                Text(cooks.isEmpty ? String(localized: "\(store.recipes.count) recipes")
+                                   : String(localized: "\(store.recipes.count) recipes from \(ListFormatter.localizedString(byJoining: Array(cooks.prefix(3))))"))
+                    .foregroundStyle(Theme.muted)
+            }
+            Text("What does your family call you?").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                .padding(.top, 8)
+            TextField("For example, Uncle Dave", text: $name)
+                .textContentType(.name)
+                .padding(14)
+                .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
+            Text("Shown on what you share.").font(.footnote).foregroundStyle(Theme.muted)
+            Spacer()
+            Button("Done") {
+                let chosen = name.trimmed
+                if chosen != store.displayName { Task { try? await store.rename(me: chosen) } }
+                dismiss()
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(name.trimmed.isEmpty)
+        }
+        .padding(24)
+        .background(Theme.ground)
+        .presentationDetents([.large])
+        .interactiveDismissDisabled(name.trimmed.isEmpty)
+        .onAppear { name = store.displayName }
     }
 }
 
@@ -500,7 +499,7 @@ struct SettingsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     VStack(spacing: 10) {
-                        Avatar(name: name.isEmpty ? "?" : name, userID: store.myID, size: 112, ring: Theme.gold)
+                        Avatar(name: name.isEmpty ? "?" : name, userID: store.myID, size: 112, ring: Theme.ring)
                         Menu {
                             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                                 Button("Take a photo") { takingPhoto = true }
@@ -511,9 +510,9 @@ struct SettingsSheet: View {
                             }
                         } label: {
                             Text(photos.mine == nil ? "Add a photo" : "Change photo")
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                 .padding(.horizontal, 16).frame(minHeight: 44)
-                                .background(Theme.paper, in: Capsule())
+                                .background(Theme.card, in: Capsule())
                                 .overlay(Capsule().stroke(Theme.line))
                         }
                     }
@@ -529,7 +528,7 @@ struct SettingsSheet: View {
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
 
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -538,36 +537,49 @@ struct SettingsSheet: View {
                             .font(.callout).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
 
                     if !blocked.ids.isEmpty {
-                        HStack {
-                            Text(blocked.ids.count == 1 ? "1 person blocked" : "\(blocked.ids.count) people blocked")
-                                .font(.subheadline)
-                            Spacer()
-                            Button("Unblock all") {
-                                blocked.ids.forEach { blocked.remove($0) }
-                                Task { try? await store.refresh() }
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Blocked on this iPhone").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                                .accessibilityAddTraits(.isHeader)
+                            VStack(spacing: 0) {
+                                ForEach(blocked.ids.sorted { blocked.name(of: $0) < blocked.name(of: $1) }, id: \.self) { id in
+                                    HStack(spacing: 12) {
+                                        Avatar(name: blocked.name(of: id), userID: id, size: 36)
+                                        Text(blocked.name(of: id)).foregroundStyle(Theme.ink)
+                                        Spacer()
+                                        Button("Unblock") {
+                                            blocked.remove(id)
+                                            Task { try? await store.refresh() }
+                                        }
+                                        .buttonStyle(TextButtonStyle())
+                                    }
+                                    .padding(.horizontal, 14).frame(minHeight: 56)
+                                    if id != blocked.ids.sorted(by: { blocked.name(of: $0) < blocked.name(of: $1) }).last { Divider().overlay(Theme.line) }
+                                }
                             }
-                            .font(.subheadline.bold()).frame(minHeight: 44)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+                            Text("They aren't told. Unblocking shows their recipes, videos and notes again.")
+                                .font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Delete everything I've added").font(.heading(18)).foregroundStyle(Theme.hearth)
+                        Text("Delete everything I've added").font(.heading(18)).foregroundStyle(Theme.danger)
                         Text("Removes every recipe, photo, question and video you've added, in every family, and takes you out of the families you joined.")
                             .font(.callout).foregroundStyle(Theme.muted)
                         if store.families.contains(where: \.isOwner) {
                             Toggle("Also close the families I started (removes them for everyone)", isOn: $closeMine)
-                                .font(.callout).tint(Theme.hearth)
+                                .font(.callout).tint(Theme.danger)
                         }
                         Button(role: .destructive) { confirmDelete = true } label: {
                             if deleting { ProgressView() } else { Text("Delete everything") }
                         }
-                        .font(.headline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                        .font(.headline).foregroundStyle(Theme.danger).frame(minHeight: 44)
                     }
                     .padding(16)
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
 
                     if !CloudStore.lastProblem.isEmpty {
                         Button("Copy problem details") { UIPasteboard.general.string = CloudStore.lastProblem }
@@ -581,7 +593,7 @@ struct SettingsSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -680,7 +692,7 @@ struct NewFamilySheet: View {
                 TextField("For example, The Hale Family", text: $name)
                     .padding(16)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
-                if let error { Text(error).font(.footnote).foregroundStyle(Theme.hearth).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+                if let error { Text(error).font(.footnote).foregroundStyle(Theme.danger).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
                 Spacer()
                 Button {
                     Task { await start() }
@@ -691,7 +703,7 @@ struct NewFamilySheet: View {
                 .disabled(name.trimmed.isEmpty || working)
             }
             .padding(20)
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Start another family")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

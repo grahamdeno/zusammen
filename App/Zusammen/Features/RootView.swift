@@ -9,10 +9,10 @@ struct RootView: View {
             case .loading:
                 VStack(spacing: 16) {
                     ProgressView()
-                    Text("Opening your family…").foregroundStyle(Theme.muted)
+                    Text("Opening Zusammen…").foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.cream)
+                .background(Theme.ground)
             case .noAccount(let message):
                 MessageScreen(title: String(localized: "Sign in to iCloud"), message: message)
             case .failed(let message):
@@ -21,6 +21,18 @@ struct RootView: View {
                 StartFamilyView()
             case .ready:
                 FamilyHomeView()
+            }
+        }
+        // While an invite is being accepted, say which family, over whatever is showing.
+        .overlay {
+            if let joining = store.joining {
+                VStack(spacing: 16) {
+                    ProgressView()
+                    Text("Joining \(joining)…").font(.headline).foregroundStyle(Theme.ink)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.ground)
+                .transition(.opacity)
             }
         }
         .task { await store.load() }
@@ -35,7 +47,7 @@ struct MessageScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             Spacer()
-            Text(title).font(.display(32)).foregroundStyle(Theme.pine)
+            Text(title).font(.display(32)).foregroundStyle(Theme.accent)
             Text(message).font(.body).foregroundStyle(Theme.ink)
             Spacer()
             Button("Try again") {
@@ -50,7 +62,7 @@ struct MessageScreen: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.cream)
+        .background(Theme.ground)
     }
 }
 
@@ -62,13 +74,20 @@ struct StartFamilyView: View {
     @State private var familyName = ""
     @State private var working = false
     @State private var error: String?
+    /// A web link is on the clipboard (checked without reading it, so no paste prompt until you tap).
+    @State private var linkCopied = false
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        switch door {
-        case .welcome: welcome
-        case .invite: inviteHelp
-        case .start: startForm
+        Group {
+            switch door {
+            case .welcome: welcome
+            case .invite: inviteHelp
+            case .start: startForm
+            }
         }
+        .onAppear(perform: checkClipboard)
+        .onChange(of: scenePhase) { _, now in if now == .active { checkClipboard() } }
     }
 
     /// What the app is for, shown, then two clear ways in so someone joining doesn't start a stray family.
@@ -92,27 +111,63 @@ struct StartFamilyView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Heidi asked").font(.subheadline.bold())
                             Text("\u{201C}How gently is gently?\u{201D}").font(.subheadline).foregroundStyle(Theme.muted)
-                            Text("Oma answered · 0:22").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                            Text("Oma answered · 0:22").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         }
                         Spacer(minLength: 0)
                     }
                 }
                 .padding(14)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Example: on step 3 of Oma's apple cake, Heidi asked how gently is gently, and Oma answered with a video.")
             }
             .padding(24)
         }
-        .background(Theme.cream)
+        .background(Theme.ground)
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                Button("Start a family") { door = .start }.buttonStyle(PrimaryButtonStyle())
-                Button("I have an invite") { door = .invite }.buttonStyle(SecondaryButtonStyle())
+                if linkCopied {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("A link is copied").font(.headline).foregroundStyle(Theme.accent)
+                        Text("If it's your family's invite, paste it to join.").font(.subheadline).foregroundStyle(Theme.ink)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Theme.wash, in: RoundedRectangle(cornerRadius: 16))
+                    pasteInviteButton(primary: true)
+                    Button("Start a family") { door = .start }.buttonStyle(SecondaryButtonStyle())
+                } else {
+                    Button("Start a family") { door = .start }.buttonStyle(PrimaryButtonStyle())
+                    Button("I have an invite") { door = .invite }.buttonStyle(SecondaryButtonStyle())
+                }
+                if let problem = store.joinProblem {
+                    Text(problem).font(.footnote).foregroundStyle(Theme.danger)
+                }
                 Text("Private: everything stays in your family's iCloud.").font(.footnote).foregroundStyle(Theme.muted)
             }
             .padding(.horizontal, 24).padding(.vertical, 12)
-            .background(Theme.cream)
+            .background(Theme.ground)
+        }
+    }
+
+    /// Pastes an invite link copied from Messages or Mail and joins, so nobody has to find the message again.
+    @ViewBuilder private func pasteInviteButton(primary: Bool) -> some View {
+        let button = Button("Paste invite link") {
+            store.joinProblem = nil
+            let text = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string ?? ""
+            guard let url = URL(string: text.trimmed), url.host?.hasSuffix("icloud.com") == true else {
+                store.joinProblem = String(localized: "That doesn't look like a Zusammen invite. Ask for the link again.")
+                return
+            }
+            Task { await store.accept(link: url) }
+        }
+        if primary { button.buttonStyle(PrimaryButtonStyle()) } else { button.buttonStyle(SecondaryButtonStyle()) }
+    }
+
+    private func checkClipboard() {
+        UIPasteboard.general.detectPatterns(for: [.probableWebURL]) { result in
+            let found = (try? result.get())?.contains(.probableWebURL) ?? false
+            Task { @MainActor in linkCopied = found }
         }
     }
 
@@ -125,11 +180,15 @@ struct StartFamilyView: View {
             Text("No link yet? Ask whoever started the family to invite you from the family's screen: tap the family's name, then Manage, then Invite someone.")
                 .font(.callout).foregroundStyle(Theme.muted)
             Spacer()
+            if let problem = store.joinProblem {
+                Text(problem).font(.footnote).foregroundStyle(Theme.danger)
+            }
+            pasteInviteButton(primary: true)
             Button("Start my own family instead") { door = .start }.buttonStyle(SecondaryButtonStyle())
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.cream)
+        .background(Theme.ground)
     }
 
     private var startForm: some View {
@@ -160,7 +219,7 @@ struct StartFamilyView: View {
                 }
 
                 if let error {
-                    Text(error).font(.callout).foregroundStyle(Theme.hearth)
+                    Text(error).font(.callout).foregroundStyle(Theme.danger)
                 }
 
                 Button {
@@ -174,7 +233,7 @@ struct StartFamilyView: View {
             }
             .padding(24)
         }
-        .background(Theme.cream)
+        .background(Theme.ground)
     }
 
     private func start() async {
@@ -197,8 +256,8 @@ struct AppMark: View {
         GeometryReader { geo in
             let s = min(geo.size.width, geo.size.height) / 1024
             ZStack {
-                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pineDeep) }
-                let mark = background ? Color.white : Theme.pine
+                if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.accentDeep) }
+                let mark = background ? Color.white : Theme.accent
                 let gold = Color(UIColor(hex: 0xD9A441))
                 bowl(radius: 318, scale: s, color: mark)
                 bowl(radius: 205, scale: s, color: background ? mark.opacity(0.88) : mark.opacity(0.7))

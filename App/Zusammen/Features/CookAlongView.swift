@@ -79,7 +79,7 @@ struct CookAlongView: View {
                         VStack(spacing: 8) {
                             HStack(spacing: 4) {
                                 ForEach(steps.indices, id: \.self) { index in
-                                    Capsule().fill(index <= current ? Theme.pineFill : Theme.line).frame(height: 4)
+                                    Capsule().fill(index <= current ? Theme.accentFill : Theme.line).frame(height: 4)
                                 }
                             }
                             .accessibilityHidden(true)
@@ -93,13 +93,13 @@ struct CookAlongView: View {
                             .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 8)
-                        .background(Theme.cream)
+                        .background(Theme.ground)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(timed && left > 0 ? String(localized: "Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go") : String(localized: "Step \(current + 1) of \(steps.count)"))
                     }
                 }
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle(following.map { String(localized: "Following \($0.cookName)") } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -126,7 +126,7 @@ struct CookAlongView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .frame(maxWidth: .infinity)
-                        .background(handsFree.problem == nil ? Theme.pineFill : Theme.hearthFill)
+                        .background(handsFree.problem == nil ? Theme.accentFill : Theme.dangerFill)
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -214,7 +214,7 @@ struct CookAlongView: View {
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
                 }
-                .tint(Theme.pineFill)
+                .tint(Theme.accentFill)
                 .padding(.top, 8)
                 .onChange(of: shareCooking) { _, on in
                     if on {
@@ -260,7 +260,7 @@ struct CookAlongView: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Ingredients")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showIngredients = false } } }
@@ -300,7 +300,7 @@ struct CookAlongView: View {
                     openStep = step
                 } label: {
                     Text(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step")
-                        .font(.headline).foregroundStyle(Theme.pine)
+                        .font(.headline).foregroundStyle(Theme.accent)
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -330,9 +330,9 @@ struct CookAlongView: View {
                         Spacer(minLength: 4)
                         Text(left == 0 ? String(localized: "Done") : Self.clock(left))
                             .font(.heading(20, relativeTo: .title3).monospacedDigit())
-                            .foregroundStyle(left == 0 ? Theme.hearth : Theme.pine)
+                            .foregroundStyle(left == 0 ? Theme.danger : Theme.accent)
                         Button { timers.stop(timer) } label: {
-                            Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                            Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                 .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -348,7 +348,7 @@ struct CookAlongView: View {
             // Back and Next float together in one glass bar; the step scrolls underneath.
             pair {
             Button { go(to: current - 1) } label: {
-                Text("Back").font(.headline).foregroundStyle(Theme.pine)
+                Text("Back").font(.headline).foregroundStyle(Theme.accent)
                     .lineLimit(1).fixedSize()
                     .padding(.horizontal, 18)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 54).contentShape(Capsule())
@@ -400,7 +400,7 @@ struct CookAlongView: View {
                         if running { Image(systemName: "checkmark").accessibilityHidden(true) }
                         Text("\(Rules.duration(minutes)) timer")
                     }
-                    .font(.headline).foregroundStyle(Theme.pine)
+                    .font(.headline).foregroundStyle(Theme.accent)
                     .padding(.horizontal, 16).frame(minHeight: 44)
                     .background(Theme.wash, in: Capsule())
                     .contentShape(Capsule())
@@ -414,9 +414,9 @@ struct CookAlongView: View {
                     Button(Rules.duration(minutes)) { timers.start(recipe: recipe, step: step, minutes: minutes) }
                 }
             } label: {
-                Text("Timer").font(.headline).foregroundStyle(Theme.pine)
+                Text("Timer").font(.headline).foregroundStyle(Theme.accent)
                     .padding(.horizontal, 16).frame(minHeight: 44)
-                    .background(Theme.paper, in: Capsule())
+                    .background(Theme.card, in: Capsule())
                     .contentShape(Capsule())
             }
             .accessibilityHint("Choose how long")

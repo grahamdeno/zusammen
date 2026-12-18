@@ -16,6 +16,7 @@ struct ZusammenApp: App {
                 .environmentObject(store)
                 // Coming back to the app brings in what changed while it was away.
                 .onChange(of: scenePhase) { _, now in
+                    if now == .background { Visits.markLeft() }
                     guard now == .active else { return }
                     switch store.phase {
                     case .ready: Task { if (try? await store.refresh()) != nil { store.isOffline = false } }
@@ -23,7 +24,7 @@ struct ZusammenApp: App {
                     default: break
                     }
                 }
-                .tint(Theme.pine)
+                .tint(Theme.accent)
                 .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
         }
     }
@@ -113,4 +114,11 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .dark: .dark
         }
     }
+}
+
+/// When the app was last left, so home can show what's new since then.
+enum Visits {
+    /// The previous visit: read once at launch, so it stays put while the app is open.
+    static let previous: Date = UserDefaults.standard.object(forKey: "lastLeft") as? Date ?? .distantFuture
+    static func markLeft() { UserDefaults.standard.set(Date(), forKey: "lastLeft") }
 }

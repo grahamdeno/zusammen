@@ -13,6 +13,10 @@ struct LineRows: View {
     private struct Row: Identifiable, Equatable {
         let id = UUID()
         var value: String
+        /// The card reader wasn't sure of this line.
+        var needsCheck: Bool { value.hasPrefix(MediaTools.checkMark) }
+        /// The line without its mark.
+        var shown: String { needsCheck ? String(value.dropFirst(MediaTools.checkMark.count)) : value }
     }
 
     @State private var rows: [Row] = []
@@ -31,7 +35,7 @@ struct LineRows: View {
                 focused = row.id
             } label: {
                 Label(addLabel, systemImage: "plus")
-                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     .contentShape(Rectangle())
             }
@@ -57,14 +61,22 @@ struct LineRows: View {
                 .contentShape(Rectangle())
                 .accessibilityHidden(true)
             if numbered {
-                Text("\(index + 1)").font(.heading(18, relativeTo: .headline)).foregroundStyle(Theme.pine)
+                Text("\(index + 1)").font(.heading(18, relativeTo: .headline)).foregroundStyle(Theme.accent)
                     .frame(minWidth: 18, alignment: .leading)
                     .accessibilityHidden(true)
             }
-            TextField(placeholder, text: binding(for: row.id), axis: .vertical)
-                .focused($focused, equals: row.id)
-                .padding(.vertical, 12)
-                .accessibilityLabel(numbered ? String(localized: "Step \(index + 1)") : String(localized: "Ingredient \(index + 1)"))
+            VStack(alignment: .leading, spacing: 2) {
+                TextField(placeholder, text: binding(for: row.id), axis: .vertical)
+                    .focused($focused, equals: row.id)
+                    .accessibilityLabel(numbered ? String(localized: "Step \(index + 1)") : String(localized: "Ingredient \(index + 1)"))
+                    .accessibilityHint(row.needsCheck ? Text("Hard to read. Check this line") : Text(""))
+                // A line the card reader wasn't sure of. Typing in it clears the mark.
+                if row.needsCheck {
+                    Text("Hard to read. Check this line").font(.footnote.bold()).foregroundStyle(Theme.warn)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.vertical, 12)
             Button {
                 rows.removeAll { $0.id == row.id }
             } label: {
@@ -72,12 +84,12 @@ struct LineRows: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Delete \(row.value.isEmpty ? "this line" : row.value)")
+            .accessibilityLabel("Delete \(row.shown.isEmpty ? "this line" : row.shown)")
         }
-        .background(dragging == row.id ? Theme.paper : Color.clear)
+        .background(dragging == row.id ? Theme.card : (row.needsCheck ? Theme.checkWash : Color.clear))
         .draggable(row.id.uuidString) {
-            Text(row.value.isEmpty ? " " : row.value).padding(10)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 10))
+            Text(row.shown.isEmpty ? " " : row.shown).padding(10)
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 10))
                 .onAppear { dragging = row.id }
         }
         .dropDestination(for: String.self) { items, _ in
@@ -103,7 +115,7 @@ struct LineRows: View {
     /// Typing edits the row; pasting several lines turns them into several rows.
     private func binding(for id: UUID) -> Binding<String> {
         Binding(
-            get: { rows.first { $0.id == id }?.value ?? "" },
+            get: { rows.first { $0.id == id }?.shown ?? "" },
             set: { new in
                 guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
                 let parts = new.components(separatedBy: .newlines)

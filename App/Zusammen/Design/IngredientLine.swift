@@ -15,11 +15,11 @@ struct IngredientLine: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let done {
                     Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                        .foregroundStyle(done ? Theme.accent : Theme.muted.opacity(0.6))
                         .accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    if !parts.amount.isEmpty { Text(parts.amount).bold().foregroundStyle(Theme.pine) }
+                    if !parts.amount.isEmpty { Text(parts.amount).bold().foregroundStyle(Theme.accent) }
                     Text(parts.item)
                         .strikethrough(done == true, color: Theme.muted)
                         .foregroundStyle(done == true ? Theme.muted : Theme.ink)
@@ -39,13 +39,13 @@ struct IngredientLine: View {
             if let done {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
+                    .foregroundStyle(done ? Theme.accent : Theme.muted.opacity(0.6))
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
             Text(parts.amount)
                 .bold()
-                .foregroundStyle(Theme.pine)
+                .foregroundStyle(Theme.accent)
                 .frame(width: amountWidth, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             Text(parts.item)

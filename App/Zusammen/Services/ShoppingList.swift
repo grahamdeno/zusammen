@@ -245,9 +245,9 @@ struct ServingsPicker: View {
                 Button { servings.set(factor, for: recipeID) } label: {
                     Text(Servings.label(factor))
                         .font(.subheadline.weight(selected ? .bold : .regular))
-                        .foregroundStyle(selected ? .white : Theme.pine)
+                        .foregroundStyle(selected ? .white : Theme.accent)
                         .frame(minWidth: 44, minHeight: 44)
-                        .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
+                        .background(selected ? Theme.accentFill : Theme.card, in: Capsule())
                         .overlay(Capsule().stroke(selected ? .clear : Theme.line))
                         .contentShape(Capsule())
                 }

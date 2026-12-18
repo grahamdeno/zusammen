@@ -13,6 +13,7 @@ struct ForYouCard: View {
     @State private var openStep: StepRef?
     @State private var showAll = false
     @State private var notificationsOff = false
+    @State private var cleared: Set<String> = []
     @AppStorage("gettingStartedHiddenFamilies") private var hiddenFor = ""
 
     struct StepRef: Identifiable {
@@ -66,6 +67,16 @@ struct ForYouCard: View {
                              title: post.isMadeAnswer ? String(localized: "\(post.authorName) answered your photo") : String(localized: "\(post.authorName) made your \(recipe.title)"),
                              detail: post.created.formatted(.relative(presentation: .named)),
                              action: "See", run: { CookLog.markSeen([post.id]); openRecipe(recipe) }))
+        }
+        // For the person who started the family: who joined this week. Tapping the row clears it.
+        if store.isOwner {
+            for person in store.people where person.id != me {
+                guard let joined = person.joined, joined.timeIntervalSinceNow > -7 * 86400, !CookLog.seen("joined-" + person.id), !cleared.contains(person.id) else { continue }
+                list.append(Item(id: "j-" + person.id, date: joined,
+                                 thumb: AnyView(Avatar(name: person.name, userID: person.id, size: 44)),
+                                 title: String(localized: "\(person.name) joined"), detail: joined.formatted(.relative(presentation: .named)),
+                                 action: "", run: { CookLog.markSeen(["joined-" + person.id]); cleared.insert(person.id) }))
+            }
         }
         // Someone cooking right now.
         for session in store.cooking where session.cookID != me {
@@ -122,7 +133,7 @@ struct ForYouCard: View {
                                     Text(item.detail).font(.footnote).foregroundStyle(Theme.muted)
                                 }
                                 Spacer(minLength: 8)
-                                Text(item.action).font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                Text(item.action).font(.subheadline.bold()).foregroundStyle(Theme.accent)
                             }
                             .padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,7 +145,7 @@ struct ForYouCard: View {
                     }
                 }
                 .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
             }
         }
         .task { await checkNotifications() }

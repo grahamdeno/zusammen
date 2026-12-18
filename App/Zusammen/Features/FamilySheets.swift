@@ -21,10 +21,10 @@ struct FamilyButton: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(store.familyTitle)
                         .font(.display(30, relativeTo: .largeTitle))
-                        .foregroundStyle(Theme.pine)
+                        .foregroundStyle(Theme.accent)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "chevron.down").font(.headline).foregroundStyle(Theme.pine)
+                    Image(systemName: "chevron.down").font(.headline).foregroundStyle(Theme.accent)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -57,7 +57,7 @@ struct FamiliesSheet: View {
                             row(family)
                         }
                     }
-                    .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
 
                     if !empty.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
@@ -75,7 +75,7 @@ struct FamiliesSheet: View {
                             .disabled(working)
                         }
                         .padding(16)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                     }
 
                     Button("Start another family") { startingFamily = true }
@@ -85,7 +85,7 @@ struct FamiliesSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Your families")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -141,7 +141,7 @@ struct FamiliesSheet: View {
                     }
                     Spacer(minLength: 8)
                     if current {
-                        Text("Current").font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        Text("Current").font(.footnote.bold()).foregroundStyle(Theme.accent)
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -151,7 +151,7 @@ struct FamiliesSheet: View {
             .accessibilityHint(current ? String(localized: "This family is open now.") : String(localized: "Switches to this family."))
             if current {
                 NavigationLink(value: family.id) {
-                    Text("Manage").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    Text("Manage").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         .padding(.horizontal, 12).frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -246,8 +246,8 @@ struct FamilyScreen: View {
                         }
                         .pickerStyle(.segmented)
                         .onChange(of: cookbookStyle) { cookbook = nil }
-                        Toggle("Photos", isOn: $cookbookPhotos).tint(Theme.pineFill).onChange(of: cookbookPhotos) { cookbook = nil }
-                        Toggle("Stories", isOn: $cookbookStories).tint(Theme.pineFill).onChange(of: cookbookStories) { cookbook = nil }
+                        Toggle("Photos", isOn: $cookbookPhotos).tint(Theme.accentFill).onChange(of: cookbookPhotos) { cookbook = nil }
+                        Toggle("Stories", isOn: $cookbookStories).tint(Theme.accentFill).onChange(of: cookbookStories) { cookbook = nil }
                         cookbookButton
                     }
                 }
@@ -259,7 +259,7 @@ struct FamilyScreen: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(store.isOwner ? String(localized: "Delete this family") : String(localized: "Leave this family"))
-                                    .font(.headline).foregroundStyle(Theme.hearth)
+                                    .font(.headline).foregroundStyle(Theme.danger)
                                 Text(store.isOwner ? String(localized: "Removes it and everything in it for everyone")
                                      : String(localized: "Takes it off your iPhone; the family keeps its recipes"))
                                     .font(.footnote).foregroundStyle(Theme.muted)
@@ -277,7 +277,7 @@ struct FamilyScreen: View {
             }
             .padding(20)
         }
-        .background(Theme.cream)
+        .background(Theme.ground)
         .navigationTitle("Family")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { name = store.familyTitle }
@@ -310,7 +310,7 @@ struct FamilyScreen: View {
             content()
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -383,7 +383,7 @@ struct RemoveFamilyScreen: View {
                             }
                         }
                         .padding(16)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Type the family's name to confirm").font(.subheadline.bold())
@@ -420,7 +420,7 @@ struct RemoveFamilyScreen: View {
             }
             .padding(20)
         }
-        .background(Theme.cream)
+        .background(Theme.ground)
         .navigationTitle(store.isOwner ? String(localized: "Delete this family") : String(localized: "Leave this family"))
         .navigationBarTitleDisplayMode(.inline)
         .alert("Couldn't finish", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -449,94 +449,9 @@ struct DangerButtonStyle: ButtonStyle {
             .font(.headline)
             .foregroundStyle(active ? Color.white : Theme.muted)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(active ? Theme.hearthFill : Theme.field, in: RoundedRectangle(cornerRadius: 14))
+            .background(active ? Theme.dangerFill : Theme.field, in: RoundedRectangle(cornerRadius: 14))
             .contentShape(RoundedRectangle(cornerRadius: 14))
             .opacity(configuration.isPressed ? 0.85 : 1)
     }
 }
 
-/// First steps for a new family, until they're done or hidden.
-struct GettingStartedCard: View {
-    @EnvironmentObject private var store: CloudStore
-    let addRecipe: () -> Void
-    let invite: () -> Void
-    let ask: (Recipe) -> Void
-    @AppStorage("gettingStartedHiddenFamilies") private var hiddenFor = ""
-
-    private var addedRecipe: Bool { store.recipes.contains { $0.cookID == store.myID } }
-    private var invited: Bool { store.people.count > 1 || (store.stats[store.currentFamilyID]?.last ?? 1) > 1 }
-    private var asked: Bool { store.clips.contains { $0.authorID == store.myID } }
-    private var someoneElses: Recipe? {
-        store.recipes.filter { $0.cookID != store.myID }.sorted { $0.created > $1.created }.first
-    }
-    private var done: Int { [addedRecipe, invited, asked].filter { $0 }.count }
-    private var hidden: Bool { hiddenFor.split(separator: "\n").contains(Substring(store.currentFamilyID)) }
-
-    var shouldShow: Bool { done < 3 && !hidden }
-
-    /// The next thing to do, on one line, with its button.
-    private var next: (title: String, action: String?, run: () -> Void)? {
-        if !addedRecipe { return (String(localized: "Next: add your first recipe"), "Add", addRecipe) }
-        if !invited { return (String(localized: "Next: invite your family"), "Invite", invite) }
-        if !asked {
-            if let recipe = someoneElses { return (String(localized: "Next: ask the cook about a step"), "Ask", { ask(recipe) }) }
-            return (String(localized: "Next: ask about a step, once someone else adds a recipe"), nil, {})
-        }
-        return nil
-    }
-
-    var body: some View {
-        if shouldShow, let next {
-            HStack(spacing: 10) {
-                Text("\(done) of 3").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                Text(next.title).font(.subheadline).foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                if let action = next.action {
-                    Button(action: next.run) {
-                        Text(action).font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                Button {
-                    hiddenFor = (hiddenFor.split(separator: "\n").map(String.init) + [store.currentFamilyID]).joined(separator: "\n")
-                } label: {
-                    Image(systemName: "xmark").font(.footnote.bold()).foregroundStyle(Theme.muted)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Hide getting started")
-            }
-            .padding(.leading, 14).padding(.vertical, 2)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Getting started, \(done) of 3 done")
-        }
-    }
-
-    private func item(_ title: String, done: Bool, action: String?, note: String? = nil, run: @escaping () -> Void) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(done ? Theme.pine : Theme.line)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).strikethrough(done).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
-                if let note, !done { Text(note).font(.footnote).foregroundStyle(Theme.muted) }
-            }
-            Spacer()
-            if !done, let action {
-                Button(action: run) {
-                    Text(action).font(.subheadline.bold()).foregroundStyle(.white)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(Theme.pineFill, in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(done ? String(localized: "\(title), done") : title)
-    }
-}

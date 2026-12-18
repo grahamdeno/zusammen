@@ -260,7 +260,7 @@ struct RecorderView: View {
                     Text(timeText(camera.elapsed) + " of 1:30")
                         .font(.headline.monospacedDigit()).foregroundStyle(.white)
                         .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Theme.pineFill, in: Capsule())
+                        .background(Theme.accentFill, in: Capsule())
                 }
 
                 HStack {
@@ -317,7 +317,7 @@ struct RecorderView: View {
                 }
             }
             .padding(16)
-            .background(Theme.pineDeep)
+            .background(Theme.accentDeep)
         }
     }
 
@@ -338,10 +338,10 @@ struct RecordButton: View {
             ZStack {
                 Circle().stroke(.white.opacity(0.35), lineWidth: 6)
                 Circle().trim(from: 0, to: max(0.001, progress))
-                    .stroke(Theme.gold, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .stroke(Theme.ring, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                 RoundedRectangle(cornerRadius: isRecording ? 8 : 40)
-                    .fill(Color(UIColor(hex: 0xD93A2B)))
+                    .fill(Theme.record)
                     .frame(width: isRecording ? 32 : 66, height: isRecording ? 32 : 66)
                     .animation(.easeOut(duration: 0.2), value: isRecording)
             }

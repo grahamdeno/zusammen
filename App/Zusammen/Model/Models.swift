@@ -67,7 +67,7 @@ struct CookSession: Identifiable, Hashable, Codable {
 /// Food categories, worked out on the phone from a recipe's title (then its ingredients). No data is stored.
 enum FoodCategory: String, CaseIterable, Identifiable {
     case breakfast = "Breakfast", mains = "Mains", soups = "Soups", salads = "Salads", sides = "Sides",
-         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Favorites"
+         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Other"
     var id: String { rawValue }
 
     var keywords: [String] {

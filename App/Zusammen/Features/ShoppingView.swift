@@ -25,11 +25,11 @@ struct ShoppingView: View {
                                     }
                                     Spacer()
                                     Button { list.removeFromPlan(plan) } label: {
-                                        Text("Remove").font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44).contentShape(Rectangle())
+                                        Text("Remove").font(.subheadline).foregroundStyle(Theme.danger).frame(minHeight: 44).contentShape(Rectangle())
                                     }
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 6)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
@@ -42,7 +42,7 @@ struct ShoppingView: View {
                                 .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
                                 .onSubmit(addItem)
                             Button { addItem() } label: {
-                                Text("Add").font(.headline).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Theme.pineFill, in: Capsule()).contentShape(Rectangle())
+                                Text("Add").font(.headline).foregroundStyle(.white).padding(.horizontal, 16).frame(minHeight: 46).background(Theme.accentFill, in: Capsule()).contentShape(Rectangle())
                             }
                                 .disabled(newItem.trimmed.isEmpty)
                         }
@@ -60,7 +60,7 @@ struct ShoppingView: View {
                                             ForEach(rows) { item in row(item) }
                                         }
                                         .padding(.horizontal, 16)
-                                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                                     }
                                 }
                             }
@@ -72,7 +72,7 @@ struct ShoppingView: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .overlay(alignment: .bottom) {
                 if let lastChecked {
                     HStack {
@@ -97,7 +97,7 @@ struct ShoppingView: View {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: lastChecked?.id)
-            .navigationTitle("Plan and shop")
+            .navigationTitle("Shopping list")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -128,7 +128,7 @@ struct ShoppingView: View {
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Image(systemName: item.checked ? "checkmark.circle.fill" : "circle")
-                        .font(.title3).foregroundStyle(item.checked ? Theme.pine : Theme.muted.opacity(0.6))
+                        .font(.title3).foregroundStyle(item.checked ? Theme.accent : Theme.muted.opacity(0.6))
                         .contentTransition(.symbolEffect(.replace))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.text)
@@ -192,7 +192,7 @@ struct FixItemSheet: View {
                                 Text(choice).font(.subheadline.weight(choice == aisle ? .bold : .regular))
                                     .foregroundStyle(choice == aisle ? .white : Theme.ink)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(choice == aisle ? Theme.pineFill : Theme.paper, in: Capsule())
+                                    .background(choice == aisle ? Theme.accentFill : Theme.card, in: Capsule())
                                     .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
@@ -203,7 +203,7 @@ struct FixItemSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle(item.name.capitalized)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -217,24 +217,3 @@ struct FixItemSheet: View {
     }
 }
 
-/// Picks when you're cooking a recipe and adds its ingredients to the list.
-struct AddToPlanSheet: View {
-    let recipe: Recipe
-    let onDone: (String?) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("When are you cooking it?").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.pine)
-            Text("Its ingredients go on your shopping list, added to anything that's already there.").foregroundStyle(Theme.muted)
-            ForEach(["Tonight", "Tomorrow", "This weekend", "Next week", "Just shopping"], id: \.self) { when in
-                Button(when) { onDone(when) }.buttonStyle(SecondaryButtonStyle())
-            }
-            Button { onDone(nil) } label: {
-                Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
-            }
-        }
-        .padding(24)
-        .background(Theme.cream)
-        .presentationDetents([.large])
-    }
-}

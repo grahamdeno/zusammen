@@ -29,7 +29,6 @@ struct RecipeView: View {
     @State private var editingRecipe = false
     @State private var checked: Set<String> = []
     @State private var message: String?
-    @State private var planning = false
     @State private var handwriting: UIImage?
     @ObservedObject private var shopping = ShoppingList.shared
     @ObservedObject private var servings = Servings.shared
@@ -71,7 +70,7 @@ struct RecipeView: View {
                     }
                 }
                 .padding(.horizontal, 14)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
             }
         }
     }
@@ -79,8 +78,8 @@ struct RecipeView: View {
     private func versionRow(_ node: VersionNode, here: Bool) -> some View {
         HStack(spacing: 10) {
             Circle()
-                .strokeBorder(Theme.pine, lineWidth: 2)
-                .background(Circle().fill(node.depth == 0 ? Theme.pine : Color.clear))
+                .strokeBorder(Theme.accent, lineWidth: 2)
+                .background(Circle().fill(node.depth == 0 ? Theme.accent : Color.clear))
                 .frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 1) {
                 Text(node.depth == 0 ? "\(node.recipe.cookName)'s original" : "\(node.recipe.cookName)'s version")
@@ -147,18 +146,18 @@ struct RecipeView: View {
                 }
                 .padding(20)
                 .padding(.bottom, 100)
-                .background(Theme.cream, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
+                .background(Theme.ground, in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
                 .padding(.top, -34)
             }
         }
         .ignoresSafeArea(edges: .top)
-        .background(Theme.cream)
+        .background(Theme.ground)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             if isMine {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { editingRecipe = true } label: {
-                        Text("Edit").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text("Edit").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                             .padding(.horizontal, 14).frame(minHeight: 36).toolbarPill()
                     }
                 }
@@ -185,7 +184,7 @@ struct RecipeView: View {
                         Button("Block \(live.cookName)", role: .destructive) { confirmBlock = true }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                    Image(systemName: "ellipsis").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         .frame(minWidth: 36, minHeight: 36).toolbarPill()
                         .accessibilityLabel("More")
                 }
@@ -213,18 +212,9 @@ struct RecipeView: View {
                 if let text { show(text) }
             }
         }
-        .sheet(isPresented: $planning) {
-            AddToPlanSheet(recipe: live) { when in
-                planning = false
-                if let when {
-                    shopping.add(live, when: when)
-                    message = String(localized: "Added to your shopping list for \(when.lowercased()).")
-                }
-            }
-        }
         .sheet(isPresented: $showCard) { cardSheet }
         .confirmationDialog("Block \(live.cookName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
-            Button("Block", role: .destructive) { Task { await store.block(live.cookID); dismiss() } }
+            Button("Block", role: .destructive) { Task { await store.block(live.cookID, name: live.cookName); dismiss() } }
         } message: {
             Text("You won't see their recipes, videos or notes on this iPhone. They aren't told. You can unblock them in Settings.")
         }
@@ -290,7 +280,7 @@ struct RecipeView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
@@ -313,7 +303,7 @@ struct RecipeView: View {
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                .font(.title3).foregroundStyle(done ? Theme.pine : Theme.line)
+                                .font(.title3).foregroundStyle(done ? Theme.accent : Theme.line)
                             Text(item).font(.body).foregroundStyle(done ? Theme.muted : Theme.ink)
                                 .strikethrough(done, color: Theme.muted)
                                 .multilineTextAlignment(.leading)
@@ -330,7 +320,7 @@ struct RecipeView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -350,7 +340,7 @@ struct RecipeView: View {
     @ViewBuilder private var adaptedFromLink: some View {
         if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
             NavigationLink(value: original) {
-                Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.accent)
             }
         }
     }
@@ -358,7 +348,7 @@ struct RecipeView: View {
     @ViewBuilder private var noteCard: some View {
         if !nextTimeNote.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+                Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.accent)
                 Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
                 HStack {
                     Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
@@ -368,7 +358,7 @@ struct RecipeView: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
             .accessibilityElement(children: .combine)
         }
     }
@@ -395,7 +385,7 @@ struct RecipeView: View {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let next = running.first { $0.end > context.date }
                             HStack(spacing: 10) {
-                                Image(systemName: "timer").foregroundStyle(Theme.pine).accessibilityHidden(true)
+                                Image(systemName: "timer").foregroundStyle(Theme.accent).accessibilityHidden(true)
                                 Group {
                                     if let next {
                                         let left = CookAlongView.clock(Int(next.end.timeIntervalSince(context.date).rounded(.up)))
@@ -406,7 +396,7 @@ struct RecipeView: View {
                                 }
                                 .font(.subheadline).foregroundStyle(Theme.ink).monospacedDigit()
                                 Spacer(minLength: 4)
-                                Text("See").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                Text("See").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                             }
                             .padding(.horizontal, 18).frame(minHeight: 52)
                             .floatingGlass(in: Capsule())
@@ -426,7 +416,7 @@ struct RecipeView: View {
                         let count = live.ingredients.count
                         show(count == 1 ? "1 item added to your list" : "\(count) items added to your list") { shopping.undoLastAdd() }
                     } label: {
-                        Text("Add to list").font(.headline).foregroundStyle(Theme.pine)
+                        Text("Add to list").font(.headline).foregroundStyle(Theme.accent)
                             .lineLimit(1).fixedSize()
                             .padding(.horizontal, 16)
                             .frame(minHeight: 54).contentShape(Capsule())
@@ -495,7 +485,7 @@ struct StepCard: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(step.position)")
                 .font(.heading(22, relativeTo: .title2))
-                .foregroundStyle(Theme.pine)
+                .foregroundStyle(Theme.accent)
                 .frame(minWidth: 22, alignment: .leading)
                 .accessibilityLabel("Step \(step.position).")
             VStack(alignment: .leading, spacing: 0) {
@@ -503,30 +493,30 @@ struct StepCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let minutes = Rules.minutes(in: step.text) {
                     Text(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min")
-                        .font(.footnote.bold()).foregroundStyle(Theme.pine)
+                        .font(.footnote.bold()).foregroundStyle(Theme.accent)
                         .padding(.top, 6)
                 }
                 Divider().overlay(Theme.line).padding(.vertical, 10)
                 HStack(spacing: 8) {
                     if clips.isEmpty {
-                        Text(recipe.cookID == store.myID ? "Show how you do this" : "Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text(recipe.cookID == store.myID ? "Show how you do this" : "Ask about this step").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                     } else {
                         FacePile(names: clips.map(\.authorName), size: 24)
-                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         if new > 0 { Tag(text: String(localized: "\(new) new")) }
-                        if waiting { Tag(text: String(localized: "Waiting for \(recipe.cookName)"), color: Theme.pineFill) }
+                        if waiting { Tag(text: String(localized: "Waiting for \(recipe.cookName)"), color: Theme.accentFill) }
                         if !Rules.thanks(store.clips, stepID: step.id).isEmpty, !waiting {
                             Text("Thanked").font(.caption.bold()).foregroundStyle(Theme.muted)
                         }
                         Spacer(minLength: 0)
-                        Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        Text(recipe.cookID == store.myID ? (waiting ? "Answer" : "Add") : "Ask").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                     }
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(16)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens this step's videos")
@@ -544,7 +534,7 @@ struct CopyToFamilySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Copy to another family").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.pine)
+            Text("Copy to another family").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.accent)
             Text("Copies \(recipe.title) and its steps. Videos stay here. Everyone in the family you pick will see it.")
                 .foregroundStyle(Theme.muted)
             ForEach(store.families.filter { $0.id != store.currentFamilyID }) { family in
@@ -564,13 +554,13 @@ struct CopyToFamilySheet: View {
                 .disabled(working)
             }
             if working { ProgressView().frame(maxWidth: .infinity) }
-            if let error { Text(error).foregroundStyle(Theme.hearth) }
+            if let error { Text(error).foregroundStyle(Theme.danger) }
             Button { onDone(nil) } label: {
                 Text("Cancel").frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
             }
         }
         .padding(24)
-        .background(Theme.cream)
+        .background(Theme.ground)
     }
 }
 
@@ -591,7 +581,7 @@ struct NextTimeNoteSheet: View {
                 Spacer()
             }
             .padding(20)
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Your note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

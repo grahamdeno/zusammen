@@ -161,7 +161,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func shopping() {
-        tap(buttonContaining: "Plan and shop")
+        tap(buttonContaining: "Shopping list")
         snap("shopping")
         tap(button: "Done")
         open(recipe: "Tex-Mex Quesadilla")

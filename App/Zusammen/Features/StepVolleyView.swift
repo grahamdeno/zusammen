@@ -82,6 +82,7 @@ struct StepVolleyView: View {
     @State private var index = 0
     @State private var started = false
     @State private var recording = false
+    @State private var primer = false
     @State private var writing = false
     @State private var editing: Clip?
     @State private var confirmDelete: Clip?
@@ -143,7 +144,22 @@ struct StepVolleyView: View {
             }
         }
         .statusBarHidden()
+        // Swipe down anywhere to close, like a photo; ✕ does the same.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { drag in
+                if drag.translation.height > 120, abs(drag.translation.width) < 100 { dismiss() }
+            }
+        )
         .onAppear(perform: start)
+        .sheet(isPresented: $primer) {
+            RecordPrimer(cookName: recipe.cookName, iAmCook: iAmCook, position: step.position, audience: store.familyTitle) {
+                primer = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { recording = true }
+            } writeInstead: {
+                primer = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { writing = true }
+            }
+        }
         .onDisappear { playback.stop() }
         .onChange(of: clips.count) { old, new in
             if new > old, started { show(new - 1) }
@@ -176,7 +192,7 @@ struct StepVolleyView: View {
         }
         .confirmationDialog("Block \(confirmBlock?.authorName ?? "")?", isPresented: Binding(get: { confirmBlock != nil }, set: { if !$0 { confirmBlock = nil } }), titleVisibility: .visible) {
             Button("Block", role: .destructive) {
-                if let clip = confirmBlock { Task { await store.block(clip.authorID) } }
+                if let clip = confirmBlock { Task { await store.block(clip.authorID, name: clip.authorName) } }
             }
         } message: {
             Text("You won't see their videos, notes or recipes on this iPhone. They aren't told. You can unblock them in Settings.")
@@ -214,10 +230,10 @@ struct StepVolleyView: View {
                     .accessibilityHidden(true)
                 }
             } else {
-                LinearGradient(colors: [Theme.pineFill, Theme.pineDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                LinearGradient(colors: [Theme.accentFill, Theme.accentDeep], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
                 Text("“\(clip.caption)”")
                     .font(.display(30, relativeTo: .title))
-                    .foregroundStyle(Theme.creamFixed)
+                    .foregroundStyle(Theme.onAccent)
                     .multilineTextAlignment(.center)
                     .padding(36)
             }
@@ -245,7 +261,7 @@ struct StepVolleyView: View {
 
     private var emptyState: some View {
         VStack(spacing: 14) {
-            Avatar(name: recipe.cookName, userID: recipe.cookID, size: 84, ring: Theme.gold)
+            Avatar(name: recipe.cookName, userID: recipe.cookID, size: 84, ring: Theme.ring)
             Text(iAmCook ? String(localized: "Show the family how you do this") : String(localized: "Ask \(recipe.cookName) about this step"))
                 .font(.display(26, relativeTo: .title)).multilineTextAlignment(.center)
             Text(iAmCook ? String(localized: "Record yourself doing it. It stays on this step for everyone.") : String(localized: "Record a short question. \(recipe.cookName) answers when it suits them, and the answer stays on this step."))
@@ -303,7 +319,7 @@ struct StepVolleyView: View {
         VStack(spacing: 12) {
             if let clip = current {
                 HStack(spacing: 6) {
-                    if clip.pinned { Tag(text: String(localized: "Watch this first"), color: Theme.pineFill) }
+                    if clip.pinned { Tag(text: String(localized: "Watch this first"), color: Theme.accentFill) }
                     if clip.hidden { Tag(text: String(localized: "Hidden from the family"), color: Color(white: 0.3)) }
                     Spacer(minLength: 0)
                 }
@@ -318,7 +334,7 @@ struct StepVolleyView: View {
                 } label: {
                     Text("Couldn't send your video. Try again").font(.subheadline.bold()).foregroundStyle(.white)
                         .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(Theme.hearthFill, in: Capsule())
+                        .background(Theme.dangerFill, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -331,7 +347,7 @@ struct StepVolleyView: View {
             // Row 1: who and when, then the play controls together in one glass group.
             if let clip = current {
                 HStack(alignment: .center, spacing: 10) {
-                    Avatar(name: clip.authorName, userID: clip.authorID, size: 36, ring: clip.authorID == recipe.cookID ? Theme.gold : nil)
+                    Avatar(name: clip.authorName, userID: clip.authorID, size: 36, ring: clip.authorID == recipe.cookID ? Theme.ring : nil)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(who(clip)).font(.subheadline.bold()).lineLimit(1)
                         Text("\(index + 1) of \(clips.count) · " + clip.created.formatted(.relative(presentation: .named)))
@@ -420,22 +436,22 @@ struct StepVolleyView: View {
             }
             Button {
                 playback.pause()
-                recording = true
+                beginRecording()
             } label: {
                 HStack(spacing: 10) {
                     if sending {
                         ProgressView().tint(.white)
                     } else {
-                        Circle().fill(Color(UIColor(hex: 0xD93A2B))).frame(width: 14, height: 14)
+                        Circle().fill(Theme.record).frame(width: 14, height: 14)
                             .overlay(Circle().stroke(.white, lineWidth: 2))
                             .accessibilityHidden(true)
                     }
-                    Text(sending ? "Sending…" : replyTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(sending ? (store.uploadProgress.map { String(localized: "Sending… \(Int($0 * 100))%") } ?? String(localized: "Sending…")) : replyTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 54)
                 .contentShape(Capsule())
-                .glassCapsule(tint: Theme.pineFill, pressed: false)
+                .glassCapsule(tint: Theme.accentFill, pressed: false)
             }
             .buttonStyle(.plain)
             .disabled(!canPost || sending)
@@ -481,6 +497,15 @@ struct StepVolleyView: View {
         let pinned = clips.firstIndex { $0.pinned }
         show(firstNew ?? pinned ?? 0)
         started = true
+        // A step with nothing on it yet: go straight to the camera.
+        if clips.isEmpty, canPost {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { beginRecording() }
+        }
+    }
+
+    /// The camera, after one plain screen the first time (before Apple's camera and microphone prompts).
+    private func beginRecording() {
+        if RecordPrimer.isNeeded { primer = true } else { recording = true }
     }
 
     private func show(_ newIndex: Int) {
@@ -545,8 +570,8 @@ struct DirectionsSuggestionSheet: View {
                         .foregroundStyle(Theme.muted)
                     Text("Now").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
                     Text(current).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
-                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                    Text("Suggested (you can edit it)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.accent)
                     TextField("Suggested wording", text: $suggested, axis: .vertical)
                         .lineLimit(3...10)
                         .padding(14)
@@ -555,7 +580,7 @@ struct DirectionsSuggestionSheet: View {
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Clearer directions?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -592,7 +617,7 @@ struct NoteSheet: View {
                 Spacer()
             }
             .padding(20)
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -629,10 +654,10 @@ struct QuestionsView: View {
                                 Spacer()
                                 Text("Answer").font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 36)
-                                    .background(Theme.pineFill, in: Capsule())
+                                    .background(Theme.accentFill, in: Capsule())
                             }
                             .padding(14)
-                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
                     }
@@ -640,12 +665,48 @@ struct QuestionsView: View {
             }
             .padding(20)
         }
-        .background(Theme.cream)
+        .background(Theme.ground)
         .navigationTitle("Questions for you")
         .fullScreenCover(item: $open) { step in
             if let recipe = store.recipes.first(where: { $0.id == step.recipeID }) {
                 StepVolleyView(recipe: recipe, step: step).environmentObject(store)
             }
         }
+    }
+}
+
+/// One plain screen before the first video, so Apple's camera and microphone prompts make sense.
+struct RecordPrimer: View {
+    let cookName: String
+    let iAmCook: Bool
+    let position: Int
+    let audience: String
+    let onContinue: () -> Void
+    let writeInstead: () -> Void
+
+    /// Shown only until the camera and microphone have been asked about once.
+    static var isNeeded: Bool {
+        AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
+            || AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Image(systemName: "video.fill").font(.title).foregroundStyle(Theme.accent)
+                .frame(width: 72, height: 72).background(Theme.wash, in: Circle())
+                .accessibilityHidden(true)
+            Text(iAmCook ? String(localized: "Show how with a short video") : String(localized: "Ask \(cookName) with a short video"))
+                .font(.display(28, relativeTo: .title)).foregroundStyle(Theme.ink)
+            Text("Next, your iPhone asks to use the camera and microphone. Your video goes only to the people in \(audience), and stays on step \(position) for them.")
+                .foregroundStyle(Theme.muted)
+            Label("Camera and microphone for the video", systemImage: "camera").foregroundStyle(Theme.ink)
+            Label("Speech, to write captions on this iPhone", systemImage: "captions.bubble").foregroundStyle(Theme.ink)
+            Spacer()
+            Button("Continue", action: onContinue).buttonStyle(PrimaryButtonStyle())
+            Button("Write instead", action: writeInstead).buttonStyle(TextButtonStyle()).frame(maxWidth: .infinity)
+        }
+        .padding(24)
+        .background(Theme.ground)
+        .presentationDetents([.large])
     }
 }

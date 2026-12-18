@@ -52,6 +52,8 @@ final class CloudStore: ObservableObject {
         let id: String
         let name: String
         var isFounder = false
+        /// When they joined (their Member record was made), for "Heidi joined".
+        var joined: Date? = nil
     }
     /// Recipe and people counts for each family, from the last time it was open, so the switcher can show them.
     @Published private(set) var stats: [String: [Int]] =
@@ -294,7 +296,7 @@ final class CloudStore: ObservableObject {
                 let photo = keepAsset(record["photo"] as? CKAsset, name: id + "-" + (record.modificationDate?.timeIntervalSince1970.description ?? "") + ".jpg")
                 MemberPhotos.shared.set(userID: userID, name: record["name"] as? String ?? "", photo: photo)
                 if let name = record["name"] as? String, !name.trimmed.isEmpty, !BlockList.shared.ids.contains(userID) {
-                    newPeople.append(Person(id: userID, name: name))
+                    newPeople.append(Person(id: userID, name: name, joined: record.creationDate))
                 }
             case "Recipe":
                 newRecipes.append(Recipe(
@@ -376,7 +378,7 @@ final class CloudStore: ObservableObject {
             newPeople.append(Person(id: myID, name: displayName))
             Task { _ = try? await database.modifyRecords(saving: [member], deleting: [], savePolicy: .changedKeys) }
         }
-        people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID) }
+        people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID, joined: $0.joined) }
             .sorted { ($0.isFounder ? 0 : 1, $0.name) < ($1.isFounder ? 0 : 1, $1.name) }
         stats[currentFamilyID] = [recipes.count, max(accepted, people.count)]
         UserDefaults.standard.set(stats, forKey: "familyStats")
@@ -445,16 +447,39 @@ final class CloudStore: ObservableObject {
         }
     }
 
+    /// The family being joined, while the invite is accepted, for "Joining The Hale Family…".
+    @Published var joining: String?
+    /// Set after joining, so home can welcome the person and ask their name.
+    @Published var justJoined = false
+    /// An invite that failed while another family is open: shown on home rather than replacing the app.
+    @Published var joinProblem: String?
+
     func accept(_ metadata: CKShare.Metadata) async {
         let before = Set(families.map(\.id))
+        joining = metadata.share[CKShare.SystemFieldKey.title] as? String ?? String(localized: "your family")
+        defer { joining = nil }
         do {
             _ = try await container.accept(metadata)
         } catch {
-            phase = .failed(String(localized: "That invite couldn't be opened. ") + Self.friendly(error))
+            let message = String(localized: "That invite couldn't be opened. ") + Self.friendly(error)
+            if before.isEmpty { phase = .failed(message) } else { joinProblem = message }
             return
         }
         await load()
-        if let joined = families.first(where: { !before.contains($0.id) }) { await switchTo(joined) }
+        if let joined = families.first(where: { !before.contains($0.id) }) {
+            await switchTo(joined)
+            justJoined = true
+        }
+    }
+
+    /// An invite link pasted on the welcome screen: looks it up, then joins as if it had been tapped.
+    func accept(link: URL) async {
+        do {
+            let metadata = try await container.shareMetadata(for: link)
+            await accept(metadata)
+        } catch {
+            joinProblem = String(localized: "That doesn't look like a Zusammen invite. Ask for the link again.")
+        }
     }
 
     // MARK: Writing
@@ -495,6 +520,34 @@ final class CloudStore: ObservableObject {
         return recipeID.recordName
     }
 
+    /// How far a video upload has got (0 to 1), for "Sending… 40%". Nil when nothing is uploading.
+    @Published var uploadProgress: Double?
+
+    /// Saves one record with a video, reporting progress as it uploads.
+    private func saveShowingProgress(_ record: CKRecord, in db: CKDatabase) async throws {
+        uploadProgress = 0
+        defer { uploadProgress = nil }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
+            operation.qualityOfService = .userInitiated
+            operation.perRecordProgressBlock = { _, progress in
+                Task { @MainActor in self.uploadProgress = progress }
+            }
+            var recordError: Error?
+            operation.perRecordSaveBlock = { _, result in
+                if case .failure(let error) = result { recordError = error }
+            }
+            operation.modifyRecordsResultBlock = { result in
+                switch result {
+                case .success:
+                    if let recordError { done.resume(throwing: recordError) } else { done.resume() }
+                case .failure(let error): done.resume(throwing: error)
+                }
+            }
+            db.add(operation)
+        }
+    }
+
     /// A one-line thank-you on a step: a Clip with a "thanks-" record name and no video, so it needs no new iCloud fields.
     func sayThanks(recipeID: String, stepID: String) async throws {
         try await addClip(recipeID: recipeID, stepID: stepID, video: nil, caption: "", prefix: "thanks-")
@@ -511,8 +564,10 @@ final class CloudStore: ObservableObject {
         clip["caption"] = caption as CKRecordValue
         if let video {
             clip["video"] = CKAsset(fileURL: video)
+            try await saveShowingProgress(clip, in: db)
+        } else {
+            try Self.check(try await db.modifyRecords(saving: [clip], deleting: []).saveResults)
         }
-        try Self.check(try await db.modifyRecords(saving: [clip], deleting: []).saveResults)
         try await refresh()
         return clip.recordID.recordName
     }
@@ -898,8 +953,8 @@ final class CloudStore: ObservableObject {
 
     // MARK: Safety
 
-    func block(_ userID: String) async {
-        BlockList.shared.add(userID)
+    func block(_ userID: String, name: String) async {
+        BlockList.shared.add(userID, name: name)
         try? await refresh()
     }
 

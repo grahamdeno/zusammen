@@ -257,6 +257,38 @@
         }
       }
     },
+    "%@ joined": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist beigetreten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se unió"
+          }
+        }
+      }
+    },
+    "%@ joined %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ist %2$@ beigetreten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ se unió a %2$@"
+          }
+        }
+      }
+    },
     "%@ made it": {
       "localizations": {
         "de": {
@@ -737,6 +769,38 @@
         }
       }
     },
+    "%lld recipes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Rezepte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld recetas"
+          }
+        }
+      }
+    },
+    "%lld recipes from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld Rezepte von %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld recetas de %2$@"
+          }
+        }
+      }
+    },
     "%lld timers · next in %@": {
       "localizations": {
         "de": {
@@ -909,6 +973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un PDF con las recetas de esta familia, hecho en tu iPhone, listo para imprimir o guardar. Tú eliges dónde va."
+          }
+        }
+      }
+    },
+    "A link is copied": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Link ist kopiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay un enlace copiado"
           }
         }
       }
@@ -1505,6 +1585,22 @@
         }
       }
     },
+    "Ask %@ with a short video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frag %@ mit einem kurzen Video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta a %@ con un video corto"
+          }
+        }
+      }
+    },
     "Ask about this step": {
       "localizations": {
         "de": {
@@ -1585,6 +1681,22 @@
         }
       }
     },
+    "Blocked on this iPhone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem iPhone blockiert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloqueados en este iPhone"
+          }
+        }
+      }
+    },
     "Brightened and framed on this iPhone. Turn off to use the original.": {
       "localizations": {
         "de": {
@@ -1597,6 +1709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Iluminada y encuadrada en este iPhone. Desactívalo para usar la original."
+          }
+        }
+      }
+    },
+    "Camera and microphone for the video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera und Mikrofon für das Video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámara y micrófono para el video"
           }
         }
       }
@@ -1841,6 +1969,22 @@
         }
       }
     },
+    "Continue": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
     "Continue at step %lld": {
       "localizations": {
         "de": {
@@ -1981,6 +2125,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo terminar"
+          }
+        }
+      }
+    },
+    "Couldn't join": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beitritt nicht möglich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo unir"
           }
         }
       }
@@ -2913,6 +3073,22 @@
         }
       }
     },
+    "Hard to read. Check this line": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schwer lesbar. Prüf diese Zeile"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Difícil de leer. Revisa esta línea"
+          }
+        }
+      }
+    },
     "Have it": {
       "localizations": {
         "de": {
@@ -3069,6 +3245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tengo una invitación"
+          }
+        }
+      }
+    },
+    "If it's your family's invite, paste it to join.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn es die Einladung deiner Familie ist, füg sie ein, um beizutreten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si es la invitación de tu familia, pégala para unirte."
           }
         }
       }
@@ -3309,6 +3501,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sus ingredientes van a tu lista de compras, sumados a lo que ya haya."
+          }
+        }
+      }
+    },
+    "Joining %@…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du trittst %@ bei …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uniéndote a %@…"
           }
         }
       }
@@ -3761,6 +3969,22 @@
         }
       }
     },
+    "New since you were here": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu seit deinem letzten Besuch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo desde tu última visita"
+          }
+        }
+      }
+    },
     "Next": {
       "localizations": {
         "de": {
@@ -3789,6 +4013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Siguiente paso"
+          }
+        }
+      }
+    },
+    "Next, your iPhone asks to use the camera and microphone. Your video goes only to the people in %@, and stays on step %lld for them.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gleich fragt dein iPhone nach Kamera und Mikrofon. Dein Video geht nur an die Personen in %1$@ und bleibt für sie bei Schritt %2$lld."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora tu iPhone pedirá usar la cámara y el micrófono. Tu video solo llega a las personas de %1$@ y queda en el paso %2$lld para ellas."
           }
         }
       }
@@ -4305,6 +4545,22 @@
         }
       }
     },
+    "Opening Zusammen…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammen wird geöffnet …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo Zusammen…"
+          }
+        }
+      }
+    },
     "Opening your family…": {
       "localizations": {
         "de": {
@@ -4397,6 +4653,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pegar un enlace"
+          }
+        }
+      }
+    },
+    "Paste invite link": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladungslink einfügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar enlace de invitación"
           }
         }
       }
@@ -5265,6 +5537,22 @@
         }
       }
     },
+    "Sending… %lld%%": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gesendet … %lld %%"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando… %lld %%"
+          }
+        }
+      }
+    },
     "Sent. %@ will see it on the recipe and can answer with a video.": {
       "localizations": {
         "de": {
@@ -5441,6 +5729,22 @@
         }
       }
     },
+    "Shopping list, %lld items to get": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einkaufsliste, %lld Dinge zu besorgen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de compras, %lld cosas por comprar"
+          }
+        }
+      }
+    },
     "Show %@ how it turned out": {
       "localizations": {
         "de": {
@@ -5485,6 +5789,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar cómo"
+          }
+        }
+      }
+    },
+    "Show how with a short video": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeig es mit einem kurzen Video"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra cómo con un video corto"
           }
         }
       }
@@ -5585,6 +5905,22 @@
         }
       }
     },
+    "Shown on what you share.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steht bei allem, was du teilst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece en lo que compartes."
+          }
+        }
+      }
+    },
     "Sign in to iCloud": {
       "localizations": {
         "de": {
@@ -5677,6 +6013,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algo salió mal"
+          }
+        }
+      }
+    },
+    "Speech, to write captions on this iPhone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprache, um auf diesem iPhone Untertitel zu schreiben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz, para escribir subtítulos en este iPhone"
           }
         }
       }
@@ -6449,6 +6801,22 @@
         }
       }
     },
+    "That doesn't look like a Zusammen invite. Ask for the link again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das sieht nicht nach einer Zusammen-Einladung aus. Bitte noch einmal um den Link."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no parece una invitación de Zusammen. Pide el enlace otra vez."
+          }
+        }
+      }
+    },
     "That invite couldn't be opened. ": {
       "localizations": {
         "de": {
@@ -6509,6 +6877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "La tarjeta se queda con la receta. Se lee en este iPhone. Las líneas de la tarjeta van a Ingredientes o Pasos; las marcadas con [check] eran difíciles de leer, así que revísalas."
+          }
+        }
+      }
+    },
+    "The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines that were hard to read are highlighted.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Karte bleibt beim Rezept. Gelesen wird sie auf diesem iPhone. Die Zeilen kommen zu Zutaten oder Schritten; schwer lesbare Zeilen sind hervorgehoben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La tarjeta se queda con la receta. Se lee en este iPhone. Las líneas de la tarjeta van a Ingredientes o Pasos; las que eran difíciles de leer aparecen resaltadas."
           }
         }
       }
@@ -6701,6 +7085,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los detalles técnicos del último error, para pegarlos en un mensaje para nosotros."
+          }
+        }
+      }
+    },
+    "They aren't told. Unblocking shows their recipes, videos and notes again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie erfahren es nicht. Nach dem Freigeben siehst du ihre Rezepte, Videos und Notizen wieder."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se les avisa. Al desbloquear, vuelves a ver sus recetas, videos y notas."
+          }
+        }
+      }
+    },
+    "They can see the family's recipes and videos now.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Person sieht jetzt die Rezepte und Videos der Familie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya puede ver las recetas y videos de la familia."
           }
         }
       }
@@ -7105,6 +7521,22 @@
         }
       }
     },
+    "Unblock": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freigeben"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desbloquear"
+          }
+        }
+      }
+    },
     "Unblock all": {
       "localizations": {
         "de": {
@@ -7505,6 +7937,22 @@
         }
       }
     },
+    "You're in": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya estás dentro"
+          }
+        }
+      }
+    },
     "You're not signed in to iCloud.": {
       "localizations": {
         "de": {
@@ -7885,6 +8333,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "la receta %@"
+          }
+        }
+      }
+    },
+    "your family": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deine Familie"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tu familia"
           }
         }
       }
