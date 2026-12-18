@@ -86,7 +86,7 @@ struct FinishedView: View {
                             .disabled(madeMine)
                             .buttonStyle(TextButtonStyle())
                         }
-                        Button(planned ? "On your shopping list" : "Plan it again") {
+                        Button(planned ? "On your shopping list" : "Add to list again") {
                             shopping.add(recipe, when: "Soon")
                             planned = true
                         }
@@ -199,15 +199,18 @@ struct FinishedView: View {
             Button("Try sending again") { Task { await send(video: pendingVideo.video, caption: pendingVideo.caption) } }
                 .buttonStyle(PrimaryButtonStyle())
         } else if taken != nil {
-            Text("Your photo goes on the recipe for everyone in \(store.familyTitle).")
-                .font(.subheadline).foregroundStyle(Theme.muted)
-            Button(iAmCook ? "Share with the family" : "Send to \(recipe.cookName)") {
+            Button("Share with the family") {
                 Task { await send(photo: taken) }
             }
             .buttonStyle(PrimaryButtonStyle())
+            Text(iAmCook ? "On your recipe for everyone in \(store.familyTitle)."
+                 : "On the recipe for everyone in \(store.familyTitle). \(recipe.cookName) will be told.")
+                .font(.subheadline).foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
             HStack(spacing: 18) {
                 Button("Retake") { takingPhoto = true }.buttonStyle(TextButtonStyle())
-                Button("Record a video instead") { taken = nil; recording = true }.buttonStyle(TextButtonStyle())
+                Button("Video instead") { taken = nil; recording = true }.buttonStyle(TextButtonStyle())
             }
         } else {
             Text(iAmCook ? "Show the family how it turned out." : "\(recipe.cookName) would love to see how it turned out.")

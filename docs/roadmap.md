@@ -171,7 +171,14 @@ Non-visual part, built first:
 - Cook along: place saved on every change (survives closing the app), no stop question, "Continue at step N" or
   "Start over" on the recipe, back from the finish screen, stranded lock-screen panels cleared at launch.
 - Shopping: amounts follow Half or Double; aisles match whole words.
-Visual part (home For you, three ways to add, recipe toolbar, player, finish, rebuilt icon) waits on the mockups.
+Visual part (Graham approved the Review 2 mockups the same day): one "For you" list on home (answers to your
+questions, questions for you, family who made your recipes, someone cooking, the next first step, turning on
+notifications); the family name with your photo as the header; Add opens three ways in (scan, a copied link, type or
+continue a draft); title tiles for recipes without photos; on a recipe, Edit edits and ••• holds the rest, your note
+can be edited, Add to list (with Undo) sits beside Cook this or Continue; Make my version opens the editor and saves
+nothing until Add; new recipes open after adding; the player has two rows and one reply button; the finish screen
+says "Share with the family"; the app icon is the three bowls rebuilt on deep plum with one line of heat and a warm
+glow, the in-app mark matches, and the icon picker is gone.
 
 ## Release scope
 

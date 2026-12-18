@@ -6,6 +6,11 @@ struct RecipeEditor: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     let editing: Recipe?
+    /// Which of the three ways in was chosen from Add: scan a card, a link, or typing.
+    enum Start { case type, scan, link }
+    var start: Start = .type
+    /// "Make my version": starts filled in with someone else's recipe; saved as yours, linked to theirs.
+    var adapting: Recipe? = nil
 
     @State private var title = ""
     @State private var story = ""
@@ -50,6 +55,14 @@ struct RecipeEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if editing == nil {
+                        if reading {
+                            HStack(spacing: 12) {
+                                ProgressView()
+                                Text("Reading your card…").font(.headline).foregroundStyle(Theme.ink)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 16))
+                        }
                         Text("For everyone in \(store.familyTitle).")
                             .font(.subheadline).foregroundStyle(Theme.muted)
                         if restoredDraft {
@@ -65,11 +78,7 @@ struct RecipeEditor: View {
                             .padding(.horizontal, 14)
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
                         }
-                        if CardScanner.isAvailable {
-                            Button("Scan a recipe card") { scanning = true }
-                                .buttonStyle(SecondaryButtonStyle())
-                        }
-                        importCard
+                        if start == .link || !link.isEmpty { importCard }
                     }
 
                     section("Recipe") {
@@ -168,7 +177,7 @@ struct RecipeEditor: View {
                 .padding(20)
             }
             .background(Theme.cream)
-            .navigationTitle(editing == nil ? "Add a recipe" : "Edit recipe")
+            .navigationTitle(adapting.map { "Your version of \($0.title)" } ?? (editing == nil ? "Add a recipe" : "Edit recipe"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -193,7 +202,7 @@ struct RecipeEditor: View {
             .interactiveDismissDisabled(changed)
             // A new recipe is kept as a draft on every change, so closing the app or a phone call loses nothing.
             .onChange(of: [title, story, ingredients, stepsText]) { _, fields in
-                guard editing == nil, loaded else { return }
+                guard editing == nil, adapting == nil, loaded else { return }
                 if fields.allSatisfy({ $0.trimmed.isEmpty }) { Self.clearDraft() }
                 else { UserDefaults.standard.set(fields, forKey: Self.draftKey) }
             }
@@ -294,6 +303,25 @@ struct RecipeEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        if let source = adapting {
+            title = source.title
+            story = ""
+            ingredients = source.ingredients.joined(separator: "\n")
+            stepsText = Rules.steps(store.steps, recipeID: source.id).map(\.text).joined(separator: "\n")
+            original = [title, story, ingredients, stepsText].joined(separator: "\u{1}")
+            return
+        }
+        if editing == nil {
+            switch start {
+            case .scan: if CardScanner.isAvailable { scanning = true }
+            case .link:
+                if let url = UIPasteboard.general.url {
+                    link = url.absoluteString
+                    Task { await importFromWeb() }
+                }
+            case .type: break
+            }
+        }
         guard let recipe = editing else {
             original = ["", "", "", ""].joined(separator: "\u{1}")
             if let draft = UserDefaults.standard.stringArray(forKey: Self.draftKey), draft.count == 4 {
@@ -370,7 +398,7 @@ struct RecipeEditor: View {
             } else {
                 recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
                                                      ingredients: cleanIngredients, steps: cleanSteps,
-                                                     card: card, sourceURL: sourceURL)
+                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "")
                 createdID = recipeID
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {
@@ -388,7 +416,9 @@ struct RecipeEditor: View {
                 }
             }
             if editing == nil {
-                Self.clearDraft()
+                if adapting == nil { Self.clearDraft() }
+                // Land on the new recipe.
+                if let recipeID { NotificationCenter.default.post(name: .zusammenOpenRecipe, object: recipeID) }
                 // Asked when it's clearly useful: so you hear when someone asks about your recipe.
                 Notifications.ask()
             }

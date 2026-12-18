@@ -18,6 +18,10 @@ struct RecipeView: View {
     @State private var nextTimeNote = ""
     @State private var confirmBlock = false
     @State private var savedPlace: CookPlace.Place?
+    @State private var toast: String?
+    @State private var toastUndo: (() -> Void)?
+    @State private var noteEditing = false
+    @State private var adapting = false
     @State private var showCard = false
     @State private var confirmDelete = false
     @State private var cooking = false
@@ -128,7 +132,11 @@ struct RecipeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
                             Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
-                            Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
+                            HStack {
+                                Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
+                                Spacer()
+                                Button("Edit") { noteEditing = true }.buttonStyle(TextButtonStyle())
+                            }
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,11 +172,17 @@ struct RecipeView: View {
         .background(Theme.cream)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
+            if isMine {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editingRecipe = true } label: {
+                        Text("Edit").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                            .padding(.horizontal, 14).frame(minHeight: 36).toolbarPill()
+                    }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button(shopping.isPlanned(live) ? "Add to shopping list again" : "Add to shopping list") { planning = true }
                     if isMine {
-                        Button("Edit recipe") { editingRecipe = true }
                         Button(live.questionsOff ? "Turn questions on" : "Turn questions off") {
                             Task {
                                 do { try await store.setQuestionsOff(!live.questionsOff, recipe: live); message = nil }
@@ -188,30 +202,53 @@ struct RecipeView: View {
                         Button("Block \(live.cookName)", role: .destructive) { confirmBlock = true }
                     }
                 } label: {
-                    Text(isMine ? "Edit" : "More")
-                        .font(.subheadline.bold())
-                        .foregroundStyle(Theme.pine)
-                        .padding(.horizontal, 14).frame(minHeight: 36)
-                        .toolbarPill()
+                    Image(systemName: "ellipsis").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                        .frame(minWidth: 36, minHeight: 36).toolbarPill()
+                        .accessibilityLabel("More")
                 }
             }
         }
         .safeAreaInset(edge: .bottom) {
-            if !steps.isEmpty {
-                VStack(spacing: 4) {
-                    if let place = savedPlace {
-                        Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
-                            .buttonStyle(TextButtonStyle())
-                        Button("Continue at step \(place.step + 1)") { cooking = true }
+            VStack(spacing: 8) {
+                if let toast {
+                    HStack(spacing: 12) {
+                        Text(toast).font(.subheadline).foregroundStyle(Theme.ink)
+                        if toastUndo != nil {
+                            Button("Undo") { toastUndo?(); self.toast = nil; toastUndo = nil }
+                                .buttonStyle(TextButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .floatingGlass(in: Capsule())
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityElement(children: .contain)
+                }
+                if let place = savedPlace, !steps.isEmpty {
+                    Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
+                        .buttonStyle(TextButtonStyle())
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        shopping.add(live, when: "Soon")
+                        let count = live.ingredients.count
+                        show(count == 1 ? "1 item added to your list" : "\(count) items added to your list") { shopping.undoLastAdd() }
+                    } label: {
+                        Text("Add to list").font(.headline).foregroundStyle(Theme.pine)
+                            .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(live.ingredients.isEmpty)
+                    if !steps.isEmpty {
+                        Button(savedPlace.map { "Continue at step \($0.step + 1)" } ?? "Cook this") { cooking = true }
                             .buttonStyle(PrimaryButtonStyle(floating: true))
-                    } else {
-                        Button("Cook this") { cooking = true }
-                            .buttonStyle(PrimaryButtonStyle(floating: true))
+                            .layoutPriority(1)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 6)
+                .padding(7)
+                .floatingGlass(in: RoundedRectangle(cornerRadius: 34))
             }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
         }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: live, step: step).environmentObject(store)
@@ -224,10 +261,14 @@ struct RecipeView: View {
             CookAlongView(recipe: live).environmentObject(store)
         }
         .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
+        .sheet(isPresented: $adapting) { RecipeEditor(editing: nil, adapting: live) }
+        .sheet(isPresented: $noteEditing, onDismiss: { nextTimeNote = CookLog.note(live.id) }) {
+            NoteSheet(recipeID: live.id).presentationDetents([.medium])
+        }
         .sheet(isPresented: $copying) {
             CopyToFamilySheet(recipe: live) { text in
                 copying = false
-                if let text { message = text }
+                if let text { show(text) }
             }
         }
         .sheet(isPresented: $planning) {
@@ -278,7 +319,16 @@ struct RecipeView: View {
     }
 
     /// The dish photo runs to the top edge under the glass toolbar; the page slides up over it.
-    private var hero: some View {
+    @ViewBuilder private var hero: some View {
+        if live.picture == nil && !clips.contains(where: { $0.video != nil }) {
+            // No photo: a short plum wash instead of a tall picture of the cook's face.
+            Theme.wash.frame(height: 150).frame(maxWidth: .infinity).accessibilityHidden(true)
+        } else {
+            photoHero
+        }
+    }
+
+    private var photoHero: some View {
         RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
             .frame(height: 420)
             .frame(maxWidth: .infinity)
@@ -375,12 +425,17 @@ struct RecipeView: View {
         }
     }
 
+    /// Opens the editor filled in with this recipe; nothing is saved until Add.
     private func makeMine() async {
-        do {
-            try await store.makeMyVersion(of: live)
-            message = "Your version is saved under your name."
-        } catch {
-            message = CloudStore.friendly(error)
+        adapting = true
+    }
+
+    private func show(_ text: String, undo: (() -> Void)? = nil) {
+        withAnimation(.easeOut(duration: 0.2)) { toast = text; toastUndo = undo }
+        let shown = text
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if toast == shown { withAnimation(.easeOut(duration: 0.2)) { toast = nil; toastUndo = nil } }
         }
     }
 }
@@ -394,8 +449,6 @@ struct StepCard: View {
         let clips = Rules.volley(store.clips, stepID: step.id)
         let waiting = Rules.isWaitingForCook(store.clips, stepID: step.id, cookID: recipe.cookID)
         let new = WatchLog.unwatched(clips, myID: store.myID).count
-        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
-            .map { Rules.scaled($0, by: Servings.shared.factor(recipe.id)) }
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(step.position)")
                 .font(.heading(22, relativeTo: .title2))
@@ -409,12 +462,6 @@ struct StepCard: View {
                     Text(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60 == 0 ? "" : "\(minutes % 60) min")".trimmingCharacters(in: .whitespaces) : "\(minutes) min")
                         .font(.footnote.bold()).foregroundStyle(Theme.pine)
                         .padding(.top, 6)
-                }
-                if !used.isEmpty {
-                    Divider().overlay(Theme.line).padding(.vertical, 10)
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(used, id: \.self) { IngredientLine(line: $0).font(.subheadline) }
-                    }
                 }
                 Divider().overlay(Theme.line).padding(.vertical, 10)
                 HStack(spacing: 8) {
@@ -478,5 +525,36 @@ struct CopyToFamilySheet: View {
         }
         .padding(24)
         .background(Theme.cream)
+    }
+}
+
+/// Your private note for next time on a recipe, kept on this iPhone.
+struct NoteSheet: View {
+    let recipeID: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField("For example, more cheese, less salt", text: $text, axis: .vertical)
+                    .lineLimit(3...8)
+                    .padding(14)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 12))
+                Text("Only on your iPhone.").font(.footnote).foregroundStyle(Theme.muted)
+                Spacer()
+            }
+            .padding(20)
+            .background(Theme.cream)
+            .navigationTitle("Your note")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { CookLog.setNote(text, for: recipeID); dismiss() }
+                }
+            }
+            .onAppear { text = CookLog.note(recipeID) }
+        }
     }
 }

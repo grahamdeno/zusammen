@@ -200,9 +200,17 @@ struct AppMark: View {
                 if background { RoundedRectangle(cornerRadius: 230 * s).fill(Theme.pineDeep) }
                 let mark = background ? Color.white : Theme.pine
                 let gold = Color(UIColor(hex: 0xD9A441))
-                bowl(radius: 300, scale: s, color: mark)
-                bowl(radius: 205, scale: s, color: background ? mark : mark.opacity(0.7))
-                bowl(radius: 110, scale: s, color: gold)
+                bowl(radius: 318, scale: s, color: mark)
+                bowl(radius: 205, scale: s, color: background ? mark.opacity(0.88) : mark.opacity(0.7))
+                bowl(radius: 94, scale: s, color: gold)
+                // One line of heat, as on the app icon.
+                Path { p in
+                    p.move(to: CGPoint(x: 512 * s, y: 372 * s))
+                    p.addCurve(to: CGPoint(x: 512 * s, y: 196 * s),
+                               control1: CGPoint(x: 548 * s, y: 320 * s), control2: CGPoint(x: 476 * s, y: 250 * s))
+                }
+                .stroke(LinearGradient(colors: [mark, mark.opacity(0)], startPoint: .bottom, endPoint: .top),
+                        style: StrokeStyle(lineWidth: 52 * s, lineCap: .round))
             }
         }
         .accessibilityHidden(true)
@@ -210,10 +218,10 @@ struct AppMark: View {
 
     private func bowl(radius: CGFloat, scale s: CGFloat, color: Color) -> some View {
         Path { p in
-            p.addArc(center: CGPoint(x: 512 * s, y: 500 * s), radius: radius * s,
+            p.addArc(center: CGPoint(x: 512 * s, y: 470 * s), radius: radius * s,
                      startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
         }
-        .stroke(color, style: StrokeStyle(lineWidth: 66 * s, lineCap: .round))
+        .stroke(color, style: StrokeStyle(lineWidth: 82 * s, lineCap: .round))
     }
 }
 

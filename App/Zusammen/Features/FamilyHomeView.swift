@@ -15,6 +15,7 @@ struct FamilyHomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var searching = false
+    @State private var addStart = RecipeEditor.Start.type
     @FocusState private var searchFocused: Bool
     @State private var showingFamilies = false
     @State private var showingList = false
@@ -65,34 +66,11 @@ struct FamilyHomeView: View {
                             .background(Theme.paper, in: RoundedRectangle(cornerRadius: 12))
                     }
                     if query.isEmpty {
-                        MadeOnHomeCard { path.append($0) }
-                    }
-                    if query.isEmpty {
-                        GettingStartedCard(addRecipe: { addingRecipe = true },
-                                           invite: { Task { await invite() } },
-                                           ask: { path.append($0) })
+                        ForYouCard(openRecipe: { path.append($0) }, follow: { following = $0 },
+                                   addRecipe: { addingRecipe = true }, invite: { Task { await invite() } })
                     }
                     if searching || !query.isEmpty {
                         searchField
-                    }
-                    if query.isEmpty, !waiting.isEmpty { questionsCard }
-                    ForEach(store.cooking.filter { $0.cookID != store.myID }) { session in
-                        if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
-                            Button { following = session } label: {
-                                HStack(spacing: 12) {
-                                    Avatar(name: session.cookName, userID: session.cookID, size: 40, ring: Theme.gold)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(session.cookName) is cooking \(recipe.title)").font(.headline).foregroundStyle(Theme.ink)
-                                        Text("Step \(session.step) · tap to follow along").font(.subheadline).foregroundStyle(Theme.muted)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(14)
-                                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-                                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.gold.opacity(0.6)))
-                            }
-                            .buttonStyle(.plain)
-                        }
                     }
                     if cooks.count >= 2 { cooksRow }
                     // The newest recipes, only once there are more than fit on one screen.
@@ -112,9 +90,8 @@ struct FamilyHomeView: View {
                 RecipeView(recipe: recipe).navigationTransition(.zoom(sourceID: recipe.id, in: zoom))
             }
             .toolbar(.hidden, for: .navigationBar)
-            .overlay(alignment: .top) { topControls }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil) }
+            .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil, start: addStart) }
             .sheet(isPresented: $showingProfile) { SettingsSheet() }
             .sheet(isPresented: $showingFamilies) { FamiliesSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
@@ -128,23 +105,24 @@ struct FamilyHomeView: View {
         }
     }
 
-    /// The family's name as the title, and who's in it. The controls float on glass above and below.
+    /// The family's name as the title with your photo (Settings) beside it, and who's in the family.
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            FamilyButton(showFaces: false) { showingFamilies = true }
-            if !store.people.isEmpty {
-                Button { showingFamilies = true } label: {
-                    HStack(spacing: 8) {
-                        FacePile(names: store.people.map(\.name), size: 24)
-                        Text(peopleLine).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
-                    }
-                    .frame(minHeight: 44).contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: 12) {
+                FamilyButton(showFaces: false) { showingFamilies = true }
+                Button { showingProfile = true } label: {
+                    Avatar(name: store.displayName, userID: store.myID, size: 40)
+                        .frame(width: 44, height: 44).contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("In this family: \(store.people.map(\.name).joined(separator: ", "))")
+                .accessibilityLabel("Settings: you and the app")
+            }
+            if !store.people.isEmpty {
+                Text(peopleLine).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+                    .accessibilityLabel("In this family: \(store.people.map(\.name).joined(separator: ", "))")
             }
         }
-        .padding(.top, 60)
+        .padding(.top, 8)
     }
 
     private var peopleLine: String {
@@ -202,8 +180,24 @@ struct FamilyHomeView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Search recipes")
-            Button("Add a recipe") { addingRecipe = true }
-                .buttonStyle(PrimaryButtonStyle(floating: true))
+            Menu {
+                if CardScanner.isAvailable {
+                    Button { addStart = .scan; addingRecipe = true } label: { Label("Scan a card", systemImage: "doc.viewfinder") }
+                }
+                Button { addStart = .link; addingRecipe = true } label: {
+                    Label(UIPasteboard.general.hasURLs ? "Import the link you copied" : "Paste a link", systemImage: "link")
+                }
+                Button { addStart = .type; addingRecipe = true } label: {
+                    Label(UserDefaults.standard.stringArray(forKey: RecipeEditor.draftKey) != nil ? "Continue your draft" : "Type it",
+                          systemImage: "square.and.pencil")
+                }
+            } label: {
+                Label("Add", systemImage: "plus").font(.headline).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 54)
+                    .contentShape(Capsule())
+                    .glassCapsule(tint: Theme.pineFill, pressed: false)
+            }
+            .accessibilityLabel("Add a recipe")
             Button { showingList = true } label: {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "cart").font(.headline).foregroundStyle(Theme.pine)
@@ -412,10 +406,23 @@ struct RecipeCard: View {
         let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         VStack(alignment: .leading, spacing: 8) {
-            RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video, cookName: recipe.cookName, cookID: recipe.cookID)
+            Group {
+                if recipe.picture == nil && !clips.contains(where: { $0.video != nil }) {
+                    // No photo yet: the title on a soft plum tile, not the cook's face again.
+                    Text(recipe.title)
+                        .font(.heading(19, relativeTo: .headline)).foregroundStyle(Theme.pine)
+                        .lineLimit(4).minimumScaleFactor(0.8)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .background(Theme.wash)
+                        .accessibilityHidden(true)
+                } else {
+                    RecipeImage(photo: recipe.picture, video: clips.first(where: { $0.video != nil })?.video, cookName: recipe.cookName, cookID: recipe.cookID)
+                }
+            }
                 .frame(height: imageHeight)
                 .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 14))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
                 .overlay(alignment: .topLeading) {
                     if new > 0 { Tag(text: "\(new) new").padding(10) }
                 }
@@ -512,17 +519,6 @@ struct SettingsSheet: View {
                         .pickerStyle(.segmented)
                         Text("Dark is easier on the eyes in a dim kitchen.")
                             .font(.callout).foregroundStyle(Theme.muted)
-                        Text("App icon").font(.subheadline.bold()).padding(.top, 4)
-                        Picker("App icon", selection: $iconName) {
-                            Text("Lilac").tag("")
-                            Text("Deep plum").tag("AppIcon-DeepPlum")
-                        }
-                        .pickerStyle(.segmented)
-                        .onChange(of: iconName) { _, name in
-                            UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name)
-                        }
-                        Text("Lilac switches to deep plum when your iPhone's home screen is dark.")
-                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
                     .padding(16)
                     .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))

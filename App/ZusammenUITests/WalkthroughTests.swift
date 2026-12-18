@@ -67,7 +67,7 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func families() {
-        tap(button: "Families")
+        tap(buttonContaining: "Your families")
         snap("your families")
         tap(buttonContaining: "Manage")
         snap("family screen")
@@ -80,7 +80,9 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func addRecipe() {
-        tap(button: "Add a recipe")
+        tap(buttonContaining: "Add a recipe")
+        snap("add menu three ways")
+        tap(buttonContaining: "Type it")
         snap("add recipe empty")
         type("Grandpa's Chili", into: "Name, like Sunday pot roast")
         tap(buttonContaining: "Add an ingredient")
@@ -94,7 +96,9 @@ final class WalkthroughTests: XCTestCase {
         snap("discard recipe question")
         tap(button: "Keep editing")
         tap(button: "Add")
-        wait(1)
+        wait(1.5)
+        snap("lands on the new recipe")
+        goBack()
         snap("home after adding")
     }
 
@@ -161,16 +165,23 @@ final class WalkthroughTests: XCTestCase {
         snap("shopping")
         tap(button: "Done")
         open(recipe: "Tex-Mex Quesadilla")
-        tap(buttonContaining: "Edit")
-        snap("recipe menu")
-        tap(buttonContaining: "Add to shopping list")
-        snap("plan when")
+        tap(button: "Add to list")
+        snap("added to list toast")
+        tap(button: "More")
+        snap("recipe more menu")
         app.swipeDown()
+        goBack()
+        open(recipe: "Apple Cake")
+        tap(button: "More")
+        tap(buttonContaining: "Make my version")
+        snap("make my version editor")
+        tap(button: "Cancel")
+        tap(buttonContaining: "Discard")
         goBack()
     }
 
     private func settings() {
-        tap(button: "Settings")
+        tap(buttonContaining: "Settings")
         snap("settings")
         app.swipeUp()
         snap("settings scrolled")

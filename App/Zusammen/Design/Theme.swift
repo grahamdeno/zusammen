@@ -6,6 +6,8 @@ import UIKit
 /// Zusammen's palette (docs/design-system/README.md, revised 2026-12-03): white, near-black and one accent, plum.
 /// Dark mode is plum.
 enum Theme {
+    /// A soft plum wash for title tiles and selected chips (lilac in light, deep plum in dark).
+    static let wash = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x3A2540) : UIColor(hex: 0xF3E8F4) })
     enum DarkTone: String, CaseIterable, Identifiable {
         case plum, charcoal
         var id: String { rawValue }

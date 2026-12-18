@@ -111,7 +111,23 @@ final class ShoppingList: ObservableObject {
     func isPlanned(_ recipe: Recipe) -> Bool { planned.contains { $0.id == recipe.id } }
 
     /// Adds a recipe to the plan and its ingredients to the list, merging what's already there.
+    private var beforeAdd: (items: [Item], planned: [Planned])?
+
+    /// Puts the list back as it was before the last recipe was added.
+    func undoLastAdd() {
+        guard let before = beforeAdd else { return }
+        let added = items.map(\.id).filter { id in !before.items.contains { $0.id == id } }
+        let restored = before.items.filter { old in items.contains { $0.id == old.id && $0 != old } }
+        items = before.items
+        planned = before.planned
+        beforeAdd = nil
+        persist()
+        if isShared, !added.isEmpty { Task { try? await CloudStore.shared.deleteShopping(added) } }
+        if !restored.isEmpty { push(restored) }
+    }
+
     func add(_ recipe: Recipe, when: String) {
+        beforeAdd = (items, planned)
         if let i = planned.firstIndex(where: { $0.id == recipe.id }) {
             planned[i].when = when
         } else {
