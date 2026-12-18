@@ -643,7 +643,7 @@ struct SettingsSheet: View {
     }
 
     private func save() async {
-        guard !name.trimmed.isEmpty else { error = String(localized: String(localized: "Add your name first. It's shown on what you share.")); return }
+        guard !name.trimmed.isEmpty else { error = String(localized: "Add your name first. It's shown on what you share."); return }
         saving = true
         defer { saving = false }
         do {
@@ -729,7 +729,7 @@ enum SharingPresenter {
         func cloudSharingController(_ csc: UICloudSharingController, failedToSaveShareWithError error: Error) {}
 
         func itemTitle(for csc: UICloudSharingController) -> String? {
-            csc.share?[CKShare.SystemFieldKey.title] as? String ?? String(localized: String(localized: "Our family on Zusammen"))
+            csc.share?[CKShare.SystemFieldKey.title] as? String ?? String(localized: "Our family on Zusammen")
         }
 
         func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {

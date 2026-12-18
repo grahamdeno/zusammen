@@ -122,7 +122,7 @@ struct CookAlongView: View {
             }
             .safeAreaInset(edge: .top) {
                 if handsFree.isListening || handsFree.problem != nil {
-                    Text(handsFree.problem ?? String(localized: String(localized: "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\".")))
+                    Text(handsFree.problem ?? String(localized: "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\"."))
                         .font(.footnote.bold())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 8)

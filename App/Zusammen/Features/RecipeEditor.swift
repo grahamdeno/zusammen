@@ -351,7 +351,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
-            importNote = String(localized: String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add."))
+            importNote = String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add.")
         } catch {
             self.error = error.localizedDescription
         }
@@ -363,7 +363,7 @@ struct RecipeEditor: View {
         let lines = await MediaTools.readCard(cardData)
         reading = false
         if lines.isEmpty {
-            error = String(localized: String(localized: "No text could be read from that photo. You can type the steps instead."))
+            error = String(localized: "No text could be read from that photo. You can type the steps instead.")
         } else {
             file(lines)
         }

@@ -128,30 +128,12 @@ struct RecipeView: View {
                             Text("In \(live.cookName)'s handwriting, from the card").font(.caption).foregroundStyle(Theme.muted)
                         }
                     }
-                    if !nextTimeNote.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
-                            Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
-                            HStack {
-                                Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
-                                Spacer()
-                                Button("Edit") { noteEditing = true }.buttonStyle(TextButtonStyle())
-                            }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
-                        .accessibilityElement(children: .combine)
-                    }
+                    noteCard
                     if !live.story.isEmpty {
                         Text(live.story).font(.body).foregroundStyle(Theme.ink).lineSpacing(3)
                     }
                     MadeRow(recipe: live)
-                    if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
-                        NavigationLink(value: original) {
-                            Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
-                        }
-                    }
+                    adaptedFromLink
                     voices
                     versionsSection
                     if let card = live.cardPages.first ?? live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
@@ -235,7 +217,7 @@ struct RecipeView: View {
                 planning = false
                 if let when {
                     shopping.add(live, when: when)
-                    message = String(localized: String(localized: "Added to your shopping list for \(when.lowercased())."))
+                    message = String(localized: "Added to your shopping list for \(when.lowercased()).")
                 }
             }
         }
@@ -364,6 +346,32 @@ struct RecipeView: View {
         }
     }
 
+    @ViewBuilder private var adaptedFromLink: some View {
+        if let original = store.recipes.first(where: { $0.id == live.adaptedFrom }), flatten(rootRecipe(of: live), depth: 0).count <= 1 {
+            NavigationLink(value: original) {
+                Text("Adapted from \(original.cookName)'s \(original.title) ›").font(.subheadline.bold()).foregroundStyle(Theme.pine)
+            }
+        }
+    }
+
+    @ViewBuilder private var noteCard: some View {
+        if !nextTimeNote.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your note for next time").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
+                Text(nextTimeNote).font(.body).foregroundStyle(Theme.ink)
+                HStack {
+                    Text("Only on your iPhone").font(.caption).foregroundStyle(Theme.muted)
+                    Spacer()
+                    Button("Edit") { noteEditing = true }.buttonStyle(TextButtonStyle())
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     private var bottomBar: some View {
             VStack(spacing: 8) {
             if let toast {
@@ -395,7 +403,7 @@ struct RecipeView: View {
                     .buttonStyle(.plain)
                     .disabled(live.ingredients.isEmpty)
                     if !steps.isEmpty {
-                        Button(savedPlace.map { String(localized: "Continue at step \($0.step + 1)") } ?? String(localized: String(localized: "Cook this"))) { cooking = true }
+                        Button(savedPlace.map { String(localized: "Continue at step \($0.step + 1)") } ?? String(localized: "Cook this")) { cooking = true }
                             .buttonStyle(PrimaryButtonStyle(floating: true))
                             .layoutPriority(1)
                     }

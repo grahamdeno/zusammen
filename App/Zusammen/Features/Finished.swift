@@ -381,7 +381,7 @@ struct MadeViewer: View {
                         do {
                             let prepared = try await MediaTools.prepareClip(url)
                             try await store.postMade(recipe: recipe, video: prepared, caption: caption, answering: post)
-                            message = String(localized: String(localized: "Sent. \(post.authorName) will see it on the recipe."))
+                            message = String(localized: "Sent. \(post.authorName) will see it on the recipe.")
                         } catch {
                             message = CloudStore.friendly(error)
                         }

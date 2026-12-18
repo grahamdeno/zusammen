@@ -333,7 +333,7 @@ struct FamilyScreen: View {
     private func openSharing() async {
         do {
             guard let share = try await store.familyShare() else {
-                error = String(localized: String(localized: "The family's invite couldn't be found."))
+                error = String(localized: "The family's invite couldn't be found.")
                 return
             }
             SharingPresenter.present(share: share, container: store.container)
