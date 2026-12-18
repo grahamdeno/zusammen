@@ -324,3 +324,12 @@ As someone cooking, I want one step at a time in large type with the screen awak
 - Open from the go-live assessment at ship time: two-phone screen recording for App Review (optional, Graham),
   quesadilla photo license confirmation (Grok), native-speaker check of Spanish and German (after release is fine;
   fixes go in 1.0.1).
+
+## 2026-12-18: 1.0 submitted
+
+- Version 1.0, build 1039 (commit 75a64e4), submitted for App Review at 4:26 PM ET by Grok on Graham's instruction.
+  Release is manual: Graham presses Release after approval.
+- Screenshots: six 6.9-inch PNGs from `screenshots/run-6`. Review notes include the two-device paragraph.
+- Quesadilla photo license confirmed on Wikimedia Commons: CC0 1.0 Universal.
+- After approval: Graham releases; Grok checks the live listing; merge `app/next` to `main` on Graham's merge go;
+  native-speaker check of Spanish and German, with fixes in 1.0.1.
