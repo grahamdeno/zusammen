@@ -705,6 +705,22 @@
         }
       }
     },
+    "%lld more timers": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld weitere Timer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld temporizadores más"
+          }
+        }
+      }
+    },
     "%lld new": {
       "localizations": {
         "de": {
@@ -893,6 +909,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 familia vacía"
+          }
+        }
+      }
+    },
+    "1 more timer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 weiterer Timer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 temporizador más"
           }
         }
       }
@@ -5949,6 +5981,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar subtítulos"
+          }
+        }
+      }
+    },
+    "Show fewer timers": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weniger Timer anzeigen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar menos temporizadores"
           }
         }
       }

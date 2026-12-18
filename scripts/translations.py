@@ -3,6 +3,9 @@
 # Spanish uses "tú"; German uses "du". Cooking words (units, aisles) stay as they are in the recipe.
 
 T = {
+"1 more timer": ("1 temporizador más", "1 weiterer Timer"),
+"Show fewer timers": ("Mostrar menos temporizadores", "Weniger Timer anzeigen"),
+"%lld more timers": ("%lld temporizadores más", "%lld weitere Timer"),
 "iCloud is restricted on this iPhone, for example by Screen Time or a work profile, so Zusammen can't open your family.": ("iCloud está restringido en este iPhone, por ejemplo por Tiempo de uso o un perfil de trabajo, así que Zusammen no puede abrir tu familia.", "iCloud ist auf diesem iPhone eingeschränkt, zum Beispiel durch Bildschirmzeit oder ein Arbeitsprofil, daher kann Zusammen deine Familie nicht öffnen."),
 "iCloud isn't ready yet. Check that you're signed in to iCloud in Settings, then try again.": ("iCloud aún no está listo. Comprueba en Ajustes que has iniciado sesión en iCloud y vuelve a intentarlo.", "iCloud ist noch nicht bereit. Prüf in den Einstellungen, ob du bei iCloud angemeldet bist, und versuch es dann noch einmal."),
 "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us.": ("iCloud no pudo guardarlo. Inténtalo de nuevo en un momento. Si sigue pasando, en Ajustes están los detalles para enviarnos.", "iCloud konnte das nicht sichern. Versuch es gleich noch einmal. Wenn es weiter passiert, findest du in den Einstellungen die Details für uns."),

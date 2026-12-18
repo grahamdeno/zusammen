@@ -13,6 +13,7 @@ struct CookAlongView: View {
     var following: CookSession? = nil
 
     @State private var current = 0
+    @State private var allTimersShown = false
     @State private var sessionID: String?
     @State private var openStep: Step?
     @ObservedObject private var timers = CookTimers.shared
@@ -321,29 +322,9 @@ struct CookAlongView: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
-            // Running timers stack above Back and Next, soonest first, each with its own Stop.
-            ForEach(timers.timers(for: recipe.id)) { timer in
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let left = max(0, Int(timer.end.timeIntervalSince(context.date).rounded(.up)))
-                    HStack(spacing: 10) {
-                        Text(timer.label).font(.subheadline.bold()).foregroundStyle(Theme.ink).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(left == 0 ? String(localized: "Done") : Self.clock(left))
-                            .font(.heading(20, relativeTo: .title3).monospacedDigit())
-                            .foregroundStyle(left == 0 ? Theme.danger : Theme.accent)
-                        Button { timers.stop(timer) } label: {
-                            Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.accent)
-                                .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.leading, 18).padding(.trailing, 4)
-                    .frame(minHeight: 52)
-                    .floatingGlass(in: Capsule())
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAction(named: Text("Stop")) { timers.stop(timer) }
-                }
-            }
+            // Running timers in one glass card above Back and Next, soonest first. With several, only the soonest
+            // shows until "N more timers" is tapped (Graham, 2026-12-18).
+            timerCard
             let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
             // Back and Next float together in one glass bar; the step scrolls underneath.
             pair {
@@ -379,6 +360,58 @@ struct CookAlongView: View {
         return .init(step: current + 1, total: max(steps.count, 1),
                      stepText: steps.indices.contains(current) ? steps[current].text : recipe.title,
                      timerEnd: timers.nextEnd(for: recipe.id), readyAt: Date().addingTimeInterval(TimeInterval(left * 60)))
+    }
+
+    @ViewBuilder private var timerCard: some View {
+        let running = timers.timers(for: recipe.id)
+        if !running.isEmpty {
+            let shown = allTimersShown || running.count == 1 ? running : [running[0]]
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, timer in
+                    if index > 0 { Divider().overlay(Theme.line) }
+                    timerRow(timer)
+                }
+                if running.count > 1 {
+                    Divider().overlay(Theme.line)
+                    Button {
+                        withAnimation(reduceMotion ? nil : .snappy) { allTimersShown.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(allTimersShown ? String(localized: "Show fewer timers")
+                                 : running.count == 2 ? String(localized: "1 more timer") : String(localized: "\(running.count - 1) more timers"))
+                            Image(systemName: allTimersShown ? "chevron.up" : "chevron.down").accessibilityHidden(true)
+                        }
+                        .font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 24))
+        }
+    }
+
+    private func timerRow(_ timer: CookTimer) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = max(0, Int(timer.end.timeIntervalSince(context.date).rounded(.up)))
+            HStack(spacing: 8) {
+                Text(timer.label).font(.subheadline.bold()).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(left == 0 ? String(localized: "Done") : Self.clock(left))
+                    .font(.heading(18, relativeTo: .headline).monospacedDigit())
+                    .foregroundStyle(left == 0 ? Theme.danger : Theme.accent)
+                Button { timers.stop(timer) } label: {
+                    Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 16).padding(.trailing, 4)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: Text("Stop")) { timers.stop(timer) }
+        }
     }
 
     /// "9:41", or "1:05:00" past an hour.
