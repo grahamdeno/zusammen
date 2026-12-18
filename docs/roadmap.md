@@ -315,3 +315,12 @@ As someone cooking, I want one step at a time in large type with the screen awak
 ## Shipped
 
 - Nothing yet.
+
+## 2026-12-18: Ship go for 1.0
+
+- Graham: "Good to go. Ship it" after testing build 1039. Read as **Ship 1.0 at 75a64e4** (build 1039, the build he
+  tested). Allows: Grok attaching build 1039 to version 1.0, uploading the screenshots made from 75a64e4, and the
+  review-notes update. Not allowed: Submit for Review or Release; Graham presses both.
+- Open from the go-live assessment at ship time: two-phone screen recording for App Review (optional, Graham),
+  quesadilla photo license confirmation (Grok), native-speaker check of Spanish and German (after release is fine;
+  fixes go in 1.0.1).
