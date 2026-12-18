@@ -5,25 +5,50 @@ import UserNotifications
 
 @main
 struct ZusammenApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = CloudStore.shared
-    @AppStorage("simpleMode") private var simpleMode = false
     @AppStorage("appearance") private var appearance = Appearance.system.rawValue
-    @AppStorage("darkTone") private var darkTone = Theme.DarkTone.plum.rawValue
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .id(darkTone)
                 .environmentObject(store)
-                .tint(Theme.pine)
+                // Coming back to the app brings in what changed while it was away.
+                .onChange(of: scenePhase) { _, now in
+                    if now == .background { Visits.markLeft() }
+                    guard now == .active else { return }
+                    switch store.phase {
+                    case .ready: Task { if (try? await store.refresh()) != nil { store.isOffline = false } }
+                    case .noAccount: Task { await store.load() }
+                    default: break
+                    }
+                }
+                .tint(Theme.accent)
                 .preferredColorScheme(Appearance(rawValue: appearance)?.scheme)
-                .dynamicTypeSize(simpleMode ? DynamicTypeSize.xxLarge ... .accessibility5 : DynamicTypeSize.xSmall ... .accessibility5)
         }
     }
 }
 
-final class AppDelegate: NSObject, UIApplicationDelegate {
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        Task { @MainActor in CookingLive.endStranded() }
+        return true
+    }
+
+    /// A kitchen timer must make noise even with the app open: show it and play its sound.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+
+    /// Tapping a notification opens the recipe it's about.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard let recipeID = response.notification.request.content.userInfo["recipeID"] as? String else { return }
+        await MainActor.run { NotificationCenter.default.post(name: .zusammenOpenRecipe, object: recipeID) }
+    }
+
     func application(_ application: UIApplication,
                      configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
@@ -77,9 +102,9 @@ enum Appearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .system: "Match iPhone"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .system: String(localized: "Match iPhone")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
         }
     }
     var scheme: ColorScheme? {
@@ -89,4 +114,11 @@ enum Appearance: String, CaseIterable, Identifiable {
         case .dark: .dark
         }
     }
+}
+
+/// When the app was last left, so home can show what's new since then.
+enum Visits {
+    /// The previous visit: read once at launch, so it stays put while the app is open.
+    static let previous: Date = UserDefaults.standard.object(forKey: "lastLeft") as? Date ?? .distantFuture
+    static func markLeft() { UserDefaults.standard.set(Date(), forKey: "lastLeft") }
 }

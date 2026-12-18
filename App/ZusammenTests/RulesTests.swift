@@ -25,6 +25,32 @@ final class RulesTests: XCTestCase {
         XCTAssertFalse(Rules.isWaitingForCook([], stepID: "s1", cookID: "ruth"))
     }
 
+    func testThanksIsNotAQuestion() {
+        let asked = [clip("a", step: "s1", author: "sam", at: 10), clip("b", step: "s1", author: "ruth", at: 20)]
+        XCTAssertTrue(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "sam"))
+        XCTAssertFalse(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "ben"), "only the person who asked")
+        XCTAssertFalse(Rules.canThank(asked, stepID: "s1", cookID: "ruth", myID: "ruth"), "not the cook")
+        let thanked = asked + [clip("thanks-1", step: "s1", author: "sam", at: 30)]
+        XCTAssertFalse(Rules.isWaitingForCook(thanked, stepID: "s1", cookID: "ruth"))
+        XCTAssertFalse(Rules.canThank(thanked, stepID: "s1", cookID: "ruth", myID: "sam"), "thanked once per answer")
+        XCTAssertEqual(Rules.volley(thanked, stepID: "s1").map(\.id), ["a", "b"])
+        XCTAssertEqual(Rules.thanks(thanked, stepID: "s1").map(\.id), ["thanks-1"])
+        // A real follow-up after thanks is waiting again.
+        XCTAssertTrue(Rules.isWaitingForCook(thanked + [clip("c", step: "s1", author: "sam", at: 40)], stepID: "s1", cookID: "ruth"))
+    }
+
+    func testBrothIsPantryAndRoastIsMeat() {
+        XCTAssertEqual(Rules.aisle(for: "beef broth"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "chuck roast"), "Meat and fish")
+        XCTAssertEqual(Rules.aisle(for: "graham crackers"), "Pantry")
+    }
+
+    func testEveryTimeInAStep() {
+        XCTAssertEqual(Rules.allMinutes(in: "Simmer 20 minutes. Meanwhile boil the pasta 10 mins, then rest 20 minutes."), [20, 10])
+        XCTAssertEqual(Rules.allMinutes(in: "Bake 1 hour"), [60])
+        XCTAssertEqual(Rules.allMinutes(in: "Stir well"), [])
+    }
+
     func testWaitingStepsOnlyForMyRecipes() {
         let mine = Recipe(id: "r1", title: "Pot roast", story: "", ingredients: [], cookName: "Ruth", cookID: "ruth", cardPhoto: nil, created: .distantPast)
         let theirs = Recipe(id: "r2", title: "Brisket", story: "", ingredients: [], cookName: "Dave", cookID: "dave", cardPhoto: nil, created: .distantPast)
@@ -61,7 +87,7 @@ final class RulesTests: XCTestCase {
 
     func testStepMinutes() {
         XCTAssertEqual(Rules.stepMinutes("Braise for 90 minutes"), 90)
-        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 5)
+        XCTAssertEqual(Rules.stepMinutes("Roll them tight"), 0)
     }
 
     func testMatchStepsFollowsRearrangedWording() {
@@ -71,5 +97,68 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.matchSteps(existing: ["A", "B"], new: ["A", "B edited", "D"]), [0, 1, nil])
         // A removed step frees nothing for unchanged lines.
         XCTAssertEqual(Rules.matchSteps(existing: ["A", "B", "C"], new: ["A", "C"]), [0, 2])
+    }
+
+    func testFamilyNameConfirmIgnoresCaseSpacesAndQuotes() {
+        XCTAssertTrue(Rules.namesMatch("  the denoyer   family ", "The DeNoyer Family"))
+        XCTAssertTrue(Rules.namesMatch("Oma's Kitchen", "Oma\u{2019}s Kitchen"))
+        XCTAssertFalse(Rules.namesMatch("The DeNoyer", "The DeNoyer Family"))
+        XCTAssertFalse(Rules.namesMatch("", ""))
+    }
+
+    func testCountWording() {
+        XCTAssertEqual(Rules.count(1, "recipe"), "1 recipe")
+        XCTAssertEqual(Rules.count(12, "recipe"), "12 recipes")
+        XCTAssertEqual(Rules.count(4, "person", plural: "people"), "4 people")
+        XCTAssertEqual(Rules.count(0, "video"), "0 videos")
+    }
+
+    func testSpoonMeasuresShowShort() {
+        XCTAssertEqual(Rules.tidyUnits("2 Tablespoons butter"), "2 tbsp butter")
+        XCTAssertEqual(Rules.tidyUnits("1 table-spoon oil"), "1 tbsp oil")
+        XCTAssertEqual(Rules.tidyUnits("1 tbs fresh lemon juice"), "1 tbsp fresh lemon juice")
+        XCTAssertEqual(Rules.tidyUnits("2 T sugar"), "2 tbsp sugar")
+        XCTAssertEqual(Rules.tidyUnits("1 1/2 teaspoons salt"), "1 1/2 tsp salt")
+        XCTAssertEqual(Rules.tidyUnits("1 tea spoon cumin"), "1 tsp cumin")
+        XCTAssertEqual(Rules.tidyUnits("½ tsp. pepper"), "½ tsp pepper")
+        XCTAssertEqual(Rules.tidyUnits("1 t vanilla"), "1 tsp vanilla")
+        XCTAssertEqual(Rules.tidyUnits("2 Tea bags"), "2 Tea bags")
+        XCTAssertEqual(Rules.tidyUnits("Salt to taste"), "Salt to taste")
+        XCTAssertEqual(Rules.scaled("1 Tablespoon honey", by: 2), "2 tbsp honey")
+    }
+
+    func testIngredientSpansBoldAmountAndName() {
+        let text = Rules.tidyUnits("Stir in 2 tablespoons finely chopped fresh cilantro and 2 tablespoons sour cream. Turn off the heat. Taste and season with kosher salt as needed.")
+        let ingredients = ["2 tablespoons finely chopped fresh cilantro", "2 tablespoons sour cream", "Kosher salt"]
+        let bold = Rules.ingredientSpans(in: text, ingredients: ingredients).map { String(text[$0]) }
+        XCTAssertEqual(bold, ["2 tbsp finely chopped fresh cilantro", "2 tbsp sour cream", "kosher salt"])
+    }
+
+    func testIngredientSpansLeaveOtherWordsAlone() {
+        let text = "Turn off the heat and let it rest."
+        XCTAssertTrue(Rules.ingredientSpans(in: text, ingredients: ["1 cup fresh basil"]).isEmpty)
+    }
+
+    func testOrdinals() {
+        XCTAssertEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(Rules.ordinal),
+                       ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"])
+    }
+
+    func testCardLinesSortIntoIngredientsAndSteps() {
+        let split = Rules.sortCardLines(["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "Mix the dry things together.",
+                                         "Bake 30 minutes at 350", "3 eggs, beaten"])
+        XCTAssertEqual(split.ingredients, ["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "3 eggs, beaten"])
+        XCTAssertEqual(split.steps, ["Mix the dry things together.", "Bake 30 minutes at 350"])
+    }
+
+    func testAislesMatchWholeWords() {
+        XCTAssertEqual(Rules.aisle(for: "graham crackers"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "eggplant"), "Produce")
+        XCTAssertEqual(Rules.aisle(for: "peanut butter"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "watermelon"), "Produce")
+        XCTAssertEqual(Rules.aisle(for: "aluminum foil"), "Other")
+        XCTAssertEqual(Rules.aisle(for: "ham"), "Meat and fish")
+        XCTAssertEqual(Rules.aisle(for: "eggs"), "Dairy and eggs")
+        XCTAssertEqual(Rules.aisle(for: "milk"), "Dairy and eggs")
     }
 }

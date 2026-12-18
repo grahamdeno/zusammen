@@ -1,56 +1,48 @@
 import AVFoundation
+import ImageIO
 import SwiftUI
 import UIKit
 
 /// Zusammen's palette (docs/design-system/README.md, revised 2026-12-03): white, near-black and one accent, plum.
-/// Dark mode comes in two tones the person picks in settings: plum or charcoal.
+/// Dark mode is plum.
 enum Theme {
-    enum DarkTone: String, CaseIterable, Identifiable {
-        case plum, charcoal
-        var id: String { rawValue }
-        var label: String { self == .plum ? "Plum" : "Charcoal" }
-        static var current: DarkTone { DarkTone(rawValue: UserDefaults.standard.string(forKey: "darkTone") ?? "") ?? .plum }
-    }
-
+    /// A soft plum wash for title tiles and selected chips (lilac in light, deep plum in dark).
+    static let wash = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: 0x3A2540) : UIColor(hex: 0xF3E8F4) })
     /// A color with a light and a dark version, following the appearance.
     static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
     }
 
-    /// A ground color whose dark version depends on the chosen dark tone.
-    static func ground(_ light: UInt32, plum: UInt32, charcoal: UInt32) -> Color {
-        Color(UIColor {
-            guard $0.userInterfaceStyle == .dark else { return UIColor(hex: light) }
-            return UIColor(hex: DarkTone.current == .plum ? plum : charcoal)
-        })
-    }
+    // Grounds and text (light, plum dark)
+    static let ground = adaptive(0xFFFFFF, 0x1C1320)  // screen background
+    static let card = adaptive(0xF7F5F8, 0x2A1D30)    // cards
+    static let field = adaptive(0xF1EEF2, 0x35263C)   // text fields and the current step
+    static let ink = adaptive(0x1A1220, 0xF5EEF3)     // main text
+    static let muted = adaptive(0x5F5566, 0xBFB2C4)   // secondary text
+    static let line = adaptive(0xE6E1E8, 0x45344C)    // hairlines
 
-    // Grounds and text
-    static let cream = ground(0xFFFFFF, plum: 0x1C1320, charcoal: 0x121214)  // screen background
-    static let paper = ground(0xF7F5F8, plum: 0x2A1D30, charcoal: 0x1E1E21)  // cards
-    static let field = ground(0xF1EEF2, plum: 0x35263C, charcoal: 0x2A2A2E)  // text fields and the current step
-    static let ink = adaptive(0x1A1220, 0xF5EEF3)                              // main text
-    static let muted = adaptive(0x5F5566, 0xBFB2C4)                            // secondary text
-    static let line = ground(0xE6E1E8, plum: 0x45344C, charcoal: 0x38383D)    // hairlines
+    /// The accent as text or icons: lighter in the dark so it stays readable.
+    static let accent = adaptive(0x6B2E6F, 0xD7A6DB)
+    /// Warnings and destructive actions only.
+    static let danger = adaptive(0xB4351F, 0xF29482)
 
-    // The accent used as text or icons: lighter in the dark so it stays readable
-    static let pine = adaptive(0x6B2E6F, 0xD7A6DB)
-    // Warnings and destructive actions only
-    static let hearth = adaptive(0xB4351F, 0xF29482)
-    static let goldDeep = pine
-
-    // The accent as a fill behind white text: the same in light and dark
-    static let pineFill = Color(UIColor(hex: 0x6B2E6F))
-    static let pineDeep = Color(UIColor(hex: 0x4E1F52))
-    static let hearthFill = Color(UIColor(hex: 0xB4351F))
+    /// The accent as a fill behind white text: the same in light and dark.
+    static let accentFill = Color(UIColor(hex: 0x6B2E6F))
+    static let accentDeep = Color(UIColor(hex: 0x4E1F52))
+    static let dangerFill = Color(UIColor(hex: 0xB4351F))
+    /// The record button, and nothing else.
+    static let record = Color(UIColor(hex: 0xD93A2B))
     /// Rings and selection marks.
-    static let gold = Color(UIColor(hex: 0x8E4A92))
-    static let ember = Color(UIColor(hex: 0x8E4A92))
-    static let creamFixed = Color.white
+    static let ring = Color(UIColor(hex: 0x8E4A92))
+    /// A line to check (a scanned line that was hard to read): soft amber, never the only signal.
+    static let checkWash = adaptive(0xFFF4D6, 0x3A3020)
+    static let warn = adaptive(0x7A5A10, 0xE8C877)
+    /// Text on the accent fill.
+    static let onAccent = Color.white
 
     /// Avatar colors: shades of plum and neutral, each dark enough for white initials.
     static let avatarColors: [Color] = [
-        pineFill, Color(UIColor(hex: 0x4E1F52)), Color(UIColor(hex: 0x5F5566)),
+        accentFill, Color(UIColor(hex: 0x4E1F52)), Color(UIColor(hex: 0x5F5566)),
         Color(UIColor(hex: 0x7A4580)), Color(UIColor(hex: 0x3D3442)), Color(UIColor(hex: 0x8E4A92)),
     ]
 }
@@ -75,26 +67,59 @@ extension Font {
 }
 
 /// The main action on a screen: a full-width word button, at least 52 points tall.
-struct PrimaryButtonStyle: ButtonStyle {
-    var color: Color = Theme.pineFill
+/// A word that acts, like "Back" or "Record a video instead": bold plum, at least 44 points tall, tappable across its box.
+struct TextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(.subheadline.bold())
+            .foregroundStyle(Theme.accent)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.6 : 1)
+    }
+}
+
+/// The main button. A plain plum fill inside content; Liquid Glass only when it floats over content
+/// (Add a recipe on home, Cook this on a recipe), as `PrimaryButtonStyle(floating: true)`.
+struct PrimaryButtonStyle: ButtonStyle {
+    var color: Color = Theme.accentFill
+    var floating = false
+    func makeBody(configuration: Configuration) -> some View {
+        let label = configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(.white)
-            .glassCapsule(tint: color, pressed: configuration.isPressed)
-            .pressFeel(configuration.isPressed)
+            .contentShape(Capsule())
+        Group {
+            if floating {
+                label.glassCapsule(tint: color, pressed: configuration.isPressed)
+            } else {
+                label.background(color.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
+            }
+        }
+        .pressFeel(configuration.isPressed)
+        .contentShape(Capsule())
     }
 }
 
 extension View {
     /// Liquid Glass tinted with the accent on iOS 26 and later; a solid capsule before that.
-    @ViewBuilder func glassCapsule(tint: Color, pressed: Bool) -> some View {
+    func glassCapsule(tint: Color, pressed: Bool) -> some View {
+        modifier(GlassCapsule(tint: tint, pressed: pressed))
+    }
+
+    /// Clear Liquid Glass for controls that float over content (top buttons, the bottom bar, video controls);
+    /// frosted material before iOS 26. Content itself stays plain.
+    func floatingGlass<S: Shape>(in shape: S, smoky: Bool = false) -> some View {
+        modifier(FloatingGlass(shape: shape, smoky: smoky))
+    }
+
+    /// A word in the toolbar: iOS 26 already draws a glass capsule around it, so only older iOS gets one here.
+    @ViewBuilder func toolbarPill() -> some View {
         if #available(iOS 26, *) {
-            self.glassEffect(.regular.tint(tint).interactive(), in: Capsule())
+            self
         } else {
-            self.background(tint.opacity(pressed ? 0.85 : 1), in: Capsule())
-                .shadow(color: tint.opacity(0.25), radius: 10, y: 4)
+            self.background(.ultraThinMaterial, in: Capsule())
         }
     }
 
@@ -122,7 +147,7 @@ private struct PressFeel: ViewModifier {
         content
             .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
             .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6), value: pressed)
-            .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: pressed) { _, now in now }
+            // No buzz on every press: haptics are kept for things that change (ticks, timers, finishing).
     }
 }
 
@@ -131,9 +156,10 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 54)
-            .foregroundStyle(Theme.pine)
-            .background(Theme.paper, in: Capsule())
-            .overlay(Capsule().stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
+            .foregroundStyle(Theme.accent)
+            .background(Theme.card, in: Capsule())
+            .overlay(Capsule().stroke(Theme.accent.opacity(0.25), lineWidth: 1.5))
+            .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
             .pressFeel(configuration.isPressed)
     }
@@ -142,7 +168,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// A small rounded label, like "New" or "Kept by Ruth".
 struct Tag: View {
     let text: String
-    var color: Color = Theme.pineFill
+    var color: Color = Theme.accentFill
     var body: some View {
         Text(text)
             .font(.caption.bold())
@@ -243,7 +269,7 @@ struct FacePile: View {
     var body: some View {
         HStack(spacing: -size * 0.3) {
             ForEach(Array(names.prefix(4).enumerated()), id: \.offset) { _, name in
-                Avatar(name: name, size: size).overlay(Circle().stroke(Theme.paper, lineWidth: 2))
+                Avatar(name: name, size: size).overlay(Circle().stroke(Theme.card, lineWidth: 2))
             }
         }
         .accessibilityElement()
@@ -277,14 +303,15 @@ struct RecipeImage: View {
     var cookName: String? = nil
     var cookID: String? = nil
     @State private var still: UIImage?
+    @State private var picture: UIImage?
 
     var body: some View {
         // The picture fills whatever frame it's given and is cropped to it; it never widens the layout.
         Color.clear
             .overlay {
                 ZStack {
-                    if let photo, let image = UIImage(contentsOfFile: photo.path) {
-                        Image(uiImage: image).resizable().scaledToFill()
+                    if photo != nil, let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
                     } else if let still {
                         Image(uiImage: still).resizable().scaledToFill()
                     } else if let cookName, !cookName.isEmpty {
@@ -305,7 +332,37 @@ struct RecipeImage: View {
         .task(id: video) {
             if photo == nil, let video { still = await Thumbnails.shared.image(for: video) }
         }
+        .task(id: photo) {
+            picture = nil
+            if let photo { picture = await PictureCache.shared.image(at: photo) }
+        }
         .accessibilityHidden(true)
+    }
+}
+
+/// Recipe pictures, shrunk to screen size and decoded off the main thread, kept in memory while the app runs.
+/// Scrolling stays smooth because full-size photos are never decoded while drawing.
+final class PictureCache: @unchecked Sendable {
+    static let shared = PictureCache()
+    private let cache = NSCache<NSURL, UIImage>()
+
+    init() { cache.countLimit = 120 }
+
+    func image(at url: URL, maxPixels: CGFloat = 1000) async -> UIImage? {
+        if let hit = cache.object(forKey: url as NSURL) { return hit }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+            ]
+            guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            return UIImage(cgImage: cg)
+        }.value
+        if let image { cache.setObject(image, forKey: url as NSURL) }
+        return image
     }
 }
 
@@ -326,5 +383,42 @@ enum WatchLog {
     /// New to me: posted by someone else and not watched yet.
     static func unwatched(_ clips: [Clip], myID: String) -> [Clip] {
         clips.filter { $0.authorID != myID && !isWatched($0.id) }
+    }
+}
+
+/// Tinted glass for the main floating button. With Reduce Transparency or Increase Contrast it's a solid fill.
+private struct GlassCapsule: ViewModifier {
+    let tint: Color
+    let pressed: Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *), !solid, contrast != .increased {
+            content.glassEffect(.regular.tint(tint).interactive(), in: Capsule())
+        } else {
+            content.background(tint.opacity(pressed ? 0.85 : 1), in: Capsule())
+                .shadow(color: tint.opacity(0.25), radius: 10, y: 4)
+        }
+    }
+}
+
+/// Clear glass for floating controls. With Reduce Transparency or Increase Contrast it's a solid card with an outline.
+private struct FloatingGlass<S: Shape>: ViewModifier {
+    let shape: S
+    let smoky: Bool
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        if solid || contrast == .increased {
+            content
+                .background(smoky ? AnyShapeStyle(Color.black.opacity(0.85)) : AnyShapeStyle(Theme.card), in: shape)
+                .overlay(shape.stroke(smoky ? Color.white.opacity(0.6) : Theme.line, lineWidth: 1))
+        } else if #available(iOS 26, *) {
+            content.glassEffect(smoky ? .clear.interactive() : .regular.interactive(), in: shape)
+        } else {
+            content.background(smoky ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(.regularMaterial), in: shape)
+        }
     }
 }

@@ -1,0 +1,61 @@
+name: strings
+
+# Lists every piece of on-screen text the app uses, exactly as the compiler sees it, so translations can be matched
+# to it. Uploads nothing to Apple; the list is kept as a workflow file for 7 days.
+
+on:
+  workflow_dispatch:
+  # Also on a push whose commit message contains [strings], so it can run before this file reaches main.
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  strings:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[strings]')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo '::error::Xcode 26 is unavailable'; exit 1; fi
+          sudo xcode-select -s "$XC"
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Export strings
+        run: |
+          xcodebuild -exportLocalizations -project Zusammen.xcodeproj -localizationPath out \
+            -exportLanguage en -exportLanguage es -exportLanguage de CODE_SIGNING_ALLOWED=NO
+          find out -name '*.xliff' | head -20
+
+      - name: Print the English keys
+        run: |
+          python3 - <<'PY'
+          import glob, json, xml.etree.ElementTree as ET
+          ns = {'x': 'urn:oasis:names:tc:xliff:document:1.2'}
+          for path in glob.glob('out/en.xcloc/Localized Contents/*.xliff'):
+              root = ET.parse(path).getroot()
+              for f in root.findall('x:file', ns):
+                  orig = f.get('original')
+                  for u in f.iter('{urn:oasis:names:tc:xliff:document:1.2}trans-unit'):
+                      src = u.find('x:source', ns)
+                      note = u.find('x:note', ns)
+                      print('KEY\t' + json.dumps({'file': orig, 'id': u.get('id'), 'source': src.text if src is not None else '',
+                                                   'note': note.text if note is not None else ''}, ensure_ascii=False))
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strings
+          path: out
+          retention-days: 7

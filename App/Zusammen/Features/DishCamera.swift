@@ -24,10 +24,9 @@ struct DishCamera: View {
 
             VStack(spacing: 14) {
                 HStack {
-                    Button("Cancel") { camera.stop(); onFinish(nil) }
-                        .font(.headline).foregroundStyle(.black)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .background(.white.opacity(0.92), in: Capsule())
+                    Button { camera.stop(); onFinish(nil) } label: {
+                        Text("Cancel").font(.headline).foregroundStyle(.black).padding(.horizontal, 16).frame(minHeight: 44).background(.white.opacity(0.92), in: Capsule()).contentShape(Rectangle())
+                    }
                     Spacer()
                 }
                 Text(camera.hint)
@@ -93,10 +92,10 @@ final class DishCameraModel: NSObject, ObservableObject {
     var ready: Bool { !isMoving && !isDark && (mode == .side || isLevel) }
 
     var hint: String {
-        if isDark { return "Too dark. Move near a window, no flash." }
-        if isMoving { return "Hold still." }
-        if mode == .above && !isLevel { return "Hold the phone flat above the dish." }
-        return mode == .above ? "Looks good. Fill the circle." : "Looks good. Get down to plate level."
+        if isDark { return String(localized: "Too dark. Move near a window, no flash.") }
+        if isMoving { return String(localized: "Hold still.") }
+        if mode == .above && !isLevel { return String(localized: "Hold the phone flat above the dish.") }
+        return mode == .above ? String(localized: "Looks good. Fill the circle.") : String(localized: "Looks good. Get down to plate level.")
     }
 
     func start() async {

@@ -6,6 +6,11 @@ struct RecipeEditor: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     let editing: Recipe?
+    /// Which of the three ways in was chosen from Add: scan a card, a link, or typing.
+    enum Start { case type, scan, link }
+    var start: Start = .type
+    /// "Make my version": starts filled in with someone else's recipe; saved as yours, linked to theirs.
+    var adapting: Recipe? = nil
 
     @State private var title = ""
     @State private var story = ""
@@ -26,12 +31,20 @@ struct RecipeEditor: View {
     @State private var betterLight = true
     @State private var plainBackground = false
     @State private var smartCrop = true
-    @State private var arrangingIngredients = false
-    @State private var arrangingSteps = false
     @State private var takingDishPhoto = false
     @State private var scanning = false
     @State private var pages: [Data] = []
     @State private var note: String?
+    @State private var original = ""
+    @State private var createdID: String?
+    @State private var restoredDraft = false
+    @State private var confirmDiscard = false
+
+    /// Anything typed, picked or removed since the editor opened, so closing never silently loses it.
+    private var changed: Bool {
+        [title, story, ingredients, stepsText].joined(separator: "\u{1}") != original
+            || cardData != nil || dishData != nil || !pages.isEmpty || removeCard || removeDish
+    }
 
     private var hasCard: Bool { cardData != nil || (editing?.cardPhoto != nil && !removeCard) }
 
@@ -39,14 +52,39 @@ struct RecipeEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if editing == nil { importCard }
-
-                    section("Recipe") {
-                        input("Name, like Sunday pot roast", text: $title)
-                        input("The story behind it (optional)", text: $story, lines: 2...6)
+                    if editing == nil {
+                        if reading {
+                            HStack(spacing: 12) {
+                                ProgressView()
+                                Text("Reading your card…").font(.headline).foregroundStyle(Theme.ink)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+                        }
+                        Text("For everyone in \(store.familyTitle).")
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                        if restoredDraft {
+                            HStack {
+                                Text("Your unsaved recipe is back.").font(.subheadline).foregroundStyle(Theme.ink)
+                                Spacer()
+                                Button("Start fresh") {
+                                    title = ""; story = ""; ingredients = ""; stepsText = ""
+                                    Self.clearDraft(); restoredDraft = false
+                                }
+                                .buttonStyle(TextButtonStyle())
+                            }
+                            .padding(.horizontal, 14)
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        if start == .link || !link.isEmpty { importCard }
                     }
 
-                    section("The finished dish") {
+                    section("Recipe") {
+                        input(String(localized: "Name, like Sunday pot roast"), text: $title)
+                        input(String(localized: "The story behind it (optional)"), text: $story, lines: 2...6)
+                    }
+
+                    section(String(localized: "The finished dish")) {
                         HStack(spacing: 12) {
                             Button {
                                 takingDishPhoto = true
@@ -54,30 +92,32 @@ struct RecipeEditor: View {
                                 Text("Take a photo")
                                     .font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.pineFill, in: Capsule())
+                                    .background(Theme.accentFill, in: Capsule())
                             }
                             PhotosPicker(selection: $dishItem, matching: .images) {
                                 Text("Choose one")
-                                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                    .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.paper, in: Capsule())
+                                    .background(Theme.card, in: Capsule())
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if dishData != nil || (editing?.dishPhoto != nil && !removeDish) {
-                                Button("Remove") { dishData = nil; dishItem = nil; removeDish = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { dishData = nil; dishItem = nil; removeDish = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.danger).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if dishData != nil {
-                            Toggle("Smart crop", isOn: $smartCrop).tint(Theme.pineFill)
-                            Toggle("Better light", isOn: $betterLight).tint(Theme.pineFill)
-                            Toggle("Plain background", isOn: $plainBackground).tint(Theme.pineFill)
+                            Toggle("Improve the photo", isOn: Binding(get: { betterLight }, set: { betterLight = $0; smartCrop = $0 }))
+                                .tint(Theme.accentFill)
+                            Text(betterLight ? String(localized: "Brightened and framed on this iPhone. Turn off to use the original.") : String(localized: "Using the original photo."))
+                                .font(.footnote).foregroundStyle(Theme.muted)
                         }
                         Text("Tip: near a window, no flash, from above. Fixes happen on this iPhone. Without a photo, the card or the cook's face is shown.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
-                    section("The original card") {
+                    section(String(localized: "The original card")) {
                         if CardScanner.isAvailable {
                             Button {
                                 scanning = true
@@ -85,72 +125,65 @@ struct RecipeEditor: View {
                                 Text(pages.isEmpty ? "Scan the card (any number of pages)" : "Scan again (\(pages.count) \(pages.count == 1 ? "page" : "pages") scanned)")
                                     .font(.subheadline.bold()).foregroundStyle(.white)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.pineFill, in: Capsule())
+                                    .background(Theme.accentFill, in: Capsule())
                             }
                         }
                         HStack(spacing: 12) {
                             PhotosPicker(selection: $cardItem, matching: .images) {
-                                Text(hasCard ? "Change photo" : "Add a photo of the card")
-                                    .font(.subheadline.bold()).foregroundStyle(Theme.pine)
+                                Text(hasCard ? String(localized: "Change photo") : String(localized: "Add a photo of the card"))
+                                    .font(.subheadline.bold()).foregroundStyle(Theme.accent)
                                     .padding(.horizontal, 14).frame(minHeight: 44)
-                                    .background(Theme.paper, in: Capsule())
+                                    .background(Theme.card, in: Capsule())
                                     .overlay(Capsule().stroke(Theme.line))
                             }
                             if hasCard {
-                                Button("Remove") { cardData = nil; cardItem = nil; removeCard = true }
-                                    .font(.subheadline).foregroundStyle(Theme.hearth).frame(minHeight: 44)
+                                Button { cardData = nil; cardItem = nil; removeCard = true } label: {
+                                    Text("Remove").font(.subheadline).foregroundStyle(Theme.danger).frame(minHeight: 44).contentShape(Rectangle())
+                                }
                             }
                         }
                         if cardData != nil {
                             Button {
                                 Task { await readCard() }
                             } label: {
-                                if reading { ProgressView() } else { Text("Read the card into steps").font(.subheadline.bold()) }
+                                Group {
+                                    if reading { ProgressView() } else { Text("Read the card").font(.subheadline.bold()) }
+                                }
+                                .frame(minHeight: 44).contentShape(Rectangle())
                             }
-                            .frame(minHeight: 44)
                         }
-                        Text("The card stays with the recipe. Reading it happens on this iPhone. Lines marked [check] were hard to read; fix them before saving.")
+                        Text("The card stays with the recipe. Reading it happens on this iPhone. Card lines go to Ingredients or Steps; lines that were hard to read are highlighted.")
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Ingredients") {
-                        QuickAddLine(placeholder: "Add one, like 2 tbsp mustard, sharp", parsesIngredients: true) { lines in
-                            ingredients = (Rules.lines(from: ingredients) + lines).joined(separator: "\n")
-                        }
-                        input("One ingredient per line", text: $ingredients, lines: 4...14)
-                        if Rules.lines(from: ingredients).count > 1 {
-                            Button("Arrange ingredients") { arrangingIngredients = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
-                        }
+                        LineRows(text: $ingredients, placeholder: String(localized: "Like 2 tbsp mustard"), addLabel: String(localized: "Add an ingredient"))
+                        Text("Paste several lines at once and each becomes a row. Drag a row's handle to move it.")
+                            .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     section("Steps") {
-                        QuickAddLine(placeholder: "Add the next step") { lines in
-                            stepsText = (Rules.lines(from: stepsText) + lines).joined(separator: "\n")
-                        }
-                        input("One step per line", text: $stepsText, lines: 4...18)
-                        if Rules.lines(from: stepsText).count > 1 {
-                            Button("Arrange steps") { arrangingSteps = true }
-                                .font(.subheadline.bold()).foregroundStyle(Theme.pine).frame(minHeight: 44)
-                        }
+                        LineRows(text: $stepsText, numbered: true, placeholder: String(localized: "What to do"), addLabel: String(localized: "Add a step"))
                         Text(editing == nil ? "Each line becomes a step your family can ask you about."
-                                            : "Changing a line keeps its videos. Removing a step removes its videos too.")
+                                            : String(localized: "Changing a line keeps its videos. Removing a step removes its videos too."))
                             .font(.footnote).foregroundStyle(Theme.muted)
                     }
 
                     if let note { Text(note).font(.footnote).foregroundStyle(Theme.muted) }
-                    if let error { Text(error).foregroundStyle(Theme.hearth) }
+                    if let error { Text(error).foregroundStyle(Theme.danger) }
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
-            .navigationTitle(editing == nil ? "Add a recipe" : "Edit recipe")
+            .background(Theme.ground)
+            .navigationTitle(adapting.map { "Your version of \($0.title)" } ?? (editing == nil ? "Add a recipe" : "Edit recipe"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if changed { confirmDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button(editing == nil ? "Share" : "Save") { Task { await save() } }
+                        Button(editing == nil ? "Add" : "Save") { Task { await save() } }
                             .disabled(title.trimmed.isEmpty || Rules.lines(from: stepsText).isEmpty)
                     }
                 }
@@ -164,6 +197,20 @@ struct RecipeEditor: View {
                 }
             }
             .onAppear(perform: load)
+            .interactiveDismissDisabled(changed)
+            // A new recipe is kept as a draft on every change, so closing the app or a phone call loses nothing.
+            .onChange(of: [title, story, ingredients, stepsText]) { _, fields in
+                guard editing == nil, adapting == nil, loaded else { return }
+                if fields.allSatisfy({ $0.trimmed.isEmpty }) { Self.clearDraft() }
+                else { UserDefaults.standard.set(fields, forKey: Self.draftKey) }
+            }
+            .confirmationDialog(editing == nil ? "Discard this recipe?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) {
+                    if editing == nil { Self.clearDraft() }
+                    dismiss()
+                }
+                Button("Keep editing", role: .cancel) {}
+            }
             .onChange(of: dishItem) { _, item in
                 Task {
                     if let data = try? await item?.loadTransferable(type: Data.self) {
@@ -172,8 +219,6 @@ struct RecipeEditor: View {
                     }
                 }
             }
-            .sheet(isPresented: $arrangingIngredients) { ArrangeLinesSheet(title: "Arrange ingredients", text: $ingredients) }
-            .sheet(isPresented: $arrangingSteps) { ArrangeLinesSheet(title: "Arrange steps", text: $stepsText) }
             .fullScreenCover(isPresented: $takingDishPhoto) {
                 DishCamera { data in
                     takingDishPhoto = false
@@ -191,9 +236,7 @@ struct RecipeEditor: View {
                         reading = true
                         let lines = await MediaTools.readPages(scanned)
                         reading = false
-                        if !lines.isEmpty {
-                            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
-                        }
+                        if !lines.isEmpty { file(lines) }
                     }
                 }
                 .ignoresSafeArea()
@@ -216,11 +259,14 @@ struct RecipeEditor: View {
                 Button {
                     Task { await importFromWeb() }
                 } label: {
-                    if importing { ProgressView().tint(Theme.pineFill) } else { Text("Import").font(.headline) }
+                    Group {
+                        if importing { ProgressView().tint(Theme.accentFill) } else { Text("Import").font(.headline) }
+                    }
+                    .foregroundStyle(Theme.accentFill)
+                    .padding(.horizontal, 16).frame(minHeight: 46)
+                    .background(Color.white, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .foregroundStyle(Theme.pineFill)
-                .padding(.horizontal, 16).frame(minHeight: 46)
-                .background(Color.white, in: Capsule())
                 .disabled(link.trimmed.isEmpty || importing)
             }
             if let importNote {
@@ -229,7 +275,7 @@ struct RecipeEditor: View {
             }
         }
         .padding(18)
-        .background(Theme.pineFill, in: RoundedRectangle(cornerRadius: 16))
+        .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
@@ -247,13 +293,44 @@ struct RecipeEditor: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
     }
 
+    static let draftKey = "recipeDraft"
+    static func clearDraft() { UserDefaults.standard.removeObject(forKey: draftKey) }
+
     private func load() {
-        guard !loaded, let recipe = editing else { return }
+        guard !loaded else { return }
         loaded = true
+        if let source = adapting {
+            title = source.title
+            story = ""
+            ingredients = source.ingredients.joined(separator: "\n")
+            stepsText = Rules.steps(store.steps, recipeID: source.id).map(\.text).joined(separator: "\n")
+            original = [title, story, ingredients, stepsText].joined(separator: "\u{1}")
+            return
+        }
+        if editing == nil {
+            switch start {
+            case .scan: if CardScanner.isAvailable { scanning = true }
+            case .link:
+                if let url = UIPasteboard.general.url {
+                    link = url.absoluteString
+                    Task { await importFromWeb() }
+                }
+            case .type: break
+            }
+        }
+        guard let recipe = editing else {
+            original = ["", "", "", ""].joined(separator: "\u{1}")
+            if let draft = UserDefaults.standard.stringArray(forKey: Self.draftKey), draft.count == 4 {
+                title = draft[0]; story = draft[1]; ingredients = draft[2]; stepsText = draft[3]
+                restoredDraft = true
+            }
+            return
+        }
         title = recipe.title
         story = recipe.story
         ingredients = recipe.ingredients.joined(separator: "\n")
         stepsText = Rules.steps(store.steps, recipeID: recipe.id).map(\.text).joined(separator: "\n")
+        original = [title, story, ingredients, stepsText].joined(separator: "\u{1}")
     }
 
     @State private var sourceURL = ""
@@ -270,7 +347,7 @@ struct RecipeEditor: View {
             ingredients = recipe.ingredients.joined(separator: "\n")
             stepsText = recipe.steps.joined(separator: "\n")
             error = nil
-            importNote = "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then Save."
+            importNote = String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add.")
         } catch {
             self.error = error.localizedDescription
         }
@@ -282,9 +359,20 @@ struct RecipeEditor: View {
         let lines = await MediaTools.readCard(cardData)
         reading = false
         if lines.isEmpty {
-            error = "No text could be read from that photo. You can type the steps instead."
+            error = String(localized: "No text could be read from that photo. You can type the steps instead.")
         } else {
-            stepsText = (stepsText.trimmed.isEmpty ? "" : stepsText + "\n") + lines.joined(separator: "\n")
+            file(lines)
+        }
+    }
+
+    /// Lines read from a card: ingredient-looking lines (an amount and a few words) go to Ingredients, the rest to Steps.
+    private func file(_ lines: [String]) {
+        let split = Rules.sortCardLines(lines)
+        if !split.ingredients.isEmpty {
+            ingredients = (Rules.lines(from: ingredients) + split.ingredients).joined(separator: "\n")
+        }
+        if !split.steps.isEmpty {
+            stepsText = (Rules.lines(from: stepsText) + split.steps).joined(separator: "\n")
         }
     }
 
@@ -300,10 +388,14 @@ struct RecipeEditor: View {
                 try await store.updateRecipe(recipe, title: title.trimmed, story: story.trimmed,
                                              ingredients: cleanIngredients, steps: cleanSteps,
                                              card: card, removeCard: removeCard)
+            } else if let createdID {
+                // The recipe saved on an earlier tap and only its photo failed: don't add it twice.
+                recipeID = createdID
             } else {
                 recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
                                                      ingredients: cleanIngredients, steps: cleanSteps,
-                                                     card: card, sourceURL: sourceURL)
+                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "")
+                createdID = recipeID
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {
                 do {
@@ -315,9 +407,16 @@ struct RecipeEditor: View {
                     try await store.setPhotos(recipeID: recipeID, dish: dish, removeDish: removeDish,
                                               pages: pages.count > 1 ? pages : nil)
                 } catch {
-                    note = error.localizedDescription
+                    note = String(localized: "The recipe is saved, but its photo didn't upload. Tap \(editing == nil ? "Add" : "Save") to try the photo again.")
                     return
                 }
+            }
+            if editing == nil {
+                if adapting == nil { Self.clearDraft() }
+                // Land on the new recipe.
+                if let recipeID { NotificationCenter.default.post(name: .zusammenOpenRecipe, object: recipeID) }
+                // Asked when it's clearly useful: so you hear when someone asks about your recipe.
+                Notifications.ask()
             }
             dismiss()
         } catch {

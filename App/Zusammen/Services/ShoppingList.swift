@@ -28,22 +28,47 @@ final class ShoppingList: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published private(set) var planned: [Planned] = []
 
-    private let file: URL
+    /// One list per family, so one family's items never go to another's iCloud (data safety review, 2026-12-17).
+    private var file: URL
+    private var familyID = ""
+    /// Items changed on this phone that iCloud hasn't confirmed yet (offline in the shop). They win over iCloud's copy
+    /// and are sent again until they go through.
+    private var unsent: Set<String> = []
 
     private init() {
+        file = Self.url(for: "")
+    }
+
+    private static func url(for familyID: String) -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        file = support.appendingPathComponent("shopping.json")
-        if let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+        let safe = familyID.isEmpty ? "" : "-" + String(familyID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : "-" })
+        return support.appendingPathComponent("shopping\(safe).json")
+    }
+
+    /// Switches to a family's own list.
+    func use(family id: String) {
+        guard id != familyID else { return }
+        familyID = id
+        file = Self.url(for: id)
+        isShared = false
+        items = []; planned = []; unsent = []
+        // The list from before lists were per family moves to the first family opened.
+        let legacy = Self.url(for: "")
+        if !FileManager.default.fileExists(atPath: file.path), FileManager.default.fileExists(atPath: legacy.path) {
+            try? FileManager.default.moveItem(at: legacy, to: file)
+        }
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             items = saved.items
             planned = saved.planned
+            unsent = Set(saved.unsent ?? [])
         }
     }
 
     private struct Saved: Codable {
         var items: [Item]
         var planned: [Planned]
+        var unsent: [String]?
     }
 
     /// Whether the list is the family's shared one.
@@ -53,23 +78,32 @@ final class ShoppingList: ObservableObject {
     func cloudItems(_ cloud: [Item], shared: Bool) {
         guard shared else { return }
         isShared = true
-        items = cloud.sorted { !$0.checked && $1.checked }
+        // What this phone changed but couldn't send yet stays as this phone has it.
+        let local = items.filter { unsent.contains($0.id) }
+        var merged = cloud.filter { item in !local.contains { $0.id == item.id } } + local
+        merged.sort { !$0.checked && $1.checked }
+        items = merged
         persist()
+        if !local.isEmpty { push(local) }
     }
 
     private func push(_ changed: [Item]) {
+        unsent.formUnion(changed.map(\.id))
+        persist()
         Task {
             do {
                 try await CloudStore.shared.saveShopping(changed)
                 isShared = true
+                unsent.subtract(changed.map(\.id))
+                persist()
             } catch {
-                // Older iCloud schema: the list stays on this phone.
+                // Offline or an older iCloud schema: kept on this phone and sent again later.
             }
         }
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned)) {
+        if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned, unsent: Array(unsent))) {
             try? data.write(to: file, options: .atomic)
         }
     }
@@ -77,15 +111,33 @@ final class ShoppingList: ObservableObject {
     func isPlanned(_ recipe: Recipe) -> Bool { planned.contains { $0.id == recipe.id } }
 
     /// Adds a recipe to the plan and its ingredients to the list, merging what's already there.
+    private var beforeAdd: (items: [Item], planned: [Planned])?
+
+    /// Puts the list back as it was before the last recipe was added.
+    func undoLastAdd() {
+        guard let before = beforeAdd else { return }
+        let added = items.map(\.id).filter { id in !before.items.contains { $0.id == id } }
+        let restored = before.items.filter { old in items.contains { $0.id == old.id && $0 != old } }
+        items = before.items
+        planned = before.planned
+        beforeAdd = nil
+        persist()
+        if isShared, !added.isEmpty { Task { try? await CloudStore.shared.deleteShopping(added) } }
+        if !restored.isEmpty { push(restored) }
+    }
+
     func add(_ recipe: Recipe, when: String) {
+        beforeAdd = (items, planned)
         if let i = planned.firstIndex(where: { $0.id == recipe.id }) {
             planned[i].when = when
         } else {
             planned.append(Planned(id: recipe.id, title: recipe.title, when: when))
         }
         var open = items.filter { !$0.checked }
+        // Half, Double or Triple on the recipe carries to the list.
+        let factor = Servings.shared.factor(recipe.id)
         for line in recipe.ingredients {
-            let next = Rules.parseIngredient(line)
+            let next = Rules.parseIngredient(Rules.tidyUnits(Rules.scaled(line, by: factor)))
             guard !next.name.isEmpty else { continue }
             if let i = open.firstIndex(where: { $0.name == next.name && $0.unit == next.unit }) {
                 if let a = open[i].quantity, let b = next.quantity { open[i].quantity = a + b }
@@ -112,6 +164,32 @@ final class ShoppingList: ObservableObject {
         items.insert(item, at: 0)
         persist()
         push([item])
+    }
+
+    // MARK: Aisles you've corrected
+
+    /// Aisles chosen by hand, by item name, remembered on this iPhone.
+    @Published private(set) var aisleChoices: [String: String] = UserDefaults.standard.dictionary(forKey: "aisleChoices") as? [String: String] ?? [:]
+
+    private static func aisleKey(_ name: String) -> String { name.lowercased().trimmingCharacters(in: .whitespaces) }
+
+    /// The aisle you picked for this item before, or the automatic guess.
+    func aisle(for item: Item) -> String {
+        aisleChoices[Self.aisleKey(item.name)] ?? Rules.aisle(for: item.name)
+    }
+
+    /// Fixes an item's wording and aisle. The aisle is remembered for that item from now on.
+    func edit(_ item: Item, text: String, aisle: String) {
+        guard let i = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let parsed = Rules.parseIngredient(text)
+        items[i].quantity = parsed.quantity
+        items[i].unit = parsed.unit
+        items[i].name = parsed.name.isEmpty ? text : parsed.name
+        let key = Self.aisleKey(items[i].name)
+        if aisle == Rules.aisle(for: items[i].name) { aisleChoices[key] = nil } else { aisleChoices[key] = aisle }
+        UserDefaults.standard.set(aisleChoices, forKey: "aisleChoices")
+        persist()
+        push([items[i]])
     }
 
     func toggle(_ item: Item) {
@@ -151,7 +229,10 @@ final class Servings: ObservableObject {
         UserDefaults.standard.set(factors, forKey: "servings")
     }
 
-    static func label(_ factor: Double) -> String { factor == 0.5 ? "½×" : "\(Int(factor))×" }
+    static func label(_ factor: Double) -> String {
+        factor == 0.5 ? String(localized: "Half") : factor == 1 ? "1×" : factor == 2 ? String(localized: "Double")
+            : factor == 3 ? String(localized: "Triple") : "\(Int(factor))×"
+    }
 }
 
 /// The ½× 1× 2× 3× control.
@@ -161,16 +242,19 @@ struct ServingsPicker: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text("Make").font(.subheadline).foregroundStyle(Theme.muted)
+            Text("Amount").font(.subheadline).foregroundStyle(Theme.muted)
             ForEach(Servings.choices, id: \.self) { factor in
                 let selected = servings.factor(recipeID) == factor
-                Button(Servings.label(factor)) { servings.set(factor, for: recipeID) }
-                    .font(.subheadline.weight(selected ? .bold : .regular))
-                    .foregroundStyle(selected ? .white : Theme.pine)
-                    .frame(minWidth: 44, minHeight: 36)
-                    .background(selected ? Theme.pineFill : Theme.paper, in: Capsule())
-                    .overlay(Capsule().stroke(selected ? .clear : Theme.line))
-                    .accessibilityLabel("Make \(Servings.label(factor)) the recipe")
+                Button { servings.set(factor, for: recipeID) } label: {
+                    Text(Servings.label(factor))
+                        .font(.subheadline.weight(selected ? .bold : .regular))
+                        .foregroundStyle(selected ? .white : Theme.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(selected ? Theme.accentFill : Theme.card, in: Capsule())
+                        .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+                        .contentShape(Capsule())
+                }
+                    .accessibilityLabel("Amount: \(Servings.label(factor))")
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
