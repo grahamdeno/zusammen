@@ -58,6 +58,7 @@ final class AppStoreScreens: XCTestCase {
         snap("05-shopping")
         tap(containing: "Done")
 
+        app.swipeDown(); app.swipeDown()
         tap(containing: "Your families")
         wait(1)
         snap("06-families")
@@ -87,10 +88,13 @@ final class AppStoreScreens: XCTestCase {
         XCTFail("Couldn't find \(text)")
     }
 
+    /// Recipe cards are buttons whose label starts with the title.
     private func open(recipe title: String) {
-        for _ in 0..<4 {
-            let text = app.staticTexts[title].firstMatch
-            if text.waitForExistence(timeout: 2), text.isHittable { text.tap(); wait(1.2); return }
+        let card = NSPredicate(format: "label BEGINSWITH %@", title)
+        for _ in 0..<5 {
+            if let found = app.buttons.matching(card).allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable }) {
+                found.tap(); wait(1.5); return
+            }
             app.swipeUp()
         }
         XCTFail("Couldn't find recipe \(title)")

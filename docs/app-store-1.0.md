@@ -98,7 +98,7 @@ recorded in `docs/screenshots/photos/LICENSES.md` (Graham, 2026-12-18). No real 
 - [ ] Invites work in Production (`cloudkit.share` deployed; see roadmap).
 - [ ] Test build of 1.0 passed on Graham's phone.
 - [x] Graham approved the listing text as written (2026-12-18). Still to approve: the privacy answers and the age rating.
-- [ ] Privacy and support pages live (Graham's go 2026-12-18; Grok puts `site/` on zusammen.tangomike.app).
+- [x] Privacy and support pages live at zusammen.tangomike.app and /privacy (Grok, 2026-12-18).
 - [ ] Screenshots made.
 - [ ] Fable go-live assessment (Zusammen Review).
 - [ ] Graham: "Ship 1.0 at [commit]". Grok fills in App Store Connect and stops. Graham presses Submit for Review.

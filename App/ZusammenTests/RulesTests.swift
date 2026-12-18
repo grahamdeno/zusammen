@@ -39,6 +39,12 @@ final class RulesTests: XCTestCase {
         XCTAssertTrue(Rules.isWaitingForCook(thanked + [clip("c", step: "s1", author: "sam", at: 40)], stepID: "s1", cookID: "ruth"))
     }
 
+    func testBrothIsPantryAndRoastIsMeat() {
+        XCTAssertEqual(Rules.aisle(for: "beef broth"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "chuck roast"), "Meat and fish")
+        XCTAssertEqual(Rules.aisle(for: "graham crackers"), "Pantry")
+    }
+
     func testEveryTimeInAStep() {
         XCTAssertEqual(Rules.allMinutes(in: "Simmer 20 minutes. Meanwhile boil the pasta 10 mins, then rest 20 minutes."), [20, 10])
         XCTAssertEqual(Rules.allMinutes(in: "Bake 1 hour"), [60])

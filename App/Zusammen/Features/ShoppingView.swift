@@ -64,8 +64,7 @@ struct ShoppingView: View {
                                     }
                                 }
                             }
-                            Text("The same item in the same unit is added together. Different units stay as separate lines. "
-                                 + (list.isShared ? String(localized: "Everyone in the family shares this list.") : String(localized: "This list is on this iPhone only for now.")))
+                            Text(list.isShared ? String(localized: "Everyone in the family shares this list.") : String(localized: "This list is on this iPhone only for now."))
                                 .font(.footnote).foregroundStyle(Theme.muted)
                         }
                     }

@@ -108,11 +108,11 @@ enum Rules {
         let n = " " + name.lowercased().replacingOccurrences(of: "-", with: " ") + " "
         let map: [(String, [String])] = [
             ("Produce", ["eggplant", "watermelon", "bell pepper", "green bean"]),
-            ("Pantry", ["peanut butter", "coconut milk", "cream of", "baking powder", "baking soda", "graham"]),
+            ("Pantry", ["peanut butter", "coconut milk", "cream of", "baking powder", "baking soda", "graham", "beef broth", "chicken broth", "beef stock", "chicken stock", "bouillon"]),
             ("Other", ["foil", "paper towel", "plastic wrap", "parchment"]),
             ("Dairy and eggs", ["milk", "cream", "butter", "cheese", "yogurt", "yoghurt", "egg", "quark", "sour cream", "buttermilk"]),
             ("Spices", ["salt", "pepper", "peppercorn", "chili powder", "chilli powder", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
-            ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak"]),
+            ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak", "chuck", "roast", "brisket", "ribs", "chops"]),
             ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "strawberr", "blueberr", "raspberr", "cranberr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
             ("Bakery", ["bread", "roll", "bun", "tortilla", "baguette", "pretzel"]),
             ("Frozen", ["frozen", "ice cream", "peas"]),
