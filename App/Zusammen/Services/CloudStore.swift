@@ -120,6 +120,7 @@ final class CloudStore: ObservableObject {
     // MARK: Loading
 
     func load(preferring preferred: String? = nil) async {
+        if SampleFamily.isOn { loadSample(); return }
         guard !Self.isRunningTests else { return }
         let showingCopy = preferred == nil && phase != .ready && showSnapshot()
         do {
@@ -179,6 +180,7 @@ final class CloudStore: ObservableObject {
 
     /// Moves to another family this person belongs to.
     func switchTo(_ family: FamilyRef) async {
+        if SampleFamily.isOn { currentFamilyID = family.id; loadSample(); return }
         select(family)
         // Show the last copy of that family straight away; iCloud's answer replaces it a moment later.
         if !showSnapshot(for: family.id) { recipes = []; steps = []; clips = []; cache = [:] }
@@ -233,6 +235,7 @@ final class CloudStore: ObservableObject {
     /// Reads what changed in the family's zone since last time (everything, the first time), then shows the result.
     /// Photos and videos that didn't change are not downloaded again.
     func refresh() async throws {
+        if SampleFamily.isOn { return }
         guard let db = database, let zoneID else { return }
         let key = currentFamilyID
         var token = zoneTokens[key]
@@ -390,6 +393,7 @@ final class CloudStore: ObservableObject {
     // MARK: Family
 
     func startFamily(named name: String) async throws {
+        if SampleFamily.isOn { startSampleFamily(named: name); return }
         let db = container.privateCloudDatabase
         let zone = CKRecordZone(zoneName: "Family-" + UUID().uuidString)
         _ = try await db.save(zone)
@@ -446,6 +450,7 @@ final class CloudStore: ObservableObject {
     @discardableResult
     func addRecipe(title: String, story: String, ingredients: [String], steps stepTexts: [String], card: Data?,
                    sourceURL: String = "", adaptedFrom: String = "") async throws -> String? {
+        if SampleFamily.isOn { return addSampleRecipe(title: title, story: story, ingredients: ingredients, steps: stepTexts) }
         guard let db = database, let zoneID else { return nil }
         let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zoneID)
         let recipe = CKRecord(recordType: "Recipe", recordID: recipeID)

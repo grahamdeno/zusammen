@@ -26,6 +26,7 @@ Anything below uploads a build or changes something live. Check this list before
 | Running `devbuild.yml` by hand | Registers Graham's iPhone with Apple (if new) and builds an ad hoc app for it that uses iCloud's Development environment; kept as a one-day workflow artifact, installed from a Mac with Finder. Uploads nothing to TestFlight | Graham's go (device registration) |
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
+| Running `walkthrough.yml` by hand | Walks the app in a simulator with a made-up family (launch argument `-sampleFamily` or `-firstLaunch`, never iCloud) and keeps the screenshots as a 7-day workflow file; uploads nothing to Apple | None |
 | Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
 
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.

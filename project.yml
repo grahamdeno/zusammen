@@ -82,7 +82,27 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.zusammen.tests
         GENERATE_INFOPLIST_FILE: YES
+  ZusammenUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - App/ZusammenUITests
+    dependencies:
+      - target: Zusammen
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.grahamdeno.zusammen.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Zusammen
 schemes:
+  ZusammenWalkthrough:
+    build:
+      targets:
+        Zusammen: all
+        ZusammenUITests: [test]
+    test:
+      targets:
+        - ZusammenUITests
   Zusammen:
     build:
       targets:

@@ -1,0 +1,95 @@
+name: walkthrough
+
+# Walks the app's main journeys in an iPhone simulator with a made-up family (no iCloud) and keeps a screenshot of
+# every screen, in light, dark and the largest text size. Uploads nothing to Apple; the screenshots are kept as a
+# workflow file for 7 days.
+
+on:
+  workflow_dispatch:
+  # Also on a push whose commit message contains [walkthrough], so it can run before this file reaches main.
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: walkthrough-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  walkthrough:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[walkthrough]')
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo '::error::Xcode 26 is unavailable'; exit 1; fi
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available iPhone
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9] Pro \(' | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1)
+          if [ -z "$UDID" ]; then UDID=$(xcrun simctl list devices available iPhone | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1); fi
+          if [ -z "$UDID" ]; then echo '::error::No available iPhone simulator'; exit 1; fi
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          # A clean status bar, like App Store screenshots.
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
+
+      - name: Walk the app
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Zusammen.xcodeproj \
+            -scheme ZusammenWalkthrough \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath walk.xcresult \
+            -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -200
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path walk.xcresult --output-path raw || true
+          # Give each screenshot the readable name the test gave it (look-number-screen.png).
+          python3 - <<'PY'
+          import json, os, shutil
+          src, dst = "raw", "screenshots"
+          try:
+              manifest = json.load(open(os.path.join(src, "manifest.json")))
+          except Exception:
+              manifest = []
+          for test in manifest:
+              for item in test.get("attachments", []):
+                  name = item.get("suggestedHumanReadableName") or item.get("exportedFileName")
+                  name = name.split("_0_")[0] if "_0_" in name else name
+                  if not name.endswith(".png"): name += ".png"
+                  shutil.copy(os.path.join(src, item["exportedFileName"]), os.path.join(dst, name))
+          PY
+          ls screenshots | head -80
+          echo "Screens captured: $(ls screenshots | grep -c png || true)"
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walkthrough-screenshots
+          path: screenshots
+          retention-days: 7
