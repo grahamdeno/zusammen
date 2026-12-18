@@ -80,6 +80,9 @@ jobs:
               for item in test.get("attachments", []):
                   name = item.get("suggestedHumanReadableName") or item.get("exportedFileName")
                   name = name.split("_0_")[0] if "_0_" in name else name
+                  if not item["exportedFileName"].lower().endswith(".png"): continue
+                  # Keep only plain characters so the file name is valid everywhere.
+                  name = "".join(c if c.isalnum() or c in "-_." else "-" for c in name)
                   if not name.endswith(".png"): name += ".png"
                   shutil.copy(os.path.join(src, item["exportedFileName"]), os.path.join(dst, name))
           PY

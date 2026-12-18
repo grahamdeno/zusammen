@@ -199,16 +199,25 @@ final class WalkthroughTests: XCTestCase {
     }
 
     private func tap(button label: String) {
-        let button = app.buttons[label].firstMatch
-        if button.waitForExistence(timeout: 4) { button.tap(); wait(0.6) } else { missing(label) }
+        let exact = NSPredicate(format: "label == %@", label)
+        tapFirst(app.buttons.matching(exact), orAny: app.descendants(matching: .any).matching(exact), named: label)
     }
 
     private func tap(buttonContaining text: String) {
-        let button = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
-        let alsoText = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
-        if alsoText.waitForExistence(timeout: 4) { alsoText.tap(); wait(0.6) }
-        else if button.exists { button.tap(); wait(0.6) }
-        else { missing(text) }
+        let has = NSPredicate(format: "label CONTAINS[c] %@", text)
+        tapFirst(app.buttons.matching(has), orAny: app.descendants(matching: .any).matching(has), named: text)
+    }
+
+    /// Taps the first matching element that can be tapped, scrolling a little if it's off screen.
+    private func tapFirst(_ buttons: XCUIElementQuery, orAny any: XCUIElementQuery, named name: String) {
+        for attempt in 0..<3 {
+            for query in [buttons, any] {
+                let found = query.allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+                if let found { found.tap(); wait(0.7); return }
+            }
+            if attempt == 0 { wait(1.5) } else { app.swipeUp() }
+        }
+        missing(name)
     }
 
     private func open(recipe title: String) {
