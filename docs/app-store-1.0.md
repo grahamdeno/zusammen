@@ -97,7 +97,7 @@ recorded in `docs/screenshots/photos/LICENSES.md` (Graham, 2026-12-18). No real 
 
 - [ ] Invites work in Production (`cloudkit.share` deployed; see roadmap).
 - [ ] Test build of 1.0 passed on Graham's phone.
-- [x] Graham approved the listing text as written (2026-12-18). Still to approve: the privacy answers and the age rating.
+- [x] Graham approved the listing text as written, the App Privacy answer ("Data Not Collected") and the 4+ age rating (2026-12-18).
 - [x] Privacy and support pages live at zusammen.tangomike.app and /privacy (Grok, 2026-12-18).
 - [ ] Screenshots made.
 - [ ] Fable go-live assessment (Zusammen Review).
