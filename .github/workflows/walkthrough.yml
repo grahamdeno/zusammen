@@ -57,6 +57,7 @@ jobs:
           xcodebuild test \
             -project Zusammen.xcodeproj \
             -scheme ZusammenWalkthrough \
+            -skip-testing:ZusammenUITests/AppStoreScreens \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -resultBundlePath walk.xcresult \
             -derivedDataPath build/dd \

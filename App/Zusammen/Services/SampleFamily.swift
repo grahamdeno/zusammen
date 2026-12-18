@@ -55,6 +55,13 @@ enum SampleFamily {
                    story: "Thanksgiving only.",
                    ingredients: ["1 lb green beans", "1 can mushroom soup", "1 cup fried onions", "½ cup milk"],
                    steps: ["Mix the beans, soup and milk in a dish.", "Top with the onions and bake 25 minutes."]),
+            recipe("r-roast", "Sunday Pot Roast", by: "sample-oma", "Oma", days: 12,
+                   story: "The smell of every Sunday afternoon.",
+                   ingredients: ["3 lb chuck roast", "1 tbsp salt", "2 onions, quartered", "4 carrots", "1 lb small potatoes", "2 cups beef broth"],
+                   steps: ["Salt the roast well and let it sit 30 minutes.",
+                           "Brown it hard on every side in a heavy pot.",
+                           "Add the onions, carrots, potatoes and broth.",
+                           "Cover and cook at 300°F for 3 hours, until it falls apart."]),
             recipe("r-quesadilla", "Tex-Mex Quesadilla", by: me, "Sam", days: 9,
                    story: "",
                    ingredients: ["2 cups shredded Monterey Jack", "8 flour tortillas", "2 tbsp sour cream", "2 tbsp chopped cilantro", "Kosher salt"],
@@ -62,13 +69,31 @@ enum SampleFamily {
                            "Fill the tortillas with the cheese and fold.",
                            "Cook each side 3 minutes until golden."]),
         ]
-        let clips = [
+        var clips = [
             Clip(id: "c-q1", recipeID: "r-cake", stepID: "r-cake-s3", authorName: "Ben", authorID: "sample-ben",
                  caption: "How gently is gently?", video: nil, created: now.addingTimeInterval(-3600)),
             Clip(id: "c-q2", recipeID: "r-tuna", stepID: "r-tuna-s2", authorName: "Aunt Lisa", authorID: "sample-lisa",
                  caption: "Is the wasabi strong? Kids are coming.", video: nil, created: now.addingTimeInterval(-7200)),
         ]
-        return (all.map(\.0), all.flatMap(\.1), clips)
+        // App Store screenshots only: public sample photos and a short answer video, passed in by the screenshot run.
+        // Paths on the Mac running the simulator; never set in a normal launch.
+        let env = ProcessInfo.processInfo.environment
+        var recipes = all.map(\.0)
+        if let folder = env["SAMPLE_PHOTOS"] {
+            let files = ["r-cake": "apple-cake", "r-tuna": "tuna-salad", "r-beans": "green-bean-casserole",
+                         "r-quesadilla": "quesadilla", "r-roast": "pot-roast"]
+            for i in recipes.indices {
+                guard let name = files[recipes[i].id] else { continue }
+                let url = URL(fileURLWithPath: folder).appendingPathComponent(name + ".jpg")
+                if FileManager.default.fileExists(atPath: url.path) { recipes[i].dishPhoto = url }
+            }
+        }
+        if let video = env["SAMPLE_VIDEO"], FileManager.default.fileExists(atPath: video) {
+            clips.append(Clip(id: "c-a1", recipeID: "r-cake", stepID: "r-cake-s3", authorName: "Oma", authorID: "sample-oma",
+                              caption: "", video: URL(fileURLWithPath: video), created: now.addingTimeInterval(-1800),
+                              transcript: "Like this, see? Turn the bowl and lift from the bottom. If you stir, the apples break."))
+        }
+        return (recipes, all.flatMap(\.1), clips)
     }
 }
 

@@ -28,6 +28,7 @@ Anything below uploads a build or changes something live. Check this list before
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
 | Running `walkthrough.yml` by hand | Walks the app in a simulator with a made-up family (launch argument `-sampleFamily` or `-firstLaunch`, never iCloud) and keeps the screenshots as a 7-day workflow file; uploads nothing to Apple | None |
+| Running `screenshots.yml` by hand, or a push whose message has `[screenshots]` | Makes the App Store screenshots in a simulator from the sample family and commits them to a new branch `screenshots/run-<number>`. Uploads nothing to Apple | None |
 | Vercel project `zusammen-site` for `site/` (zusammen.tangomike.app; Graham's go 2026-12-18) | Each push to `app/next` or `main` that changes `site/` updates the live support and privacy pages | Changes to `site/` need Graham's go |
 | Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
 
