@@ -41,6 +41,9 @@ final class AppStoreScreens: XCTestCase {
         tap(containing: "Next step")
         tap(containing: "Next step")
         tap(containing: "45 min timer")
+        // Starting a timer asks for notifications the first time; answer it so the alert isn't in the picture.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
         wait(2)
         snap("04-cook")
         tap(containing: "Close")
