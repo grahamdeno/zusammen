@@ -208,48 +208,7 @@ struct RecipeView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 8) {
-                if let toast {
-                    HStack(spacing: 12) {
-                        Text(toast).font(.subheadline).foregroundStyle(Theme.ink)
-                        if toastUndo != nil {
-                            Button("Undo") { toastUndo?(); self.toast = nil; toastUndo = nil }
-                                .buttonStyle(TextButtonStyle())
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .floatingGlass(in: Capsule())
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .accessibilityElement(children: .contain)
-                }
-                if let place = savedPlace, !steps.isEmpty {
-                    Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
-                        .buttonStyle(TextButtonStyle())
-                }
-                HStack(spacing: 8) {
-                    Button {
-                        shopping.add(live, when: "Soon")
-                        let count = live.ingredients.count
-                        show(count == 1 ? "1 item added to your list" : "\(count) items added to your list") { shopping.undoLastAdd() }
-                    } label: {
-                        Text("Add to list").font(.headline).foregroundStyle(Theme.pine)
-                            .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(live.ingredients.isEmpty)
-                    if !steps.isEmpty {
-                        Button(savedPlace.map { "Continue at step \($0.step + 1)" } ?? "Cook this") { cooking = true }
-                            .buttonStyle(PrimaryButtonStyle(floating: true))
-                            .layoutPriority(1)
-                    }
-                }
-                .padding(7)
-                .floatingGlass(in: RoundedRectangle(cornerRadius: 34))
-            }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 6)
-        }
+        .safeAreaInset(edge: .bottom) { bottomBar }
         .fullScreenCover(item: $openStep) { step in
             StepVolleyView(recipe: live, step: step).environmentObject(store)
         }
@@ -263,7 +222,7 @@ struct RecipeView: View {
         .sheet(isPresented: $editingRecipe) { RecipeEditor(editing: live) }
         .sheet(isPresented: $adapting) { RecipeEditor(editing: nil, adapting: live) }
         .sheet(isPresented: $noteEditing, onDismiss: { nextTimeNote = CookLog.note(live.id) }) {
-            NoteSheet(recipeID: live.id).presentationDetents([.medium])
+            NextTimeNoteSheet(recipeID: live.id).presentationDetents([.medium])
         }
         .sheet(isPresented: $copying) {
             CopyToFamilySheet(recipe: live) { text in
@@ -280,27 +239,7 @@ struct RecipeView: View {
                 }
             }
         }
-        .sheet(isPresented: $showCard) {
-            let pages = live.cardPages.isEmpty ? [live.cardPhoto].compactMap { $0 } : live.cardPages
-            NavigationStack {
-                TabView {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                        if let image = UIImage(contentsOfFile: page.path) {
-                            ScrollView([.vertical, .horizontal]) {
-                                Image(uiImage: image).resizable().scaledToFit()
-                                    .frame(width: UIScreen.main.bounds.width - 24)
-                            }
-                            .accessibilityLabel("Original recipe card, page \(index + 1) of \(pages.count)")
-                        }
-                    }
-                }
-                .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
-                .indexViewStyle(.page(backgroundDisplayMode: .always))
-                .navigationTitle(pages.count > 1 ? "The original card (\(pages.count) pages)" : "The original card")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
-            }
-        }
+        .sheet(isPresented: $showCard) { cardSheet }
         .confirmationDialog("Block \(live.cookName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
             Button("Block", role: .destructive) { Task { await store.block(live.cookID); dismiss() } }
         } message: {
@@ -425,6 +364,71 @@ struct RecipeView: View {
         }
     }
 
+    private var bottomBar: some View {
+            VStack(spacing: 8) {
+            if let toast {
+                    HStack(spacing: 12) {
+                        Text(toast).font(.subheadline).foregroundStyle(Theme.ink)
+                        if toastUndo != nil {
+                            Button("Undo") { toastUndo?(); self.toast = nil; toastUndo = nil }
+                                .buttonStyle(TextButtonStyle())
+                        }
+                    }
+                    .padding(.horizontal, 18)
+                    .floatingGlass(in: Capsule())
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .accessibilityElement(children: .contain)
+                }
+                if let place = savedPlace, !steps.isEmpty {
+                    Button("Start over") { CookPlace.clear(live.id); savedPlace = nil }
+                        .buttonStyle(TextButtonStyle())
+                }
+                HStack(spacing: 8) {
+                    Button {
+                        shopping.add(live, when: "Soon")
+                        let count = live.ingredients.count
+                        show(count == 1 ? "1 item added to your list" : "\(count) items added to your list") { shopping.undoLastAdd() }
+                    } label: {
+                        Text("Add to list").font(.headline).foregroundStyle(Theme.pine)
+                            .frame(maxWidth: .infinity, minHeight: 54).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(live.ingredients.isEmpty)
+                    if !steps.isEmpty {
+                        Button(savedPlace.map { "Continue at step \($0.step + 1)" } ?? "Cook this") { cooking = true }
+                            .buttonStyle(PrimaryButtonStyle(floating: true))
+                            .layoutPriority(1)
+                    }
+                }
+                .padding(7)
+                .floatingGlass(in: RoundedRectangle(cornerRadius: 34))
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private var cardSheet: some View {
+            let pages = live.cardPages.isEmpty ? [live.cardPhoto].compactMap { $0 } : live.cardPages
+            NavigationStack {
+                TabView {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
+                        if let image = UIImage(contentsOfFile: page.path) {
+                            ScrollView([.vertical, .horizontal]) {
+                                Image(uiImage: image).resizable().scaledToFit()
+                                    .frame(width: UIScreen.main.bounds.width - 24)
+                            }
+                            .accessibilityLabel("Original recipe card, page \(index + 1) of \(pages.count)")
+                        }
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: pages.count > 1 ? .always : .never))
+                .indexViewStyle(.page(backgroundDisplayMode: .always))
+                .navigationTitle(pages.count > 1 ? "The original card (\(pages.count) pages)" : "The original card")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showCard = false } } }
+            }
+            }
+
     /// Opens the editor filled in with this recipe; nothing is saved until Add.
     private func makeMine() async {
         adapting = true
@@ -529,7 +533,7 @@ struct CopyToFamilySheet: View {
 }
 
 /// Your private note for next time on a recipe, kept on this iPhone.
-struct NoteSheet: View {
+struct NextTimeNoteSheet: View {
     let recipeID: String
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
