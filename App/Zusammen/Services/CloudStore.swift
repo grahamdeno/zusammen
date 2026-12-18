@@ -176,6 +176,7 @@ final class CloudStore: ObservableObject {
         familyName = family.name
         currentFamilyID = family.id
         UserDefaults.standard.set(family.id, forKey: "currentFamily")
+        ShoppingList.shared.use(family: family.id)
     }
 
     /// Moves to another family this person belongs to.
@@ -815,12 +816,14 @@ final class CloudStore: ObservableObject {
         let zone = family.zoneID
         let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zone)
         let record = CKRecord(recordType: "Recipe", recordID: recipeID)
-        let origin = "From \(familyTitle)."
+        // The copy is the copier's own recipe in the other family, crediting the cook: the original cook may not be
+        // in that family and didn't choose to share there (data safety review, 2026-12-17).
+        let origin = recipe.cookID == myID ? "From \(familyTitle)." : "From \(recipe.cookName)'s recipe in \(familyTitle)."
         record["title"] = recipe.title as CKRecordValue
         record["story"] = (recipe.story.isEmpty ? origin : origin + "\n\n" + recipe.story) as CKRecordValue
         record["ingredients"] = recipe.ingredients.joined(separator: "\n") as CKRecordValue
-        record["cookName"] = recipe.cookName as CKRecordValue
-        record["cookID"] = recipe.cookID as CKRecordValue
+        record["cookName"] = displayName as CKRecordValue
+        record["cookID"] = myID as CKRecordValue
         if let card = recipe.cardPhoto, FileManager.default.fileExists(atPath: card.path) {
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try? FileManager.default.copyItem(at: card, to: copy)

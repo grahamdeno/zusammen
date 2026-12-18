@@ -102,18 +102,22 @@ enum Rules {
     static let aisles = ["Produce", "Meat and fish", "Dairy and eggs", "Bakery", "Pantry", "Spices", "Frozen", "Drinks", "Other"]
 
     static func aisle(for name: String) -> String {
-        let n = " " + name.lowercased() + " "
+        // Words match only from their start ("ham" isn't in "graham"), and a few known names come first.
+        let n = " " + name.lowercased().replacingOccurrences(of: "-", with: " ") + " "
         let map: [(String, [String])] = [
+            ("Produce", ["eggplant", "watermelon", "bell pepper", "green bean"]),
+            ("Pantry", ["peanut butter", "coconut milk", "cream of", "baking powder", "baking soda", "graham"]),
+            ("Other", ["foil", "paper towel", "plastic wrap", "parchment"]),
             ("Dairy and eggs", ["milk", "cream", "butter", "cheese", "yogurt", "yoghurt", "egg", "quark", "sour cream", "buttermilk"]),
-            ("Spices", ["salt", "pepper", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
+            ("Spices", ["salt", "pepper", "peppercorn", "chili powder", "chilli powder", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
             ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak"]),
-            ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
+            ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "strawberr", "blueberr", "raspberr", "cranberr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
             ("Bakery", ["bread", "roll", "bun", "tortilla", "baguette", "pretzel"]),
             ("Frozen", ["frozen", "ice cream", "peas"]),
             ("Drinks", ["wine", "beer", "juice", "coffee", "tea", "soda", "water"]),
-            ("Pantry", ["flour", "sugar", "oil", "vinegar", "mustard", "rice", "pasta", "noodle", "stock", "broth", "baking", "yeast", "honey", "jam", "oat", "breadcrumb", "can ", "tin", "bean", "lentil", "sauce", "ketchup", "chocolate", "cocoa", "nut", "raisin", "corn"]),
+            ("Pantry", ["flour", "sugar", "oil", "vinegar", "mustard", "rice", "pasta", "noodle", "stock", "broth", "baking", "yeast", "honey", "jam", "oat", "breadcrumb", "can ", "tin", "bean", "lentil", "sauce", "ketchup", "chocolate", "cocoa", "nut", "walnut", "peanut", "almond", "pecan", "hazelnut", "raisin", "corn", "cornstarch"]),
         ]
-        for (aisle, words) in map where words.contains(where: { n.contains($0) }) { return aisle }
+        for (aisle, words) in map where words.contains(where: { n.contains(" " + $0) }) { return aisle }
         return "Other"
     }
 

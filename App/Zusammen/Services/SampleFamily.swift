@@ -85,6 +85,7 @@ extension CloudStore {
         if families.isEmpty { families = SampleFamily.families() }
         let family = families.first { $0.id == currentFamilyID } ?? families[0]
         currentFamilyID = family.id
+        ShoppingList.shared.use(family: family.id)
         familyName = family.name
         isOwner = family.isOwner
         let sample = SampleFamily.recipes()

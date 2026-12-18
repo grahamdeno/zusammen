@@ -124,4 +124,15 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(split.ingredients, ["2 cups flour", "½ tsp salt", "Pinch of nutmeg", "3 eggs, beaten"])
         XCTAssertEqual(split.steps, ["Mix the dry things together.", "Bake 30 minutes at 350"])
     }
+
+    func testAislesMatchWholeWords() {
+        XCTAssertEqual(Rules.aisle(for: "graham crackers"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "eggplant"), "Produce")
+        XCTAssertEqual(Rules.aisle(for: "peanut butter"), "Pantry")
+        XCTAssertEqual(Rules.aisle(for: "watermelon"), "Produce")
+        XCTAssertEqual(Rules.aisle(for: "aluminum foil"), "Other")
+        XCTAssertEqual(Rules.aisle(for: "ham"), "Meat and fish")
+        XCTAssertEqual(Rules.aisle(for: "eggs"), "Dairy and eggs")
+        XCTAssertEqual(Rules.aisle(for: "milk"), "Dairy and eggs")
+    }
 }

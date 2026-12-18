@@ -28,22 +28,47 @@ final class ShoppingList: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published private(set) var planned: [Planned] = []
 
-    private let file: URL
+    /// One list per family, so one family's items never go to another's iCloud (data safety review, 2026-12-17).
+    private var file: URL
+    private var familyID = ""
+    /// Items changed on this phone that iCloud hasn't confirmed yet (offline in the shop). They win over iCloud's copy
+    /// and are sent again until they go through.
+    private var unsent: Set<String> = []
 
     private init() {
+        file = Self.url(for: "")
+    }
+
+    private static func url(for familyID: String) -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
-        file = support.appendingPathComponent("shopping.json")
-        if let data = try? Data(contentsOf: file),
-           let saved = try? JSONDecoder().decode(Saved.self, from: data) {
+        let safe = familyID.isEmpty ? "" : "-" + String(familyID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) ? Character($0) : "-" })
+        return support.appendingPathComponent("shopping\(safe).json")
+    }
+
+    /// Switches to a family's own list.
+    func use(family id: String) {
+        guard id != familyID else { return }
+        familyID = id
+        file = Self.url(for: id)
+        isShared = false
+        items = []; planned = []; unsent = []
+        // The list from before lists were per family moves to the first family opened.
+        let legacy = Self.url(for: "")
+        if !FileManager.default.fileExists(atPath: file.path), FileManager.default.fileExists(atPath: legacy.path) {
+            try? FileManager.default.moveItem(at: legacy, to: file)
+        }
+        if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data) {
             items = saved.items
             planned = saved.planned
+            unsent = Set(saved.unsent ?? [])
         }
     }
 
     private struct Saved: Codable {
         var items: [Item]
         var planned: [Planned]
+        var unsent: [String]?
     }
 
     /// Whether the list is the family's shared one.
@@ -53,23 +78,32 @@ final class ShoppingList: ObservableObject {
     func cloudItems(_ cloud: [Item], shared: Bool) {
         guard shared else { return }
         isShared = true
-        items = cloud.sorted { !$0.checked && $1.checked }
+        // What this phone changed but couldn't send yet stays as this phone has it.
+        let local = items.filter { unsent.contains($0.id) }
+        var merged = cloud.filter { item in !local.contains { $0.id == item.id } } + local
+        merged.sort { !$0.checked && $1.checked }
+        items = merged
         persist()
+        if !local.isEmpty { push(local) }
     }
 
     private func push(_ changed: [Item]) {
+        unsent.formUnion(changed.map(\.id))
+        persist()
         Task {
             do {
                 try await CloudStore.shared.saveShopping(changed)
                 isShared = true
+                unsent.subtract(changed.map(\.id))
+                persist()
             } catch {
-                // Older iCloud schema: the list stays on this phone.
+                // Offline or an older iCloud schema: kept on this phone and sent again later.
             }
         }
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned)) {
+        if let data = try? JSONEncoder().encode(Saved(items: items, planned: planned, unsent: Array(unsent))) {
             try? data.write(to: file, options: .atomic)
         }
     }
@@ -84,8 +118,10 @@ final class ShoppingList: ObservableObject {
             planned.append(Planned(id: recipe.id, title: recipe.title, when: when))
         }
         var open = items.filter { !$0.checked }
+        // Half, Double or Triple on the recipe carries to the list.
+        let factor = Servings.shared.factor(recipe.id)
         for line in recipe.ingredients {
-            let next = Rules.parseIngredient(Rules.tidyUnits(line))
+            let next = Rules.parseIngredient(Rules.tidyUnits(Rules.scaled(line, by: factor)))
             guard !next.name.isEmpty else { continue }
             if let i = open.firstIndex(where: { $0.name == next.name && $0.unit == next.unit }) {
                 if let a = open[i].quantity, let b = next.quantity { open[i].quantity = a + b }
