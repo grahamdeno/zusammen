@@ -7,19 +7,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen uses the camera to record videos about a recipe step for your family."
+            "value": "Zusammen uses the camera for videos about a recipe step, photos of a dish, and scanning recipe cards."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen usa la cámara para grabar videos de un paso de la receta para tu familia."
+            "value": "Zusammen usa la cámara para videos de un paso de la receta, fotos de un plato y escanear tarjetas de recetas."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen nutzt die Kamera, um Videos zu einem Rezeptschritt für deine Familie aufzunehmen."
+            "value": "Zusammen nutzt die Kamera für Videos zu einem Rezeptschritt, Fotos von Gerichten und das Scannen von Rezeptkarten."
           }
         }
       }
@@ -30,19 +30,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen records sound with the videos you send your family."
+            "value": "Zusammen records sound with the videos you send your family, and listens for “next” and “back” when you cook hands-free."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen graba el sonido de los videos que envías a tu familia."
+            "value": "Zusammen graba el sonido de los videos que envías a tu familia y escucha “next” y “back” cuando cocinas con manos libres."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen nimmt den Ton der Videos auf, die du deiner Familie schickst."
+            "value": "Zusammen nimmt den Ton deiner Videos an die Familie auf und hört beim freihändigen Kochen auf “next” und “back”."
           }
         }
       }
@@ -53,19 +53,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen turns what's said in a video into captions, on this iPhone."
+            "value": "Zusammen turns what's said in a video into captions, and understands your voice when you cook hands-free, all on this iPhone."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen convierte lo que se dice en un video en subtítulos, en este iPhone."
+            "value": "Zusammen convierte lo que se dice en un video en subtítulos y entiende tu voz cuando cocinas con manos libres, todo en este iPhone."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zusammen macht aus dem Gesprochenen in einem Video Untertitel, direkt auf diesem iPhone."
+            "value": "Zusammen macht aus dem Gesprochenen in Videos Untertitel und versteht beim freihändigen Kochen deine Stimme, alles auf diesem iPhone."
           }
         }
       }

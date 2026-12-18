@@ -335,6 +335,7 @@ struct MadeViewer: View {
     let recipe: Recipe
     @State private var recording = false
     @State private var confirmRemove = false
+    @State private var confirmBlock = false
     @State private var message: String?
 
     var body: some View {
@@ -373,7 +374,30 @@ struct MadeViewer: View {
             .background(Theme.ground)
             .navigationTitle(post.isMadeAnswer ? String(localized: "\(post.authorName) answered") : String(localized: "\(post.authorName) made it"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                // Report and Block on everything someone else shared (App Review 1.2).
+                if post.authorID != store.myID {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu {
+                            Button("Report") {
+                                Report.compose(what: String(localized: "a photo or video on \(recipe.title)"), by: post.authorName, in: store.familyTitle)
+                            }
+                            Button("Block \(post.authorName)", role: .destructive) { confirmBlock = true }
+                        } label: {
+                            Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("More")
+                    }
+                }
+            }
+            .confirmationDialog("Block \(post.authorName)?", isPresented: $confirmBlock, titleVisibility: .visible) {
+                Button("Block", role: .destructive) {
+                    Task { await store.block(post.authorID, name: post.authorName); dismiss() }
+                }
+            } message: {
+                Text("You won't see their videos, notes or recipes on this iPhone. They aren't told. You can unblock them in Settings.")
+            }
             .fullScreenCover(isPresented: $recording) {
                 RecorderView(prompt: String(localized: "Answer \(post.authorName)"), audience: String(localized: "Everyone in \(store.familyTitle)")) { url, caption in
                     recording = false

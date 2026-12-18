@@ -109,7 +109,7 @@ struct StartFamilyView: View {
                             .frame(width: 60, height: 80)
                             .overlay(Image(systemName: "play.fill").foregroundStyle(.white))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Heidi asked").font(.subheadline.bold())
+                            Text("Lena asked").font(.subheadline.bold())
                             Text("\u{201C}How gently is gently?\u{201D}").font(.subheadline).foregroundStyle(Theme.muted)
                             Text("Oma answered · 0:22").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         }
@@ -119,7 +119,7 @@ struct StartFamilyView: View {
                 .padding(14)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Example: on step 3 of Oma's apple cake, Heidi asked how gently is gently, and Oma answered with a video.")
+                .accessibilityLabel("Example: on step 3 of Oma's apple cake, Lena asked how gently is gently, and Oma answered with a video.")
             }
             .padding(24)
         }

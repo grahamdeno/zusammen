@@ -535,6 +535,17 @@ struct SettingsSheet: View {
                         Text("Private by design").font(.heading(18)).foregroundStyle(Theme.ink)
                         Text("Your family's recipes and videos live in iCloud and are shared only with the people in this family. Zusammen has no servers, ads or tracking. Importing a recipe opens only the web page you paste.")
                             .font(.callout).foregroundStyle(Theme.muted)
+                        // The app's own pages, in Safari.
+                        Link(destination: SiteLinks.privacy) {
+                            Text("Privacy policy").font(.callout.bold()).foregroundStyle(Theme.accent)
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityHint("Opens in Safari")
+                        Link(destination: SiteLinks.support) {
+                            Text("Help and support").font(.callout.bold()).foregroundStyle(Theme.accent)
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityHint("Opens in Safari")
                     }
                     .padding(16)
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))

@@ -2225,6 +2225,22 @@
         }
       }
     },
+    "Dark": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dunkel"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oscuro"
+          }
+        }
+      }
+    },
     "Dark is easier on the eyes in a dim kitchen.": {
       "localizations": {
         "de": {
@@ -2497,6 +2513,22 @@
         }
       }
     },
+    "Double": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doppelt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doble"
+          }
+        }
+      }
+    },
     "Drafted on this iPhone. Nothing was sent anywhere.": {
       "localizations": {
         "de": {
@@ -2657,18 +2689,18 @@
         }
       }
     },
-    "Example: on step 3 of Oma's apple cake, Heidi asked how gently is gently, and Oma answered with a video.": {
+    "Example: on step 3 of Oma's apple cake, Lena asked how gently is gently, and Oma answered with a video.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beispiel: Bei Schritt 3 von Omas Apfelkuchen hat Heidi gefragt, wie vorsichtig vorsichtig ist, und Oma hat mit einem Video geantwortet."
+            "value": "Beispiel: Bei Schritt 3 von Omas Apfelkuchen hat Lena gefragt, wie vorsichtig vorsichtig ist, und Oma hat mit einem Video geantwortet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ejemplo: en el paso 3 del pastel de manzana de Oma, Heidi preguntó qué tan suave es suave, y Oma respondió con un video."
+            "value": "Ejemplo: en el paso 3 del pastel de manzana de Oma, Lena preguntó qué tan suave es suave, y Oma respondió con un video."
           }
         }
       }
@@ -3041,6 +3073,22 @@
         }
       }
     },
+    "Half": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hälfte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitad"
+          }
+        }
+      }
+    },
     "Hands-free (voice)": {
       "localizations": {
         "de": {
@@ -3121,18 +3169,18 @@
         }
       }
     },
-    "Heidi asked": {
+    "Help and support": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heidi hat gefragt"
+            "value": "Hilfe und Support"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Heidi preguntó"
+            "value": "Ayuda y soporte"
           }
         }
       }
@@ -3213,6 +3261,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No te muevas."
+          }
+        }
+      }
+    },
+    "Hold the phone flat above the dish.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halt das Telefon flach über das Gericht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostén el teléfono plano sobre el plato."
           }
         }
       }
@@ -3665,6 +3729,22 @@
         }
       }
     },
+    "Lena asked": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lena hat gefragt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lena preguntó"
+          }
+        }
+      }
+    },
     "Let the family see I'm cooking": {
       "localizations": {
         "de": {
@@ -3693,6 +3773,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fototeca"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hell"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claro"
           }
         }
       }
@@ -3757,6 +3853,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escuchando en este iPhone. Di \"next\", \"back\", \"read it\" o \"timer\"."
+          }
+        }
+      }
+    },
+    "Looks good. Fill the circle.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieht gut aus. Füll den Kreis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ve bien. Llena el círculo."
+          }
+        }
+      }
+    },
+    "Looks good. Get down to plate level.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieht gut aus. Geh auf Tellerhöhe."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ve bien. Bájate a la altura del plato."
           }
         }
       }
@@ -3853,6 +3981,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gestionar %@"
+          }
+        }
+      }
+    },
+    "Match iPhone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie das iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como el iPhone"
           }
         }
       }
@@ -4593,6 +4737,22 @@
         }
       }
     },
+    "Opens in Safari": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet sich in Safari"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se abre en Safari"
+          }
+        }
+      }
+    },
     "Opens this step's videos": {
       "localizations": {
         "de": {
@@ -4861,6 +5021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paso anterior"
+          }
+        }
+      }
+    },
+    "Privacy policy": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzerklärung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Política de privacidad"
           }
         }
       }
@@ -6817,6 +6993,22 @@
         }
       }
     },
+    "That doesn't look like a web address. Copy the page's link and paste it here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das sieht nicht nach einer Webadresse aus. Kopier den Link der Seite und füg ihn hier ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no parece una dirección web. Copia el enlace de la página y pégalo aquí."
+          }
+        }
+      }
+    },
     "That invite couldn't be opened. ": {
       "localizations": {
         "de": {
@@ -6829,6 +7021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo abrir esa invitación. "
+          }
+        }
+      }
+    },
+    "That page is too large to read.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Seite ist zu groß zum Lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa página es demasiado grande para leerla."
           }
         }
       }
@@ -7025,6 +7233,22 @@
         }
       }
     },
+    "The page couldn't be opened. Check the link and your connection, then try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Seite konnte nicht geöffnet werden. Prüf den Link und deine Verbindung und versuch es noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir la página. Revisa el enlace y tu conexión y vuelve a intentarlo."
+          }
+        }
+      }
+    },
     "The recipe is saved, but its photo didn't upload. Tap %@ to try the photo again.": {
       "localizations": {
         "de": {
@@ -7217,6 +7441,22 @@
         }
       }
     },
+    "This page doesn't describe its recipe in the standard way, so it can't be imported. You can type it instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Seite beschreibt ihr Rezept nicht im üblichen Format, daher kann es nicht importiert werden. Du kannst es stattdessen eintippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta página no describe su receta de la forma estándar, así que no se puede importar. Puedes escribirla."
+          }
+        }
+      }
+    },
     "This removes the family's %@, %@ and its shopping list for all %@. It can't be undone.": {
       "localizations": {
         "de": {
@@ -7325,6 +7565,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Muy oscuro. Acércate a una ventana, sin flash."
+          }
+        }
+      }
+    },
+    "Triple": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dreifach"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Triple"
           }
         }
       }
@@ -8305,6 +8561,22 @@
         }
       }
     },
+    "a photo or video on %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ein Foto oder Video zu %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "una foto o video en %@"
+          }
+        }
+      }
+    },
     "a video on %@, step %lld": {
       "localizations": {
         "de": {
@@ -8317,6 +8589,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "un video en %1$@, paso %2$lld"
+          }
+        }
+      }
+    },
+    "iCloud couldn't finish that. Try again in a moment.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud konnte das nicht abschließen. Versuch es gleich noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no pudo terminarlo. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud konnte das nicht sichern. Versuch es gleich noch einmal. Wenn es weiter passiert, findest du in den Einstellungen die Details für uns."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud no pudo guardarlo. Inténtalo de nuevo en un momento. Si sigue pasando, en Ajustes están los detalles para enviarnos."
+          }
+        }
+      }
+    },
+    "iCloud is restricted on this iPhone, for example by Screen Time or a work profile, so Zusammen can't open your family.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud ist auf diesem iPhone eingeschränkt, zum Beispiel durch Bildschirmzeit oder ein Arbeitsprofil, daher kann Zusammen deine Familie nicht öffnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud está restringido en este iPhone, por ejemplo por Tiempo de uso o un perfil de trabajo, así que Zusammen no puede abrir tu familia."
+          }
+        }
+      }
+    },
+    "iCloud isn't ready yet. Check that you're signed in to iCloud in Settings, then try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud ist noch nicht bereit. Prüf in den Einstellungen, ob du bei iCloud angemeldet bist, und versuch es dann noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud aún no está listo. Comprueba en Ajustes que has iniciado sesión en iCloud y vuelve a intentarlo."
           }
         }
       }

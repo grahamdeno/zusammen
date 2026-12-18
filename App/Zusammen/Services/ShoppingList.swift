@@ -229,7 +229,10 @@ final class Servings: ObservableObject {
         UserDefaults.standard.set(factors, forKey: "servings")
     }
 
-    static func label(_ factor: Double) -> String { factor == 0.5 ? "Half" : factor == 1 ? "1×" : factor == 2 ? "Double" : factor == 3 ? "Triple" : "\(Int(factor))×" }
+    static func label(_ factor: Double) -> String {
+        factor == 0.5 ? String(localized: "Half") : factor == 1 ? "1×" : factor == 2 ? String(localized: "Double")
+            : factor == 3 ? String(localized: "Triple") : "\(Int(factor))×"
+    }
 }
 
 /// The ½× 1× 2× 3× control.

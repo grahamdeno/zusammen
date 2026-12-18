@@ -26,7 +26,7 @@ final class HandsFree: ObservableObject {
             problem = String(localized: "Turn on Microphone and Speech Recognition for Zusammen in Settings to cook hands-free.")
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US")) /* the commands are English words, so listen in English */,
               recognizer.supportsOnDeviceRecognition else {
             problem = String(localized: "Hands-free needs speech recognition on this iPhone, which isn't available for your language yet.")
             return

@@ -19,10 +19,10 @@ enum RecipeImporter {
 
         var errorDescription: String? {
             switch self {
-            case .badAddress: return "That doesn't look like a web address. Copy the page's link and paste it here."
-            case .unreachable: return "The page couldn't be opened. Check the link and your connection, then try again."
-            case .tooLarge: return "That page is too large to read."
-            case .noRecipe: return "This page doesn't describe its recipe in the standard way, so it can't be imported. You can type it instead."
+            case .badAddress: return String(localized: "That doesn't look like a web address. Copy the page's link and paste it here.")
+            case .unreachable: return String(localized: "The page couldn't be opened. Check the link and your connection, then try again.")
+            case .tooLarge: return String(localized: "That page is too large to read.")
+            case .noRecipe: return String(localized: "This page doesn't describe its recipe in the standard way, so it can't be imported. You can type it instead.")
             }
         }
     }

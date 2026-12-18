@@ -102,9 +102,9 @@ enum Appearance: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .system: "Match iPhone"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .system: String(localized: "Match iPhone")
+        case .light: String(localized: "Light")
+        case .dark: String(localized: "Dark")
         }
     }
     var scheme: ColorScheme? {

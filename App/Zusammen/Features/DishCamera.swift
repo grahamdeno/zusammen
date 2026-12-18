@@ -94,8 +94,8 @@ final class DishCameraModel: NSObject, ObservableObject {
     var hint: String {
         if isDark { return String(localized: "Too dark. Move near a window, no flash.") }
         if isMoving { return String(localized: "Hold still.") }
-        if mode == .above && !isLevel { return "Hold the phone flat above the dish." }
-        return mode == .above ? "Looks good. Fill the circle." : "Looks good. Get down to plate level."
+        if mode == .above && !isLevel { return String(localized: "Hold the phone flat above the dish.") }
+        return mode == .above ? String(localized: "Looks good. Fill the circle.") : String(localized: "Looks good. Get down to plate level.")
     }
 
     func start() async {

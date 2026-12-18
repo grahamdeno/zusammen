@@ -52,7 +52,7 @@ final class CloudStore: ObservableObject {
         let id: String
         let name: String
         var isFounder = false
-        /// When they joined (their Member record was made), for "Heidi joined".
+        /// When they joined (their Member record was made), for "Lena joined".
         var joined: Date? = nil
     }
     /// Recipe and people counts for each family, from the last time it was open, so the switcher can show them.
@@ -1076,9 +1076,9 @@ final class CloudStore: ObservableObject {
         case .noAccount:
             return String(localized: "Zusammen keeps your family's recipes in iCloud. Open Settings, tap your name at the top, and sign in to iCloud, then come back.")
         case .restricted:
-            return "iCloud is restricted on this iPhone, for example by Screen Time or a work profile, so Zusammen can't open your family."
+            return String(localized: "iCloud is restricted on this iPhone, for example by Screen Time or a work profile, so Zusammen can't open your family.")
         case .temporarilyUnavailable:
-            return "iCloud isn't ready yet. Check that you're signed in to iCloud in Settings, then try again."
+            return String(localized: "iCloud isn't ready yet. Check that you're signed in to iCloud in Settings, then try again.")
         default:
             return String(localized: "Zusammen couldn't check your iCloud account. Make sure you're online and signed in to iCloud, then try again.")
         }
@@ -1100,9 +1100,9 @@ final class CloudStore: ObservableObject {
             case .participantMayNeedVerification:
                 return String(localized: "Apple needs to confirm this invite is for you. Open the link again from Messages or Mail.")
             case .invalidArguments, .serverRejectedRequest:
-                return "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us."
+                return String(localized: "iCloud couldn't save that. Try again in a moment. If it keeps happening, Settings has the details to send us.")
             default:
-                return "iCloud couldn't finish that. Try again in a moment."
+                return String(localized: "iCloud couldn't finish that. Try again in a moment.")
             }
         }
         return error.localizedDescription
