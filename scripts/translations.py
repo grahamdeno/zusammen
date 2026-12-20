@@ -3,6 +3,8 @@
 # Spanish uses "tú"; German uses "du". Cooking words (units, aisles) stay as they are in the recipe.
 
 T = {
+"All": ("Todas", "Alle"),
+"Joined": ("Te uniste", "Beigetreten"),
 "All families": ("Todas las familias", "Alle Familien"),
 "Everything you can see, together": ("Todo lo que puedes ver, junto", "Alles, was du sehen kannst, zusammen"),
 "Shows every family's recipes on one home. Who can see each recipe doesn't change.": ("Muestra las recetas de todas tus familias en un solo inicio. Quién puede ver cada receta no cambia.", "Zeigt die Rezepte aller Familien auf einer Startseite. Wer welches Rezept sehen kann, ändert sich nicht."),

@@ -1361,6 +1361,22 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas"
+          }
+        }
+      }
+    },
     "All families": {
       "localizations": {
         "de": {
@@ -3677,6 +3693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sus ingredientes van a tu lista de compras, sumados a lo que ya haya."
+          }
+        }
+      }
+    },
+    "Joined": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beigetreten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te uniste"
           }
         }
       }
