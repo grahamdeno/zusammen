@@ -264,6 +264,21 @@ struct RecipeView: View {
                 Text(live.cookID == store.myID ? "Your recipe" : "\(live.cookName)'s recipe")
                     .font(.subheadline).foregroundStyle(Theme.muted)
             }
+            // In two or more families: which family this recipe lives in, and who can see it and answer.
+            if store.families.count > 1 {
+                HStack(spacing: 6) {
+                    Text("In \(store.familyTitle)").bold().foregroundStyle(Theme.accent)
+                    if !store.people.isEmpty {
+                        Text(store.people.count == 1 ? String(localized: "· only you can see it")
+                                                     : String(localized: "· \(store.people.count) people can see it and answer"))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(Theme.wash, in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityElement(children: .combine)
+            }
         }
     }
 

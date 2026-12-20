@@ -35,6 +35,110 @@ final class CloudStore: ObservableObject {
     }
 
     @Published var phase: Phase = .loading
+
+    // MARK: All families (1.1)
+
+    /// A recipe with the family it lives in, for the All families view.
+    struct FamilyRecipe: Identifiable, Hashable {
+        let family: FamilyRef
+        let recipe: Recipe
+        let videos: Int
+        var id: String { family.id + "/" + recipe.id }
+        static func == (a: FamilyRecipe, b: FamilyRecipe) -> Bool { a.id == b.id }
+        func hash(into hasher: inout Hasher) { hasher.combine(id) }
+    }
+
+    /// Something waiting for this person in any family, for For you on the All families view.
+    struct FamilyNote: Identifiable {
+        let family: FamilyRef
+        let recipe: Recipe
+        let title: String
+        let detail: String
+        let date: Date
+        var id: String { family.id + "/" + recipe.id + "/" + title }
+    }
+
+    /// Home shows every family's recipes together (only when there are two or more families). Kept on this iPhone.
+    @Published var showAll = UserDefaults.standard.bool(forKey: "showAllFamilies") {
+        didSet { UserDefaults.standard.set(showAll, forKey: "showAllFamilies") }
+    }
+    var allOn: Bool { showAll && families.count > 1 }
+    @Published private(set) var allRecipes: [FamilyRecipe] = []
+    @Published private(set) var allNotes: [FamilyNote] = []
+    @Published private(set) var gathering = false
+
+    /// Reads every family this person is in, one after another, then goes back to the family that was open.
+    /// Nothing is shared or copied: it only shows together what each family already shows this person.
+    func gatherAll() async {
+        guard families.count > 1, !gathering else { return }
+        if SampleFamily.isOn { gatherSample(); return }
+        gathering = true
+        defer { gathering = false }
+        let original = families.first { $0.id == currentFamilyID } ?? families[0]
+        var gathered: [FamilyRecipe] = []
+        var notes: [FamilyNote] = []
+        for family in families {
+            if family.id != currentFamilyID {
+                select(family)
+                if !showSnapshot(for: family.id) { recipes = []; steps = []; clips = []; people = []; cache = [:] }
+                try? await refresh()
+            }
+            for recipe in recipes {
+                let videos = clips.filter { $0.recipeID == recipe.id && !$0.isMade && $0.video != nil }.count
+                gathered.append(FamilyRecipe(family: family, recipe: recipe, videos: videos))
+            }
+            notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
+        }
+        if currentFamilyID != original.id {
+            select(original)
+            _ = showSnapshot(for: original.id)
+            try? await refresh()
+        }
+        allRecipes = gathered.sorted { $0.recipe.created > $1.recipe.created }
+        allNotes = notes.sorted { $0.date > $1.date }
+    }
+
+    /// The made-up sample family, without iCloud (simulator walkthroughs and screenshots).
+    private func gatherSample() {
+        let original = currentFamilyID
+        var gathered: [FamilyRecipe] = []
+        var notes: [FamilyNote] = []
+        for family in families {
+            currentFamilyID = family.id
+            loadSample()
+            for recipe in recipes {
+                gathered.append(FamilyRecipe(family: family, recipe: recipe,
+                                             videos: clips.filter { $0.recipeID == recipe.id && !$0.isMade }.count))
+            }
+            notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
+        }
+        currentFamilyID = original
+        loadSample()
+        allRecipes = gathered.sorted { $0.recipe.created > $1.recipe.created }
+        allNotes = notes.sorted { $0.date > $1.date }
+    }
+
+    /// Questions waiting for me, and answers to my questions, in one family.
+    private static func notes(for family: FamilyRef, recipes: [Recipe], steps: [Step], clips: [Clip], me: String) -> [FamilyNote] {
+        var notes: [FamilyNote] = []
+        for step in Rules.waitingSteps(recipes: recipes, steps: steps, clips: clips, myID: me) {
+            guard let recipe = recipes.first(where: { $0.id == step.recipeID }) else { continue }
+            let last = Rules.volley(clips, stepID: step.id).last
+            notes.append(FamilyNote(family: family, recipe: recipe,
+                                    title: String(localized: "\(last?.authorName ?? String(localized: "Someone")) asked about step \(step.position)"),
+                                    detail: recipe.title, date: last?.created ?? recipe.created))
+        }
+        for recipe in recipes where recipe.cookID != me {
+            for step in steps where step.recipeID == recipe.id {
+                guard Rules.canThank(clips, stepID: step.id, cookID: recipe.cookID, myID: me),
+                      let answer = Rules.volley(clips, stepID: step.id).last else { continue }
+                notes.append(FamilyNote(family: family, recipe: recipe,
+                                        title: String(localized: "\(recipe.cookName) answered your question"),
+                                        detail: String(localized: "\(recipe.title), step \(step.position)"), date: answer.created))
+            }
+        }
+        return notes
+    }
     @Published var families: [FamilyRef] = []
     @Published var currentFamilyID = ""
     @Published var familyName = ""
@@ -152,6 +256,13 @@ final class CloudStore: ObservableObject {
                 return results.sorted { $0.0 < $1.0 }.map(\.1)
             }
             families = found
+            // In two or more families, the one shopping list starts out shared with the family you started
+            // (else the open one). Changeable on the list itself.
+            if found.count > 1, ShoppingList.shared.sharedWith == nil {
+                let wantedID = preferred ?? UserDefaults.standard.string(forKey: "currentFamily")
+                let home = found.first(where: \.isOwner) ?? found.first { $0.id == wantedID } ?? found[0]
+                ShoppingList.shared.setSharedWith(home.id)
+            }
             guard !found.isEmpty else {
                 phase = .needsFamily
                 return
@@ -267,6 +378,7 @@ final class CloudStore: ObservableObject {
         zoneRecords[key] = records
         guard key == currentFamilyID else { return }
         apply(Array(records.values))
+        if !gathering { try? await refreshShopping() }
     }
 
     private func apply(_ records: [CKRecord]) {
@@ -383,7 +495,7 @@ final class CloudStore: ObservableObject {
         stats[currentFamilyID] = [recipes.count, max(accepted, people.count)]
         UserDefaults.standard.set(stats, forKey: "familyStats")
         if !newShopping.isEmpty { sharedListReady = true }
-        ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady)
+        ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady, family: currentFamilyID)
         saveSnapshot()
     }
 
@@ -853,11 +965,14 @@ final class CloudStore: ObservableObject {
 
     // MARK: Shared shopping list
 
-    func saveShopping(_ items: [ShoppingList.Item]) async throws {
-        guard let zoneID, !items.isEmpty else { return }
+    /// Saves list items to the family the list is shared with, which needn't be the family that's open.
+    func saveShopping(_ items: [ShoppingList.Item], family familyID: String) async throws {
+        guard let family = families.first(where: { $0.id == familyID }), !items.isEmpty else { return }
+        let zoneID = family.zoneID
+        let known = familyID == currentFamilyID ? cache : (zoneRecords[familyID] ?? [:])
         let records: [CKRecord] = items.map { item in
             let id = CKRecord.ID(recordName: item.id.hasPrefix("shop-") ? item.id : "shop-" + item.id, zoneID: zoneID)
-            let r = cache[id.recordName] ?? CKRecord(recordType: "ShoppingItem", recordID: id)
+            let r = known[id.recordName] ?? CKRecord(recordType: "ShoppingItem", recordID: id)
             r["name"] = item.name as CKRecordValue
             r["unit"] = item.unit as CKRecordValue
             r["quantity"] = item.quantity.map { $0 as CKRecordValue }
@@ -866,12 +981,48 @@ final class CloudStore: ObservableObject {
             r["addedByName"] = displayName as CKRecordValue
             return r
         }
-        try await saveNewer(records)
-        sharedListReady = true
+        if familyID == currentFamilyID {
+            try await saveNewer(records)
+            sharedListReady = true
+        } else {
+            let result = try await db(for: family).modifyRecords(saving: records, deleting: [], savePolicy: .changedKeys)
+            try Self.check(result.saveResults)
+        }
     }
 
-    func deleteShopping(_ ids: [String]) async throws {
-        try await save([], deleting: ids.map { $0.hasPrefix("shop-") ? $0 : "shop-" + $0 })
+    func deleteShopping(_ ids: [String], family familyID: String) async throws {
+        let names = ids.map { $0.hasPrefix("shop-") ? $0 : "shop-" + $0 }
+        if familyID == currentFamilyID { try await save([], deleting: names); return }
+        guard let family = families.first(where: { $0.id == familyID }) else { return }
+        _ = try await db(for: family).modifyRecords(saving: [], deleting: names.map { CKRecord.ID(recordName: $0, zoneID: family.zoneID) })
+    }
+
+    /// When the list is shared with a family other than the open one, reads that family's list items too.
+    func refreshShopping() async throws {
+        guard let familyID = ShoppingList.shared.cloudFamily, familyID != currentFamilyID,
+              let family = families.first(where: { $0.id == familyID }) else { return }
+        let db = db(for: family)
+        var token = zoneTokens[familyID]
+        var records = zoneRecords[familyID] ?? [:]
+        var more = true
+        while more {
+            let result = try await db.recordZoneChanges(inZoneWith: family.zoneID, since: token)
+            for (_, outcome) in result.modificationResultsByID {
+                if case .success(let modification) = outcome { records[modification.record.recordID.recordName] = modification.record }
+            }
+            for deletion in result.deletions { records[deletion.recordID.recordName] = nil }
+            token = result.changeToken
+            more = result.moreComing
+        }
+        zoneTokens[familyID] = token
+        zoneRecords[familyID] = records
+        let items = records.values.filter { $0.recordType == "ShoppingItem" }.map { record in
+            ShoppingList.Item(id: record.recordID.recordName, quantity: record["quantity"] as? Double,
+                              unit: record["unit"] as? String ?? "", name: record["name"] as? String ?? "",
+                              checked: (record["checked"] as? Int64 ?? 0) != 0, manual: false,
+                              recipes: (record["recipes"] as? String ?? "").split(separator: "|").map(String.init).filter { !$0.isEmpty })
+        }
+        ShoppingList.shared.cloudItems(items, shared: true, family: familyID)
     }
 
     /// The cook accepts a better wording for a step.

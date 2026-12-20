@@ -333,3 +333,31 @@ As someone cooking, I want one step at a time in large type with the screen awak
 - Quesadilla photo license confirmed on Wikimedia Commons: CC0 1.0 Universal.
 - After approval: Graham releases; Grok checks the live listing; merge `app/next` to `main` on Graham's merge go;
   native-speaker check of Spanish and German, with fixes in 1.0.1.
+
+## 1.1 epic: See every family's recipes in one place (approved by Graham 2026-12-20)
+
+**Goal:** People in more than one family see all their recipes together, without switching, while each family's
+sharing stays exactly as it is.
+
+**Stories**
+1. As a person in two or more families, I want an "All families" view on home, so that I see every recipe I can see,
+   without switching. All families sits at the top of the family menu; each card shows its family; chips filter by
+   family. One family: nothing changes.
+2. As a person adding a recipe from All families, I want to choose the family first, so that a recipe never lands with
+   the wrong people. Inside one family, Add goes straight there.
+3. As a person reading a recipe, I want to see which family it's in and how many people can see it, so that I know who
+   will see my questions and answers.
+4. As the person who shops, I want one shopping list, shared with the family I choose, so that ingredients from any
+   family's recipe go on the list I actually shop from. Items show the recipe they came from, including recipes from
+   other families (Graham, 2026-12-20). People in one family keep today's behavior.
+
+**Out of scope:** nesting families; one list shared with several families; "Share this list with…" for holidays.
+
+**Data safety review (Opus, 2026-12-20)**
+- All families only shows, on this iPhone, what each family already shows this person; nothing is copied or shared.
+  Opening a recipe moves to its family first, so questions, answers and notes stay in that family.
+- Add from All families can't continue until a family is chosen; the sheet says who will see it.
+- The shopping list: in two or more families it starts out shared with the family the person started (else the open
+  one). Items already on other families' lists stay where they are, for those families; nothing is moved between
+  families. "Only this iPhone" keeps the list off iCloud. Recipe titles from other families appear on items (approved).
+- Fable's security review applies before the 1.1 ship go.

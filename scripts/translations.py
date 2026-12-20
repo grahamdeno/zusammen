@@ -3,6 +3,22 @@
 # Spanish uses "tú"; German uses "du". Cooking words (units, aisles) stay as they are in the recipe.
 
 T = {
+"All families": ("Todas las familias", "Alle Familien"),
+"Everything you can see, together": ("Todo lo que puedes ver, junto", "Alles, was du sehen kannst, zusammen"),
+"Shows every family's recipes on one home. Who can see each recipe doesn't change.": ("Muestra las recetas de todas tus familias en un solo inicio. Quién puede ver cada receta no cambia.", "Zeigt die Rezepte aller Familien auf einer Startseite. Wer welches Rezept sehen kann, ändert sich nicht."),
+"Add to which family?": ("¿A qué familia la añades?", "Zu welcher Familie hinzufügen?"),
+"Only the people in that family will see it. You can copy it to another family later.": ("Solo las personas de esa familia la verán. Puedes copiarla a otra familia después.", "Nur die Personen in dieser Familie sehen es. Du kannst es später in eine andere Familie kopieren."),
+"You started it": ("La iniciaste tú", "Von dir gegründet"),
+"In %@": ("En %@", "In %@"),
+"· only you can see it": ("· solo tú puedes verla", "· nur du kannst es sehen"),
+"· %lld people can see it and answer": ("· %lld personas pueden verla y responder", "· %lld Personen können es sehen und antworten"),
+"Shared with": ("Compartida con", "Geteilt mit"),
+"Only this iPhone": ("Solo este iPhone", "Nur dieses iPhone"),
+"This family": ("Esta familia", "Diese Familie"),
+"No one else sees this list.": ("Nadie más ve esta lista.", "Niemand sonst sieht diese Liste."),
+"One list for every family's recipes. Only %@ can see and change it.": ("Una lista para las recetas de todas tus familias. Solo %@ puede verla y cambiarla.", "Eine Liste für die Rezepte aller Familien. Nur %@ kann sie sehen und ändern."),
+"Shopping list shared with %@": ("Lista de compras compartida con %@", "Einkaufsliste geteilt mit %@"),
+"%@ · %@": ("%@ · %@", "%@ · %@"),
 "1 more timer": ("1 temporizador más", "1 weiterer Timer"),
 "Show fewer timers": ("Mostrar menos temporizadores", "Weniger Timer anzeigen"),
 "%lld more timers": ("%lld temporizadores más", "%lld weitere Timer"),

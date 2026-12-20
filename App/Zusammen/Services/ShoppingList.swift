@@ -39,6 +39,24 @@ final class ShoppingList: ObservableObject {
         file = Self.url(for: "")
     }
 
+    /// Which family the one shopping list is shared with (1.1). Nil: the open family's list, as in 1.0. Empty: only on
+    /// this iPhone. A family's id: that family's list, whichever family is open, so ingredients from any family's
+    /// recipe land on the list this person shops from (Graham, 2026-12-20). Kept on this iPhone.
+    @Published private(set) var sharedWith: String? = UserDefaults.standard.string(forKey: "shoppingSharedWith")
+    private var openFamily = ""
+
+    /// The family whose iCloud holds the list, or nil when it stays on this iPhone.
+    var cloudFamily: String? { sharedWith == "" ? nil : familyID }
+
+    func setSharedWith(_ value: String?) {
+        sharedWith = value
+        UserDefaults.standard.set(value, forKey: "shoppingSharedWith")
+        let current = openFamily
+        familyID = "\u{0}"   // forces use() to reload
+        use(family: current)
+        Task { try? await CloudStore.shared.refreshShopping() }
+    }
+
     private static func url(for familyID: String) -> URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
@@ -47,7 +65,9 @@ final class ShoppingList: ObservableObject {
     }
 
     /// Switches to a family's own list.
-    func use(family id: String) {
+    func use(family open: String) {
+        openFamily = open
+        let id = sharedWith == "" ? "this-iphone" : (sharedWith ?? open)
         guard id != familyID else { return }
         familyID = id
         file = Self.url(for: id)
@@ -75,8 +95,8 @@ final class ShoppingList: ObservableObject {
     @Published private(set) var isShared = false
 
     /// The family's list from iCloud replaces the local one once it's shared.
-    func cloudItems(_ cloud: [Item], shared: Bool) {
-        guard shared else { return }
+    func cloudItems(_ cloud: [Item], shared: Bool, family: String) {
+        guard shared, family == familyID, cloudFamily != nil else { return }
         isShared = true
         // What this phone changed but couldn't send yet stays as this phone has it.
         let local = items.filter { unsent.contains($0.id) }
@@ -88,11 +108,13 @@ final class ShoppingList: ObservableObject {
     }
 
     private func push(_ changed: [Item]) {
+        // Kept on this iPhone only: nothing to send.
+        guard let family = cloudFamily else { persist(); return }
         unsent.formUnion(changed.map(\.id))
         persist()
         Task {
             do {
-                try await CloudStore.shared.saveShopping(changed)
+                try await CloudStore.shared.saveShopping(changed, family: family)
                 isShared = true
                 unsent.subtract(changed.map(\.id))
                 persist()
@@ -122,7 +144,7 @@ final class ShoppingList: ObservableObject {
         planned = before.planned
         beforeAdd = nil
         persist()
-        if isShared, !added.isEmpty { Task { try? await CloudStore.shared.deleteShopping(added) } }
+        if isShared, !added.isEmpty { Task { if let family = cloudFamily { try? await CloudStore.shared.deleteShopping(added, family: family) } } }
         if !restored.isEmpty { push(restored) }
     }
 
@@ -203,7 +225,7 @@ final class ShoppingList: ObservableObject {
         let gone = items.filter { $0.checked }.map(\.id)
         items.removeAll { $0.checked }
         persist()
-        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
+        if isShared { Task { if let family = cloudFamily { try? await CloudStore.shared.deleteShopping(gone, family: family) } } }
     }
 
     func clearAll() {
@@ -211,7 +233,7 @@ final class ShoppingList: ObservableObject {
         items = []
         planned = []
         persist()
-        if isShared { Task { try? await CloudStore.shared.deleteShopping(gone) } }
+        if isShared { Task { if let family = cloudFamily { try? await CloudStore.shared.deleteShopping(gone, family: family) } } }
     }
 }
 

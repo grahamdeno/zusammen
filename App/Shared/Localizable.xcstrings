@@ -417,6 +417,22 @@
         }
       }
     },
+    "%@ · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
     "%@ · step %lld": {
       "localizations": {
         "de": {
@@ -1281,6 +1297,22 @@
         }
       }
     },
+    "Add to which family?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu welcher Familie hinzufügen?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿A qué familia la añades?"
+          }
+        }
+      }
+    },
     "Add your name first. It's shown on what you share.": {
       "localizations": {
         "de": {
@@ -1325,6 +1357,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pasillo"
+          }
+        }
+      }
+    },
+    "All families": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Familien"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas las familias"
           }
         }
       }
@@ -2721,6 +2769,22 @@
         }
       }
     },
+    "Everything you can see, together": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles, was du sehen kannst, zusammen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo lo que puedes ver, junto"
+          }
+        }
+      }
+    },
     "Example: on step 3 of Oma's apple cake, Lena asked how gently is gently, and Oma answered with a video.": {
       "localizations": {
         "de": {
@@ -3405,6 +3469,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mejorar la foto"
+          }
+        }
+      }
+    },
+    "In %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En %@"
           }
         }
       }
@@ -4305,6 +4385,22 @@
         }
       }
     },
+    "No one else sees this list.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand sonst sieht diese Liste."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadie más ve esta lista."
+          }
+        }
+      }
+    },
     "No one else yet.": {
       "localizations": {
         "de": {
@@ -4577,6 +4673,22 @@
         }
       }
     },
+    "One list for every family's recipes. Only %@ can see and change it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine Liste für die Rezepte aller Familien. Nur %@ kann sie sehen und ändern."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una lista para las recetas de todas tus familias. Solo %@ puede verla y cambiarla."
+          }
+        }
+      }
+    },
     "Only families you started with no recipes and no one else in them. Families with anything in them are kept.": {
       "localizations": {
         "de": {
@@ -4669,6 +4781,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Solo las personas que invites pueden ver lo que hay dentro."
+          }
+        }
+      }
+    },
+    "Only the people in that family will see it. You can copy it to another family later.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur die Personen in dieser Familie sehen es. Du kannst es später in eine andere Familie kopieren."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo las personas de esa familia la verán. Puedes copiarla a otra familia después."
+          }
+        }
+      }
+    },
+    "Only this iPhone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur dieses iPhone"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo este iPhone"
           }
         }
       }
@@ -5921,6 +6065,22 @@
         }
       }
     },
+    "Shared with": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilt mit"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartida con"
+          }
+        }
+      }
+    },
     "Shopping list": {
       "localizations": {
         "de": {
@@ -5933,6 +6093,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lista de compras"
+          }
+        }
+      }
+    },
+    "Shopping list shared with %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einkaufsliste geteilt mit %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista de compras compartida con %@"
           }
         }
       }
@@ -6141,6 +6317,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aparece en lo que compartes."
+          }
+        }
+      }
+    },
+    "Shows every family's recipes on one home. Who can see each recipe doesn't change.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Rezepte aller Familien auf einer Startseite. Wer welches Rezept sehen kann, ändert sich nicht."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra las recetas de todas tus familias en un solo inicio. Quién puede ver cada receta no cambia."
           }
         }
       }
@@ -7441,6 +7633,22 @@
         }
       }
     },
+    "This family": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Familie"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta familia"
+          }
+        }
+      }
+    },
     "This family is open now.": {
       "localizations": {
         "de": {
@@ -8177,6 +8385,22 @@
         }
       }
     },
+    "You started it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von dir gegründet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La iniciaste tú"
+          }
+        }
+      }
+    },
     "You started this family, so the name you choose is the one everyone sees.": {
       "localizations": {
         "de": {
@@ -8733,6 +8957,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "tu familia"
+          }
+        }
+      }
+    },
+    "· %lld people can see it and answer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %lld Personen können es sehen und antworten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %lld personas pueden verla y responder"
+          }
+        }
+      }
+    },
+    "· only you can see it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· nur du kannst es sehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· solo tú puedes verla"
           }
         }
       }

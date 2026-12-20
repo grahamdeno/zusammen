@@ -20,6 +20,10 @@ struct FamilyHomeView: View {
     @State private var showingFamilies = false
     @State private var showingList = false
     @State private var following: CookSession?
+    /// All families view: one family's recipes, or nil for every family.
+    @State private var familyFilter: String?
+    @State private var choosingFamilyForAdd = false
+    @State private var pendingStart = RecipeEditor.Start.type
     @ObservedObject private var shopping = ShoppingList.shared
 
     private var waiting: [Step] {
@@ -66,6 +70,13 @@ struct FamilyHomeView: View {
                             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
                     }
+                    if store.allOn {
+                        // Every family's recipes together (1.1). Each family's sharing is unchanged.
+                        if query.isEmpty, !store.allNotes.isEmpty { allForYou }
+                        if searching || !query.isEmpty { searchField }
+                        familyChips
+                        allGrid
+                    } else {
                     if query.isEmpty {
                         ForYouCard(openRecipe: { path.append($0) }, follow: { following = $0 },
                                    addRecipe: { addingRecipe = true }, invite: { Task { await invite() } })
@@ -80,12 +91,21 @@ struct FamilyHomeView: View {
                     }
                     if categories.count > 1 { categoryTabs }
                     recipesGrid
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 110)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .refreshable { try? await store.refresh() }
+            .refreshable { if store.allOn { await store.gatherAll() } else { try? await store.refresh() } }
+            .task(id: store.allOn) { if store.allOn, path.isEmpty { await store.gatherAll() } }
+            .onChange(of: path.count) { _, count in
+                // Back on home: catch up on what changed in the families.
+                if count == 0, store.allOn { Task { await store.gatherAll() } }
+            }
+            .navigationDestination(for: CloudStore.FamilyRecipe.self) { item in
+                AllRecipeHost(item: item)
+            }
             .navigationDestination(for: Recipe.self) { recipe in
                 // Opening a recipe grows it out of its card (the system tones this down with Reduce Motion).
                 RecipeView(recipe: recipe).navigationTransition(.zoom(sourceID: recipe.id, in: zoom))
@@ -101,6 +121,16 @@ struct FamilyHomeView: View {
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil, start: addStart) }
+            .sheet(isPresented: $choosingFamilyForAdd) {
+                AddWhereSheet { family in
+                    Task {
+                        if family.id != store.currentFamilyID { await store.switchTo(family) }
+                        try? await Task.sleep(for: .milliseconds(450))   // let the picker finish closing
+                        addStart = pendingStart
+                        addingRecipe = true
+                    }
+                }
+            }
             .sheet(isPresented: $showingProfile) { SettingsSheet() }
             .sheet(isPresented: $showingFamilies) { FamiliesSheet() }
             .sheet(isPresented: $askName) { NameSheet() }
@@ -130,12 +160,110 @@ struct FamilyHomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Settings: you and the app")
             }
-            if !store.people.isEmpty {
+            if store.allOn {
+                Text(store.families.map { store.title(of: $0) }.joined(separator: " · "))
+                    .font(.subheadline).foregroundStyle(Theme.muted).lineLimit(2)
+            } else if !store.people.isEmpty {
                 Text(peopleLine).font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
                     .accessibilityLabel("In this family: \(store.people.map(\.name).joined(separator: ", "))")
             }
         }
         .padding(.top, 8)
+    }
+
+    /// From All families, Add first asks which family; inside one family it goes straight there.
+    private func beginAdd(_ start: RecipeEditor.Start) {
+        if store.allOn {
+            pendingStart = start
+            choosingFamilyForAdd = true
+        } else {
+            addStart = start
+            addingRecipe = true
+        }
+    }
+
+    // MARK: All families
+
+    private var allShown: [CloudStore.FamilyRecipe] {
+        store.allRecipes.filter { item in
+            (familyFilter == nil || item.family.id == familyFilter)
+                && (query.isEmpty || item.recipe.title.localizedCaseInsensitiveContains(query)
+                    || item.recipe.cookName.localizedCaseInsensitiveContains(query)
+                    || item.recipe.ingredients.contains { $0.localizedCaseInsensitiveContains(query) })
+        }
+    }
+
+    private var familyChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                familyChip(nil, label: String(localized: "All"))
+                ForEach(store.families) { familyChip($0.id, label: store.title(of: $0)) }
+            }
+        }
+        .padding(.horizontal, -20)
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+    }
+
+    private func familyChip(_ id: String?, label: String) -> some View {
+        let selected = familyFilter == id
+        return Button { familyFilter = id } label: {
+            Text(label)
+                .font(.subheadline.weight(selected ? .bold : .medium))
+                .foregroundStyle(selected ? .white : Theme.accent)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 40)
+                .background(selected ? Theme.accentFill : Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(selected ? .clear : Theme.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var allForYou: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("For you").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(store.allNotes.prefix(4)) { note in
+                Button { path.append(CloudStore.FamilyRecipe(family: note.family, recipe: note.recipe, videos: 0)) } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(note.title).font(.subheadline.bold()).foregroundStyle(Theme.ink)
+                            Text("\(note.detail) · \(store.title(of: note.family))").font(.footnote).foregroundStyle(Theme.muted)
+                        }
+                        Spacer(minLength: 8)
+                        Text("Open").font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                    }
+                    .padding(.horizontal, 14).frame(minHeight: 56)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var allGrid: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(query.isEmpty ? String(localized: "All recipes") : String(localized: "Matches for \"\(query)\""))
+                .font(.heading(20)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+            if store.allRecipes.isEmpty && store.gathering {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+            } else if allShown.isEmpty {
+                Text(query.isEmpty ? String(localized: "No recipes yet") : String(localized: "Try another word, an ingredient, or a cook's name."))
+                    .foregroundStyle(Theme.muted)
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: typeSize.isAccessibilitySize ? 1 : 2),
+                          alignment: .leading, spacing: 18) {
+                    ForEach(allShown) { item in
+                        NavigationLink(value: item) {
+                            RecipeCard(recipe: item.recipe, family: store.title(of: item.family), videos: item.videos)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
     }
 
     private var peopleLine: String {
@@ -165,12 +293,12 @@ struct FamilyHomeView: View {
             .accessibilityLabel("Search recipes")
             Menu {
                 if CardScanner.isAvailable {
-                    Button { addStart = .scan; addingRecipe = true } label: { Label("Scan a card", systemImage: "doc.viewfinder") }
+                    Button { beginAdd(.scan) } label: { Label("Scan a card", systemImage: "doc.viewfinder") }
                 }
-                Button { addStart = .link; addingRecipe = true } label: {
+                Button { beginAdd(.link) } label: {
                     Label(UIPasteboard.general.hasURLs ? String(localized: "Import the link you copied") : String(localized: "Paste a link"), systemImage: "link")
                 }
-                Button { addStart = .type; addingRecipe = true } label: {
+                Button { beginAdd(.type) } label: {
                     Label(UserDefaults.standard.stringArray(forKey: RecipeEditor.draftKey) != nil ? "Continue your draft" : "Type it",
                           systemImage: "square.and.pencil")
                 }
@@ -360,10 +488,14 @@ struct RecipeCard: View {
     @EnvironmentObject private var store: CloudStore
     let recipe: Recipe
     var imageHeight: CGFloat = 150
+    /// On the All families view: the family it's in, and its video count from that family.
+    var family: String? = nil
+    var videos: Int? = nil
 
     var body: some View {
-        let clips = store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created }
+        let clips = family == nil ? store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created } : []
         let new = WatchLog.unwatched(clips, myID: store.myID).count
+        let videoCount = videos ?? clips.count
         VStack(alignment: .leading, spacing: 8) {
             Group {
                 if recipe.picture == nil && !clips.contains(where: { $0.video != nil }) {
@@ -385,14 +517,22 @@ struct RecipeCard: View {
                 .overlay(alignment: .topLeading) {
                     if new > 0 { Tag(text: String(localized: "\(new) new")).padding(10) }
                 }
+                .overlay(alignment: .bottomLeading) {
+                    if let family {
+                        Text(family).font(.caption2.bold()).foregroundStyle(Theme.accent).lineLimit(1)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .background(Theme.ground.opacity(0.92), in: Capsule())
+                            .padding(8)
+                    }
+                }
             Text(recipe.title).font(.heading(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(2)
             HStack(spacing: 6) {
                 Avatar(name: recipe.cookName, userID: recipe.cookID, size: 20)
                 Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: 0)
-                if !clips.isEmpty {
-                    Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.caption.bold()).foregroundStyle(Theme.accent)
-                        .accessibilityLabel("\(clips.count) videos")
+                if videoCount > 0 {
+                    Text(videoCount == 1 ? "1 video" : "\(videoCount) videos").font(.caption.bold()).foregroundStyle(Theme.accent)
+                        .accessibilityLabel("\(videoCount) videos")
                 }
             }
         }
@@ -766,5 +906,74 @@ enum SharingPresenter {
         func cloudSharingControllerDidStopSharing(_ csc: UICloudSharingController) {
             Task { @MainActor in await CloudStore.shared.load() }
         }
+    }
+}
+
+/// Opens a recipe from the All families view: moves to its family first, then shows the recipe as usual, so
+/// everything done there (questions, answers, notes) stays in that family.
+struct AllRecipeHost: View {
+    @EnvironmentObject private var store: CloudStore
+    let item: CloudStore.FamilyRecipe
+
+    var body: some View {
+        Group {
+            if store.currentFamilyID == item.family.id, store.recipes.contains(where: { $0.id == item.recipe.id }), !store.gathering {
+                RecipeView(recipe: store.recipes.first { $0.id == item.recipe.id } ?? item.recipe)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.ground)
+            }
+        }
+        .task {
+            while store.gathering { try? await Task.sleep(for: .milliseconds(100)) }
+            if store.currentFamilyID != item.family.id { await store.switchTo(item.family) }
+        }
+    }
+}
+
+/// From the All families view, Add asks which family first. Only that family's people will see the recipe.
+struct AddWhereSheet: View {
+    @EnvironmentObject private var store: CloudStore
+    @Environment(\.dismiss) private var dismiss
+    let onPick: (CloudStore.FamilyRef) -> Void
+    @State private var chosen: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add to which family?").font(.display(24, relativeTo: .title2)).foregroundStyle(Theme.ink)
+            Text("Only the people in that family will see it. You can copy it to another family later.")
+                .foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            ForEach(store.families) { family in
+                let picked = chosen == family.id
+                Button { chosen = family.id } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: picked ? "largecircle.fill.circle" : "circle")
+                            .font(.title3).foregroundStyle(picked ? Theme.accent : Theme.muted).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(store.title(of: family)).font(.headline).foregroundStyle(Theme.ink)
+                            Text(family.isOwner ? String(localized: "You started it") : String(localized: "Joined"))
+                                .font(.subheadline).foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                    }
+                    .padding(14)
+                    .frame(minHeight: 56)
+                    .background(RoundedRectangle(cornerRadius: 16).stroke(picked ? Theme.accent : Theme.line, lineWidth: picked ? 2 : 1))
+                    .contentShape(RoundedRectangle(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(picked ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+            Button("Continue") {
+                guard let id = chosen, let family = store.families.first(where: { $0.id == id }) else { return }
+                dismiss()
+                onPick(family)
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(chosen == nil)
+        }
+        .padding(24)
+        .background(Theme.ground)
+        .presentationDetents([.medium, .large])
     }
 }

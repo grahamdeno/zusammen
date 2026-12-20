@@ -4,6 +4,7 @@ import SwiftUI
 /// be unchecked.
 struct ShoppingView: View {
     @ObservedObject private var list = ShoppingList.shared
+    @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     @State private var newItem = ""
     @State private var confirmClear = false
@@ -14,6 +15,7 @@ struct ShoppingView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    if store.families.count > 1 { sharedWithRow }
                     if !list.planned.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Cooking soon").font(.heading(20)).foregroundStyle(Theme.ink)
@@ -158,6 +160,41 @@ struct ShoppingView: View {
         guard !newItem.trimmed.isEmpty else { return }
         list.addManual(newItem.trimmed)
         newItem = ""
+    }
+}
+
+extension ShoppingView {
+    /// One list for the person who shops, shared with one family they choose, or kept on this iPhone.
+    var sharedWithRow: some View {
+        let current = list.sharedWith
+        let name = current == "" ? String(localized: "Only this iPhone")
+            : store.families.first { $0.id == current }.map { store.title(of: $0) } ?? String(localized: "This family")
+        return Menu {
+            ForEach(store.families) { family in
+                Button { list.setSharedWith(family.id) } label: {
+                    if family.id == current { Label(store.title(of: family), systemImage: "checkmark") } else { Text(store.title(of: family)) }
+                }
+            }
+            Divider()
+            Button { list.setSharedWith("") } label: {
+                if current == "" { Label("Only this iPhone", systemImage: "checkmark") } else { Text("Only this iPhone") }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("Shared with").foregroundStyle(Theme.muted)
+                    Text(name).bold().foregroundStyle(Theme.accent)
+                    Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                }
+                .font(.subheadline)
+                Text(current == "" ? String(localized: "No one else sees this list.")
+                                   : String(localized: "One list for every family's recipes. Only \(name) can see and change it."))
+                    .font(.footnote).foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Shopping list shared with \(name)")
     }
 }
 

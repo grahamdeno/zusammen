@@ -19,7 +19,7 @@ struct FamilyButton: View {
                     }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(store.familyTitle)
+                    Text(store.allOn ? String(localized: "All families") : store.familyTitle)
                         .font(.display(30, relativeTo: .largeTitle))
                         .foregroundStyle(Theme.accent)
                         .multilineTextAlignment(.leading)
@@ -31,7 +31,7 @@ struct FamilyButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(store.familyTitle). Your families")
+        .accessibilityLabel("\(store.allOn ? String(localized: "All families") : store.familyTitle). Your families")
         .accessibilityHint("Switch families, see who's in this one, invite, or start another.")
     }
 }
@@ -52,6 +52,11 @@ struct FamiliesSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(spacing: 0) {
+                        // Every family's recipes on one home, when there are two or more (1.1).
+                        if store.families.count > 1 {
+                            allRow
+                            Divider().padding(.leading, 16)
+                        }
                         ForEach(Array(store.families.enumerated()), id: \.element.id) { index, family in
                             if index > 0 { Divider().padding(.leading, 16) }
                             row(family)
@@ -127,11 +132,35 @@ struct FamiliesSheet: View {
         return parts.joined(separator: " · ")
     }
 
+    private var allRow: some View {
+        Button {
+            store.showAll = true
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("All families").font(.headline).foregroundStyle(Theme.ink)
+                    Text("Everything you can see, together").font(.subheadline).foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 8)
+                if store.showAll {
+                    Image(systemName: "checkmark").font(.headline).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .accessibilityAddTraits(store.showAll ? .isSelected : [])
+        .accessibilityHint("Shows every family's recipes on one home. Who can see each recipe doesn't change.")
+    }
+
     private func row(_ family: CloudStore.FamilyRef) -> some View {
-        let current = family.id == store.currentFamilyID
+        let current = family.id == store.currentFamilyID && !store.showAll
         return HStack(spacing: 12) {
             Button {
-                if !current { Task { await store.switchTo(family); dismiss() } }
+                if !current { Task { store.showAll = false; await store.switchTo(family); dismiss() } }
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -149,7 +178,7 @@ struct FamiliesSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(current ? String(localized: "This family is open now.") : String(localized: "Switches to this family."))
-            if current {
+            if family.id == store.currentFamilyID {
                 NavigationLink(value: family.id) {
                     Text("Manage").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         .padding(.horizontal, 12).frame(minHeight: 44)
