@@ -223,10 +223,10 @@ struct RecipeView: View {
         }
         .confirmationDialog("Delete \(live.title)?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
-                Task {
-                    try? await store.deleteRecipe(live)
-                    dismiss()
-                }
+                // It leaves the screen at once; the delete finishes in the background.
+                let recipe = live
+                dismiss()
+                Task { try? await store.deleteRecipe(recipe) }
             }
         } message: {
             Text("The recipe, its steps and every video on it are removed for the whole family.")

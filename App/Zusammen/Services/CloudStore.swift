@@ -116,6 +116,9 @@ final class CloudStore: ObservableObject {
 
     /// Shows what was gathered: each family's recipes, and the same with copies that read the same shown once.
     private func publishAll(_ gathered: [FamilyRecipe], entries: [Rules.CopyEntry], notes: [FamilyNote]) {
+        gatheredItems = gathered
+        gatheredEntries = entries
+        gatheredNotes = notes
         let changed = Rules.changedFrom(entries)
         var cards: [FamilyRecipe] = []
         for group in Rules.copyGroups(entries) {
@@ -127,6 +130,39 @@ final class CloudStore: ObservableObject {
         allRecipes = gathered.sorted { $0.recipe.created > $1.recipe.created }
         allCards = cards.sorted { $0.recipe.created > $1.recipe.created }
         allNotes = notes.sorted { $0.date > $1.date }
+    }
+
+    /// What was last gathered, kept so one family's changes can be shown without reading every family again.
+    private var gatheredItems: [FamilyRecipe] = []
+    private var gatheredEntries: [Rules.CopyEntry] = []
+    private var gatheredNotes: [FamilyNote] = []
+
+    /// Puts the open family's latest recipes into All families straight away, from what's already on this iPhone.
+    /// Adding, editing or deleting shows at once instead of after the next full read of every family.
+    private func patchAllForCurrentFamily() {
+        guard allOn, !gathering, !gatheredItems.isEmpty, let family = families.first(where: { $0.id == currentFamilyID }) else { return }
+        var items: [FamilyRecipe] = []
+        var entries: [Rules.CopyEntry] = []
+        for (item, entry) in zip(gatheredItems, gatheredEntries) where item.family.id != family.id {
+            items.append(item)
+            entries.append(entry)
+        }
+        for recipe in recipes {
+            items.append(FamilyRecipe(family: family, recipe: recipe,
+                                      videos: clips(for: recipe.id).filter { !$0.isMade && $0.video != nil }.count))
+            entries.append(Rules.CopyEntry(family: family.id, recipe: recipe, steps: Rules.steps(steps, recipeID: recipe.id).map(\.text)))
+        }
+        let notes = gatheredNotes.filter { $0.family.id != family.id }
+            + Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
+        publishAll(items, entries: entries, notes: notes)
+    }
+
+    /// A copy just made in another family: shown in All families at once, before that family is read again.
+    private func showCopy(_ recipe: Recipe, steps: [String], in family: FamilyRef) {
+        guard !gatheredItems.isEmpty else { return }
+        publishAll(gatheredItems + [FamilyRecipe(family: family, recipe: recipe, videos: 0)],
+                   entries: gatheredEntries + [Rules.CopyEntry(family: family.id, recipe: recipe, steps: steps)],
+                   notes: gatheredNotes)
     }
 
     /// The other families' copies of a recipe, if All families has found any: copies that still read the same.
@@ -429,6 +465,7 @@ final class CloudStore: ObservableObject {
         zoneRecords[key] = records
         guard key == currentFamilyID else { return }
         apply(Array(records.values))
+        patchAllForCurrentFamily()
         if !gathering { try? await refreshShopping() }
     }
 
@@ -798,7 +835,15 @@ final class CloudStore: ObservableObject {
             + steps.filter { $0.recipeID == recipe.id }.map(\.id)
             + clips.filter { $0.recipeID == recipe.id }.map(\.id)
             + made.filter { $0.recipeID == recipe.id }.map(\.id)
-        _ = try await db.modifyRecords(saving: [], deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) })
+        // Gone from the screen at once; iCloud catches up. If iCloud refuses, the refresh brings it back.
+        recipes.removeAll { $0.id == recipe.id }
+        patchAllForCurrentFamily()
+        do {
+            _ = try await db.modifyRecords(saving: [], deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) })
+        } catch {
+            try? await refresh()
+            throw error
+        }
         try await refresh()
     }
 
@@ -1153,6 +1198,12 @@ final class CloudStore: ObservableObject {
             record["copyOf"] = nil
             try Self.check(try await database.modifyRecords(saving: records, deleting: []).saveResults)
         }
+        var shown = Recipe(id: recipeID.recordName, title: recipe.title, story: record["story"] as? String ?? "",
+                           ingredients: recipe.ingredients, cookName: displayName, cookID: myID,
+                           cardPhoto: recipe.cardPhoto, created: Date())
+        shown.copyOf = record["copyOf"] as? String
+        shown.updated = Date()
+        showCopy(shown, steps: Rules.steps(steps, recipeID: recipe.id).map(\.text), in: family)
         lastGathered = nil
     }
 
