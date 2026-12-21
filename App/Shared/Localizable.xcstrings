@@ -625,6 +625,38 @@
         }
       }
     },
+    "%@: %lld people can see it and answer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld Personen können es sehen und antworten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld personas pueden verla y responder"
+          }
+        }
+      }
+    },
+    "%@: only you can see it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: nur du kannst es sehen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: solo tú puedes verla"
+          }
+        }
+      }
+    },
     "%lld": {
       "localizations": {
         "de": {
@@ -669,6 +701,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld familias vacías"
+          }
+        }
+      }
+    },
+    "%lld families": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Familien"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld familias"
           }
         }
       }
@@ -1841,6 +1889,70 @@
         }
       }
     },
+    "Change it in all %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In allen %lld ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiarla en las %lld"
+          }
+        }
+      }
+    },
+    "Change it in all %lld families?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In allen %lld Familien ändern?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiarla en las %lld familias?"
+          }
+        }
+      }
+    },
+    "Change it in both": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In beiden ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiarla en ambas"
+          }
+        }
+      }
+    },
+    "Change it in both families?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In beiden Familien ändern?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cambiarla en ambas familias?"
+          }
+        }
+      }
+    },
     "Change photo": {
       "localizations": {
         "de": {
@@ -1853,6 +1965,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cambiar foto"
+          }
+        }
+      }
+    },
+    "Changed from the %@ recipe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geändert gegenüber dem Rezept aus %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiada respecto a la receta de %@"
           }
         }
       }
@@ -3521,6 +3649,22 @@
         }
       }
     },
+    "In %lld families · each has its own questions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %lld Familien · jede hat ihre eigenen Fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En %lld familias · cada una tiene sus propias preguntas"
+          }
+        }
+      }
+    },
     "In the cart": {
       "localizations": {
         "de": {
@@ -4737,6 +4881,22 @@
         }
       }
     },
+    "Only in %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en %@"
+          }
+        }
+      }
+    },
     "Only on your iPhone": {
       "localizations": {
         "de": {
@@ -5761,6 +5921,22 @@
         }
       }
     },
+    "Saved here, but not yet in %@. Tap Save to try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier gesichert, aber noch nicht in %@. Tippe auf Sichern, um es noch einmal zu versuchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardada aquí, pero aún no en %@. Toca Guardar para intentarlo de nuevo."
+          }
+        }
+      }
+    },
     "Scan a card": {
       "localizations": {
         "de": {
@@ -6365,6 +6541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Muestra las recetas de todas tus familias en un solo inicio. Quién puede ver cada receta no cambia."
+          }
+        }
+      }
+    },
+    "Shows this family's questions and videos": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die Fragen und Videos dieser Familie"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra las preguntas y los videos de esta familia"
           }
         }
       }
@@ -7741,6 +7933,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esta página no describe su receta de la forma estándar, así que no se puede importar. Puedes escribirla."
+          }
+        }
+      }
+    },
+    "This recipe is also in %@. Their questions and videos stay with them either way.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Rezept ist auch in %@. Ihre Fragen und Videos bleiben in jedem Fall bei ihnen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta receta también está en %@. Sus preguntas y videos se quedan con ellos en cualquier caso."
           }
         }
       }

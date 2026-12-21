@@ -161,4 +161,46 @@ final class RulesTests: XCTestCase {
         XCTAssertEqual(Rules.aisle(for: "eggs"), "Dairy and eggs")
         XCTAssertEqual(Rules.aisle(for: "milk"), "Dairy and eggs")
     }
+
+    // MARK: Copies across families (1.1 story 5)
+
+    private func entry(_ family: String, _ id: String, title: String = "Tuna Salad", cook: String = "g",
+                       steps: [String] = ["Drain the tuna.", "Fold in the mayo."], copyOf: String? = nil,
+                       created: TimeInterval = 0, updated: TimeInterval = 0) -> Rules.CopyEntry {
+        var recipe = Recipe(id: id, title: title, story: "", ingredients: ["1 can tuna"], cookName: cook, cookID: cook,
+                            cardPhoto: nil, created: Date(timeIntervalSince1970: created))
+        recipe.copyOf = copyOf
+        recipe.updated = Date(timeIntervalSince1970: updated)
+        return Rules.CopyEntry(family: family, recipe: recipe, steps: steps)
+    }
+
+    func testLinkedCopiesThatReadTheSameShowOnce() {
+        let groups = Rules.copyGroups([entry("oma", "r1"), entry("mine", "r2", copyOf: "r1", created: 5), entry("mine", "r3", title: "Lasagna")])
+        XCTAssertEqual(groups, [[0, 1], [2]])
+    }
+
+    func testOlderCopiesGroupOnlyWhenTitleStepsAndAdderMatch() {
+        XCTAssertEqual(Rules.copyGroups([entry("oma", "r1"), entry("mine", "r2")]).count, 1)
+        XCTAssertEqual(Rules.copyGroups([entry("oma", "r1"), entry("mine", "r2", cook: "lena")]).count, 2)
+        XCTAssertEqual(Rules.copyGroups([entry("oma", "r1"), entry("mine", "r2", steps: ["Drain the tuna."])]).count, 2)
+    }
+
+    func testTwoRecipesInOneFamilyNeverMerge() {
+        XCTAssertEqual(Rules.copyGroups([entry("mine", "r1"), entry("mine", "r2", copyOf: "r1")]).count, 2)
+        // A third family's copy joins one of them, never both.
+        let groups = Rules.copyGroups([entry("mine", "r1"), entry("mine", "r2", copyOf: "r1"), entry("oma", "r3", copyOf: "r1")])
+        XCTAssertEqual(groups.map(\.count).sorted(), [1, 2])
+    }
+
+    func testChangedCopySplitsAndSaysWhereFrom() {
+        let entries = [entry("oma", "r1", updated: 1), entry("mine", "r2", steps: ["Drain the tuna well."], copyOf: "r1", updated: 9)]
+        XCTAssertEqual(Rules.copyGroups(entries).count, 2)
+        XCTAssertEqual(Rules.changedFrom(entries), [1: 0])
+    }
+
+    func testCopyOriginLineSplitsFromTheStory() {
+        XCTAssertEqual(Rules.splitOrigin("From Oma's Kitchen.\n\nOma's favorite.").origin, "From Oma's Kitchen.")
+        XCTAssertEqual(Rules.splitOrigin("From Oma's Kitchen.\n\nOma's favorite.").rest, "Oma's favorite.")
+        XCTAssertNil(Rules.splitOrigin("Fresh from the garden.").origin)
+    }
 }

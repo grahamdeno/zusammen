@@ -3,6 +3,19 @@
 # Spanish uses "tú"; German uses "du". Cooking words (units, aisles) stay as they are in the recipe.
 
 T = {
+"%lld families": ("%lld familias", "%lld Familien"),
+"Changed from the %@ recipe": ("Cambiada respecto a la receta de %@", "Geändert gegenüber dem Rezept aus %@"),
+"In %lld families · each has its own questions": ("En %lld familias · cada una tiene sus propias preguntas", "In %lld Familien · jede hat ihre eigenen Fragen"),
+"Shows this family's questions and videos": ("Muestra las preguntas y los videos de esta familia", "Zeigt die Fragen und Videos dieser Familie"),
+"%@: only you can see it": ("%@: solo tú puedes verla", "%@: nur du kannst es sehen"),
+"%@: %lld people can see it and answer": ("%@: %lld personas pueden verla y responder", "%@: %lld Personen können es sehen und antworten"),
+"Change it in both families?": ("¿Cambiarla en ambas familias?", "In beiden Familien ändern?"),
+"Change it in all %lld families?": ("¿Cambiarla en las %lld familias?", "In allen %lld Familien ändern?"),
+"Change it in both": ("Cambiarla en ambas", "In beiden ändern"),
+"Change it in all %lld": ("Cambiarla en las %lld", "In allen %lld ändern"),
+"Only in %@": ("Solo en %@", "Nur in %@"),
+"This recipe is also in %@. Their questions and videos stay with them either way.": ("Esta receta también está en %@. Sus preguntas y videos se quedan con ellos en cualquier caso.", "Dieses Rezept ist auch in %@. Ihre Fragen und Videos bleiben in jedem Fall bei ihnen."),
+"Saved here, but not yet in %@. Tap Save to try again.": ("Guardada aquí, pero aún no en %@. Toca Guardar para intentarlo de nuevo.", "Hier gesichert, aber noch nicht in %@. Tippe auf Sichern, um es noch einmal zu versuchen."),
 "All": ("Todas", "Alle"),
 "Joined": ("Te uniste", "Beigetreten"),
 "All families": ("Todas las familias", "Alle Familien"),

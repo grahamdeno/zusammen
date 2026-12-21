@@ -18,6 +18,7 @@ undone**: fields can be added later but never removed or retyped.
 | | `cookName` | String | What the family calls the cook |
 | | `cookID` | String | The cook's iCloud user record name |
 | | `card` | Asset | Optional photo of the original card (JPEG) |
+| | `copyOf` | String | 1.1, optional: on a copy in another family, the ID of the recipe first copied. Not in the production schema yet; the app copies without it until Graham's go to deploy it |
 | `Step` | `recipe` | Reference | To `Recipe`, delete self |
 | | `position` | Int(64) | 1, 2, 3… |
 | | `text` | String | |

@@ -15,6 +15,10 @@ struct Recipe: Identifiable, Hashable, Codable {
     var adaptedFrom = ""
     var dishPhoto: URL? = nil
     var cardPages: [URL] = []
+    /// Set on a recipe copied to another family: the ID of the recipe it was first copied from. Older copies have none.
+    var copyOf: String? = nil
+    /// When it was last changed, to tell which of two copies was edited.
+    var updated: Date? = nil
 
     /// The recipe's picture: the finished dish if there is one, else the original card.
     var picture: URL? { dishPhoto ?? cardPhoto }
@@ -561,5 +565,83 @@ enum Rules {
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }
+    }
+
+    // MARK: Copies across families (1.1 story 5)
+
+    /// One recipe in one family, with its steps' text, for finding copies.
+    struct CopyEntry {
+        let family: String
+        let recipe: Recipe
+        let steps: [String]
+    }
+
+    private static func norm(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    /// The ID every copy of a recipe shares: the first recipe's own ID.
+    static func copyKey(_ recipe: Recipe) -> String { recipe.copyOf ?? recipe.id }
+
+    /// Same title, ingredients and steps. The story isn't compared: a copy's story starts with where it came from.
+    static func sameText(_ a: CopyEntry, _ b: CopyEntry) -> Bool {
+        norm(a.recipe.title) == norm(b.recipe.title)
+            && a.recipe.ingredients.map(norm) == b.recipe.ingredients.map(norm)
+            && a.steps.map(norm) == b.steps.map(norm)
+    }
+
+    /// Copies of each other in different families: linked by a copy, or (copies made before links) the same title
+    /// and steps added by the same person.
+    static func related(_ a: CopyEntry, _ b: CopyEntry) -> Bool {
+        guard a.family != b.family else { return false }
+        if copyKey(a.recipe) == copyKey(b.recipe) { return true }
+        return a.recipe.copyOf == nil && b.recipe.copyOf == nil && !a.recipe.cookID.isEmpty
+            && a.recipe.cookID == b.recipe.cookID && sameText(a, b)
+    }
+
+    /// Groups copies that still read the same, at most one per family. Each group lists indexes, oldest recipe first.
+    static func copyGroups(_ entries: [CopyEntry]) -> [[Int]] {
+        var parent = Array(entries.indices)
+        func root(_ i: Int) -> Int { var i = i; while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }; return i }
+        var families: [Int: Set<String>] = Dictionary(uniqueKeysWithValues: entries.indices.map { ($0, [entries[$0].family]) })
+        // Only recipes with the same title can be copies that read the same, so compare within a title.
+        let byTitle = Dictionary(grouping: entries.indices, by: { norm(entries[$0].recipe.title) })
+        for indexes in byTitle.values where indexes.count > 1 {
+            for (n, i) in indexes.enumerated() {
+                for j in indexes[(n + 1)...] {
+                    let (ri, rj) = (root(i), root(j))
+                    guard ri != rj, related(entries[i], entries[j]), sameText(entries[i], entries[j]),
+                          families[ri]!.isDisjoint(with: families[rj]!) else { continue }
+                    parent[rj] = ri
+                    families[ri]!.formUnion(families[rj]!)
+                }
+            }
+        }
+        let groups = Dictionary(grouping: entries.indices, by: root).values
+        return groups.map { $0.sorted { (entries[$0].recipe.created, $0) < (entries[$1].recipe.created, $1) } }
+            .sorted { $0[0] < $1[0] }
+    }
+
+    /// Linked copies that no longer read the same: for each one changed more recently, the copy it was changed from.
+    static func changedFrom(_ entries: [CopyEntry]) -> [Int: Int] {
+        var result: [Int: Int] = [:]
+        let linked = Dictionary(grouping: entries.indices, by: { copyKey(entries[$0].recipe) })
+        for indexes in linked.values where indexes.count > 1 {
+            for i in indexes {
+                let others = indexes.filter { $0 != i && entries[$0].family != entries[i].family && !sameText(entries[i], entries[$0]) }
+                guard let older = others.filter({ (entries[$0].recipe.updated ?? .distantPast) < (entries[i].recipe.updated ?? .distantPast) })
+                        .min(by: { (entries[$0].recipe.updated ?? .distantPast) < (entries[$1].recipe.updated ?? .distantPast) })
+                else { continue }
+                result[i] = older
+            }
+        }
+        return result
+    }
+
+    /// A copy's story begins with where it came from ("From Oma's Kitchen."). Splits that line from the rest.
+    static func splitOrigin(_ story: String) -> (origin: String?, rest: String) {
+        let parts = story.components(separatedBy: "\n\n")
+        if let first = parts.first, first.hasPrefix("From "), first.hasSuffix("."), !first.contains("\n") {
+            return (first, parts.dropFirst().joined(separator: "\n\n"))
+        }
+        return (nil, story)
     }
 }

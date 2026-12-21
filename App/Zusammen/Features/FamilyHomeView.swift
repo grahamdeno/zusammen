@@ -185,12 +185,20 @@ struct FamilyHomeView: View {
     // MARK: All families
 
     private var allShown: [CloudStore.FamilyRecipe] {
-        store.allRecipes.filter { item in
+        // "All" shows a copied recipe once; a family's chip shows that family's own copy.
+        (familyFilter == nil ? store.allCards : store.allRecipes).filter { item in
             (familyFilter == nil || item.family.id == familyFilter)
                 && (query.isEmpty || item.recipe.title.localizedCaseInsensitiveContains(query)
                     || item.recipe.cookName.localizedCaseInsensitiveContains(query)
                     || item.recipe.ingredients.contains { $0.localizedCaseInsensitiveContains(query) })
         }
+    }
+
+    /// The family a card is in, or every family it's in: "Oma's Kitchen · Graham's Family", or "3 families".
+    private func familyLabel(_ item: CloudStore.FamilyRecipe) -> String {
+        let all = item.everywhere
+        if all.count > 2 { return String(localized: "\(all.count) families") }
+        return all.map { store.title(of: $0.family) }.joined(separator: " · ")
     }
 
     private var familyChips: some View {
@@ -257,7 +265,8 @@ struct FamilyHomeView: View {
                           alignment: .leading, spacing: 18) {
                     ForEach(allShown) { item in
                         NavigationLink(value: item) {
-                            RecipeCard(recipe: item.recipe, family: store.title(of: item.family), videos: item.videos)
+                            RecipeCard(recipe: item.recipe, family: familyLabel(item), videos: item.everywhere.reduce(0) { $0 + $1.videos },
+                                       changedFrom: item.changedFrom.map { store.title(of: $0) })
                         }
                         .buttonStyle(.plain)
                     }
@@ -491,6 +500,8 @@ struct RecipeCard: View {
     /// On the All families view: the family it's in, and its video count from that family.
     var family: String? = nil
     var videos: Int? = nil
+    /// A copy changed after the one in another family: that family's name.
+    var changedFrom: String? = nil
 
     var body: some View {
         let clips = family == nil ? store.clips(for: recipe.id) : []
@@ -526,6 +537,9 @@ struct RecipeCard: View {
                     }
                 }
             Text(recipe.title).font(.heading(17, relativeTo: .headline)).foregroundStyle(Theme.ink).lineLimit(2)
+            if let changedFrom {
+                Text("Changed from the \(changedFrom) recipe").font(.caption).foregroundStyle(Theme.muted).lineLimit(2)
+            }
             HStack(spacing: 6) {
                 Avatar(name: recipe.cookName, userID: recipe.cookID, size: 20)
                 Text(recipe.cookName).font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
@@ -914,18 +928,24 @@ enum SharingPresenter {
 struct AllRecipeHost: View {
     @EnvironmentObject private var store: CloudStore
     let item: CloudStore.FamilyRecipe
+    /// The family's copy on screen. A recipe in several families switches between them with chips; each copy
+    /// keeps its own questions, answers and videos.
+    @State private var shown: CloudStore.FamilyRecipe?
 
     var body: some View {
+        let current = shown ?? item
         Group {
-            if store.currentFamilyID == item.family.id, store.recipes.contains(where: { $0.id == item.recipe.id }), !store.gathering {
-                RecipeView(recipe: store.recipes.first { $0.id == item.recipe.id } ?? item.recipe)
+            if store.currentFamilyID == current.family.id, store.recipes.contains(where: { $0.id == current.recipe.id }), !store.gathering {
+                RecipeView(recipe: store.recipes.first { $0.id == current.recipe.id } ?? current.recipe,
+                           copies: item.everywhere.count > 1 ? item.everywhere : []) { shown = $0 }
+                    .id(current.id)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.ground)
             }
         }
-        .task {
+        .task(id: current.id) {
             while store.gathering { try? await Task.sleep(for: .milliseconds(100)) }
-            if store.currentFamilyID != item.family.id { await store.switchTo(item.family) }
+            if store.currentFamilyID != current.family.id { await store.switchTo(current.family) }
         }
     }
 }

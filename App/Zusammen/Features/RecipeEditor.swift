@@ -23,6 +23,8 @@ struct RecipeEditor: View {
     @State private var importing = false
     @State private var reading = false
     @State private var saving = false
+    /// This recipe in the person's other families, reading the same: asked about on Save (1.1 story 5).
+    @State private var copiesElsewhere: [CloudStore.FamilyRecipe] = []
     @State private var error: String?
     @State private var loaded = false
     @State private var dishItem: PhotosPickerItem?
@@ -183,7 +185,14 @@ struct RecipeEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button(editing == nil ? "Add" : "Save") { Task { await save() } }
+                        Button(editing == nil ? "Add" : "Save") {
+                            // Also in another family: ask whether the change goes to every copy or only this one.
+                            if let editing, !store.otherCopies(of: editing.id).isEmpty {
+                                copiesElsewhere = store.otherCopies(of: editing.id)
+                            } else {
+                                Task { await save() }
+                            }
+                        }
                             .disabled(title.trimmed.isEmpty || Rules.lines(from: stepsText).isEmpty)
                     }
                 }
@@ -203,6 +212,18 @@ struct RecipeEditor: View {
                 guard editing == nil, adapting == nil, loaded else { return }
                 if fields.allSatisfy({ $0.trimmed.isEmpty }) { Self.clearDraft() }
                 else { UserDefaults.standard.set(fields, forKey: Self.draftKey) }
+            }
+            .confirmationDialog(copiesElsewhere.count == 1 ? String(localized: "Change it in both families?")
+                                                           : String(localized: "Change it in all \(copiesElsewhere.count + 1) families?"),
+                                isPresented: Binding(get: { !copiesElsewhere.isEmpty }, set: { if !$0 { copiesElsewhere = [] } }),
+                                titleVisibility: .visible, presenting: copiesElsewhere) { copies in
+                Button(copies.count == 1 ? String(localized: "Change it in both") : String(localized: "Change it in all \(copies.count + 1)")) {
+                    Task { await save(alsoIn: copies) }
+                }
+                Button("Only in \(store.familyTitle)") { Task { await save() } }
+                Button("Keep editing", role: .cancel) {}
+            } message: { copies in
+                Text("This recipe is also in \(ListFormatter.localizedString(byJoining: copies.map { store.title(of: $0.family) })). Their questions and videos stay with them either way.")
             }
             .confirmationDialog(editing == nil ? "Discard this recipe?" : "Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button(editing == nil ? "Discard recipe" : "Discard changes", role: .destructive) {
@@ -376,7 +397,7 @@ struct RecipeEditor: View {
         }
     }
 
-    private func save() async {
+    private func save(alsoIn copies: [CloudStore.FamilyRecipe] = []) async {
         saving = true
         defer { saving = false }
         let card = cardData.flatMap { MediaTools.jpeg($0) }
@@ -388,6 +409,20 @@ struct RecipeEditor: View {
                 try await store.updateRecipe(recipe, title: title.trimmed, story: story.trimmed,
                                              ingredients: cleanIngredients, steps: cleanSteps,
                                              card: card, removeCard: removeCard)
+                var missed: [String] = []
+                for copy in copies {
+                    do {
+                        try await store.updateCopy(copy, title: title.trimmed, story: story.trimmed,
+                                                   ingredients: cleanIngredients, steps: cleanSteps,
+                                                   card: card, removeCard: removeCard)
+                    } catch {
+                        missed.append(store.title(of: copy.family))
+                    }
+                }
+                if !missed.isEmpty {
+                    note = String(localized: "Saved here, but not yet in \(ListFormatter.localizedString(byJoining: missed)). Tap Save to try again.")
+                    return
+                }
             } else if let createdID {
                 // The recipe saved on an earlier tap and only its photo failed: don't add it twice.
                 recipeID = createdID

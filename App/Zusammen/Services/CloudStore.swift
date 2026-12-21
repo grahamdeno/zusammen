@@ -43,6 +43,12 @@ final class CloudStore: ObservableObject {
         let family: FamilyRef
         let recipe: Recipe
         let videos: Int
+        /// The same recipe, reading the same, in this person's other families (each keeps its own questions).
+        var others: [FamilyRecipe] = []
+        /// A linked copy that now reads differently, changed after the one in this family: that copy's family.
+        var changedFrom: FamilyRef? = nil
+        /// This recipe in every family it's in, this family first.
+        var everywhere: [FamilyRecipe] { [self] + others }
         var id: String { family.id + "/" + recipe.id }
         static func == (a: FamilyRecipe, b: FamilyRecipe) -> Bool { a.id == b.id }
         func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -63,7 +69,10 @@ final class CloudStore: ObservableObject {
         didSet { UserDefaults.standard.set(showAll, forKey: "showAllFamilies") }
     }
     var allOn: Bool { showAll && families.count > 1 }
+    /// Every family's recipes, one entry per family: what a family chip on home shows.
     @Published private(set) var allRecipes: [FamilyRecipe] = []
+    /// The same, with copies that read the same shown once: what "All" shows.
+    @Published private(set) var allCards: [FamilyRecipe] = []
     @Published private(set) var allNotes: [FamilyNote] = []
     @Published private(set) var gathering = false
 
@@ -82,6 +91,7 @@ final class CloudStore: ObservableObject {
         defer { gathering = false }
         let original = families.first { $0.id == currentFamilyID } ?? families[0]
         var gathered: [FamilyRecipe] = []
+        var entries: [Rules.CopyEntry] = []
         var notes: [FamilyNote] = []
         for family in families {
             if family.id != currentFamilyID {
@@ -92,6 +102,7 @@ final class CloudStore: ObservableObject {
             for recipe in recipes {
                 let videos = clips(for: recipe.id).filter { !$0.isMade && $0.video != nil }.count
                 gathered.append(FamilyRecipe(family: family, recipe: recipe, videos: videos))
+                entries.append(Rules.CopyEntry(family: family.id, recipe: recipe, steps: Rules.steps(steps, recipeID: recipe.id).map(\.text)))
             }
             notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
         }
@@ -100,14 +111,42 @@ final class CloudStore: ObservableObject {
             _ = showSnapshot(for: original.id)
             try? await refresh()
         }
+        publishAll(gathered, entries: entries, notes: notes)
+    }
+
+    /// Shows what was gathered: each family's recipes, and the same with copies that read the same shown once.
+    private func publishAll(_ gathered: [FamilyRecipe], entries: [Rules.CopyEntry], notes: [FamilyNote]) {
+        let changed = Rules.changedFrom(entries)
+        var cards: [FamilyRecipe] = []
+        for group in Rules.copyGroups(entries) {
+            var card = gathered[group[0]]
+            card.others = group.dropFirst().map { gathered[$0] }
+            if group.count == 1, let from = changed[group[0]] { card.changedFrom = gathered[from].family }
+            cards.append(card)
+        }
         allRecipes = gathered.sorted { $0.recipe.created > $1.recipe.created }
+        allCards = cards.sorted { $0.recipe.created > $1.recipe.created }
         allNotes = notes.sorted { $0.date > $1.date }
+    }
+
+    /// The other families' copies of a recipe, if All families has found any: copies that still read the same.
+    func otherCopies(of recipeID: String) -> [FamilyRecipe] {
+        guard families.count > 1,
+              let card = allCards.first(where: { $0.everywhere.contains { $0.recipe.id == recipeID && $0.family.id == currentFamilyID } })
+        else { return [] }
+        return card.everywhere.filter { $0.family.id != currentFamilyID }
+    }
+
+    /// This recipe in every family it's in, for the chips on a recipe opened from All families.
+    func everywhere(_ recipeID: String, family: String) -> [FamilyRecipe] {
+        allCards.first { $0.everywhere.contains { $0.recipe.id == recipeID && $0.family.id == family } }?.everywhere ?? []
     }
 
     /// The made-up sample family, without iCloud (simulator walkthroughs and screenshots).
     private func gatherSample() {
         let original = currentFamilyID
         var gathered: [FamilyRecipe] = []
+        var entries: [Rules.CopyEntry] = []
         var notes: [FamilyNote] = []
         for family in families {
             currentFamilyID = family.id
@@ -115,13 +154,13 @@ final class CloudStore: ObservableObject {
             for recipe in recipes {
                 gathered.append(FamilyRecipe(family: family, recipe: recipe,
                                              videos: clips(for: recipe.id).filter { !$0.isMade }.count))
+                entries.append(Rules.CopyEntry(family: family.id, recipe: recipe, steps: Rules.steps(steps, recipeID: recipe.id).map(\.text)))
             }
             notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
         }
         currentFamilyID = original
         loadSample()
-        allRecipes = gathered.sorted { $0.recipe.created > $1.recipe.created }
-        allNotes = notes.sorted { $0.date > $1.date }
+        publishAll(gathered, entries: entries, notes: notes)
     }
 
     /// Questions waiting for me, and answers to my questions, in one family.
@@ -438,7 +477,9 @@ final class CloudStore: ObservableObject {
                     dishPhoto: keepAsset(record["dishPhoto"] as? CKAsset, name: id + "-dish-" + stamp(record) + ".jpg"),
                     cardPages: (record["cardPages"] as? [CKAsset] ?? []).enumerated().compactMap { i, asset in
                         keepAsset(asset, name: id + "-page\(i)-" + stamp(record) + ".jpg")
-                    }))
+                    },
+                    copyOf: (record["copyOf"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                    updated: record.modificationDate))
             case "Step":
                 guard let recipe = record["recipe"] as? CKRecord.Reference else { continue }
                 newSteps.append(Step(
@@ -1089,6 +1130,8 @@ final class CloudStore: ObservableObject {
         record["ingredients"] = recipe.ingredients.joined(separator: "\n") as CKRecordValue
         record["cookName"] = displayName as CKRecordValue
         record["cookID"] = myID as CKRecordValue
+        // Links the copy to the first recipe, so All families shows them once while they read the same.
+        record["copyOf"] = Rules.copyKey(recipe) as CKRecordValue
         if let card = recipe.cardPhoto, FileManager.default.fileExists(atPath: card.path) {
             let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try? FileManager.default.copyItem(at: card, to: copy)
@@ -1102,7 +1145,84 @@ final class CloudStore: ObservableObject {
             r["text"] = step.text as CKRecordValue
             records.append(r)
         }
-        try Self.check(try await database.modifyRecords(saving: records, deleting: []).saveResults)
+        do {
+            try Self.check(try await database.modifyRecords(saving: records, deleting: []).saveResults)
+        } catch let error as CKError where record["copyOf"] != nil && (error.code == .invalidArguments || error.code == .serverRejectedRequest) {
+            // iCloud's live schema doesn't have the link yet: copy without it. All families still matches it by its
+            // title, steps and who added it.
+            record["copyOf"] = nil
+            try Self.check(try await database.modifyRecords(saving: records, deleting: []).saveResults)
+        }
+        lastGathered = nil
+    }
+
+    /// "Change it in both": the same edit, made to this person's copy in another family. Only the person who added
+    /// a copy can change it, and removing a step removes that family's videos on it, as an edit there would.
+    /// Nothing else moves between families: each copy keeps its own questions, answers and videos.
+    func updateCopy(_ copy: FamilyRecipe, title: String, story: String, ingredients: [String], steps stepTexts: [String],
+                    card: Data?, removeCard: Bool) async throws {
+        guard copy.recipe.cookID == myID, families.contains(where: { $0.id == copy.family.id }) else { return }
+        let database = db(for: copy.family)
+        let zone = copy.family.zoneID
+        // Only the text fields: no photos or videos are downloaded for this.
+        var records: [CKRecord] = []
+        var token: CKServerChangeToken?
+        var more = true
+        while more {
+            let result = try await database.recordZoneChanges(inZoneWith: zone, since: token,
+                                                              desiredKeys: ["title", "story", "ingredients", "cookID", "recipe", "step", "position", "text"])
+            for (_, outcome) in result.modificationResultsByID {
+                if case .success(let modification) = outcome { records.append(modification.record) }
+            }
+            token = result.changeToken
+            more = result.moreComing
+        }
+        guard let record = records.first(where: { $0.recordID.recordName == copy.recipe.id }),
+              record["cookID"] as? String == myID else { return }
+        // Each copy keeps its own "From …" line; only the rest of the story changes.
+        let own = Rules.splitOrigin(record["story"] as? String ?? "").origin
+        let rest = Rules.splitOrigin(story).rest
+        let newStory = own.map { rest.isEmpty ? $0 : $0 + "\n\n" + rest } ?? rest
+        record["title"] = title as CKRecordValue
+        record["story"] = newStory as CKRecordValue
+        record["ingredients"] = ingredients.joined(separator: "\n") as CKRecordValue
+        if let card {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+            try card.write(to: file)
+            record["card"] = CKAsset(fileURL: file)
+            forgetKept(copy.recipe.id + "-card.jpg")
+        } else if removeCard {
+            record["card"] = nil
+            forgetKept(copy.recipe.id + "-card.jpg")
+        }
+        let stepRecords = records.filter {
+            $0.recordType == "Step" && ($0["recipe"] as? CKRecord.Reference)?.recordID.recordName == copy.recipe.id
+        }.sorted { ($0["position"] as? Int64 ?? 0) < ($1["position"] as? Int64 ?? 0) }
+        let existing = stepRecords.map { $0["text"] as? String ?? "" }
+        let matches = Rules.matchSteps(existing: existing, new: stepTexts)
+        var saving = [record]
+        for (index, text) in stepTexts.enumerated() {
+            if let match = matches[index] {
+                let step = stepRecords[match]
+                step["text"] = text as CKRecordValue
+                step["position"] = Int64(index + 1) as CKRecordValue
+                saving.append(step)
+            } else {
+                let step = CKRecord(recordType: "Step", recordID: CKRecord.ID(recordName: "step-" + UUID().uuidString, zoneID: zone))
+                step["recipe"] = CKRecord.Reference(recordID: record.recordID, action: .deleteSelf)
+                step["position"] = Int64(index + 1) as CKRecordValue
+                step["text"] = text as CKRecordValue
+                saving.append(step)
+            }
+        }
+        let kept = Set(matches.compactMap { $0 })
+        let removed = Set(stepRecords.indices.filter { !kept.contains($0) }.map { stepRecords[$0].recordID.recordName })
+        let removedClips = records.filter {
+            $0.recordType == "Clip" && removed.contains(($0["step"] as? CKRecord.Reference)?.recordID.recordName ?? "")
+        }.map(\.recordID)
+        let deleting = removed.map { CKRecord.ID(recordName: $0, zoneID: zone) } + removedClips
+        try Self.check(try await database.modifyRecords(saving: saving, deleting: deleting, savePolicy: .changedKeys).saveResults)
+        lastGathered = nil
     }
 
     /// Everything in every family, for working out who a notification is for.

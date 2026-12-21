@@ -13,6 +13,9 @@ struct RecipeView: View {
     @EnvironmentObject private var store: CloudStore
     @Environment(\.dismiss) private var dismiss
     let recipe: Recipe
+    /// Opened from All families and in more than one family: this recipe in each, for the family chips.
+    var copies: [CloudStore.FamilyRecipe] = []
+    var onPickCopy: ((CloudStore.FamilyRecipe) -> Void)? = nil
 
     @State private var openStep: Step?
     @State private var nextTimeNote = ""
@@ -264,8 +267,38 @@ struct RecipeView: View {
                 Text(live.cookID == store.myID ? "Your recipe" : "\(live.cookName)'s recipe")
                     .font(.subheadline).foregroundStyle(Theme.muted)
             }
-            // In two or more families: which family this recipe lives in, and who can see it and answer.
-            if store.families.count > 1 {
+            // In several families: a chip for each. Each family keeps its own questions, answers and videos.
+            if copies.count > 1 {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("In \(copies.count) families · each has its own questions")
+                        .font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(copies) { copy in
+                                let here = copy.family.id == store.currentFamilyID
+                                Button { if !here { onPickCopy?(copy) } } label: {
+                                    Text(store.title(of: copy.family))
+                                        .font(.subheadline.weight(here ? .bold : .medium))
+                                        .foregroundStyle(here ? .white : Theme.accent)
+                                        .padding(.horizontal, 16).frame(minHeight: 44)
+                                        .background(here ? Theme.accentFill : Theme.card, in: Capsule())
+                                        .overlay(Capsule().stroke(here ? .clear : Theme.line))
+                                        .contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(here ? .isSelected : [])
+                                .accessibilityHint(here ? "" : String(localized: "Shows this family's questions and videos"))
+                            }
+                        }
+                    }
+                    if !store.people.isEmpty {
+                        Text(store.people.count == 1 ? String(localized: "\(store.familyTitle): only you can see it")
+                                                     : String(localized: "\(store.familyTitle): \(store.people.count) people can see it and answer"))
+                            .font(.subheadline).foregroundStyle(Theme.muted)
+                    }
+                }
+            } else if store.families.count > 1 {
+                // In two or more families: which family this recipe lives in, and who can see it and answer.
                 HStack(spacing: 6) {
                     Text("In \(store.familyTitle)").bold().foregroundStyle(Theme.accent)
                     if !store.people.isEmpty {
