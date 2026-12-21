@@ -1,10 +1,40 @@
 import AVFoundation
 import SwiftUI
 
+/// How far the current clip has played, 0 to 1.
+@MainActor
+final class PlaybackTicker: ObservableObject {
+    @Published var progress: Double = 0
+}
+
+/// Fills the current clip's bar as it plays; the only view that watches progress.
+struct ProgressSegment: View {
+    @ObservedObject var ticker: PlaybackTicker
+    /// 1 for clips already seen, 0 for ones ahead, nil for the clip playing now.
+    let fixed: CGFloat?
+
+    var body: some View {
+        GeometryReader { geo in
+            Capsule().fill(.white.opacity(0.3))
+                .overlay(alignment: .leading) {
+                    Capsule().fill(.white).frame(width: geo.size.width * (fixed ?? CGFloat(ticker.progress)))
+                }
+        }
+        .frame(height: 3)
+    }
+}
+
 /// Plays one clip at a time, reports progress, and tells the view when a clip ends.
 @MainActor
 final class PlaybackController: ObservableObject {
-    @Published var progress: Double = 0
+    /// Progress lives in its own object, watched only by the thin bars at the top. If it were published here, the whole
+    /// player would redraw ten times a second while a video plays, and its ••• menu would lose taps (Delete needed two
+    /// or three tries while playing, 2026-12-20).
+    let ticker = PlaybackTicker()
+    var progress: Double {
+        get { ticker.progress }
+        set { ticker.progress = newValue }
+    }
     @Published var isPlaying = false
     @Published var rate: Float = 1
 
@@ -276,14 +306,7 @@ struct StepVolleyView: View {
             if clips.count > 1 {
                 HStack(spacing: 4) {
                     ForEach(clips.indices, id: \.self) { i in
-                        GeometryReader { geo in
-                            Capsule().fill(.white.opacity(0.3))
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(.white)
-                                        .frame(width: geo.size.width * segmentFill(i))
-                                }
-                        }
-                        .frame(height: 3)
+                        ProgressSegment(ticker: playback.ticker, fixed: segmentFill(i))
                     }
                 }
                 .accessibilityHidden(true)
@@ -309,10 +332,11 @@ struct StepVolleyView: View {
         .background(LinearGradient(colors: [.black.opacity(0.6), .clear], startPoint: .top, endPoint: .bottom))
     }
 
-    private func segmentFill(_ i: Int) -> CGFloat {
+    /// Nil means "the clip playing now": its bar follows the ticker.
+    private func segmentFill(_ i: Int) -> CGFloat? {
         if i < index { return 1 }
         if i > index { return 0 }
-        return current?.video == nil ? 1 : playback.progress
+        return current?.video == nil ? 1 : nil
     }
 
     private var bottomBar: some View {
