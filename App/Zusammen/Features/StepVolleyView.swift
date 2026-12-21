@@ -470,7 +470,10 @@ struct StepVolleyView: View {
                             .overlay(Circle().stroke(.white, lineWidth: 2))
                             .accessibilityHidden(true)
                     }
-                    Text(sending ? (store.uploadProgress.map { String(localized: "Sending… \(Int($0 * 100))%") } ?? String(localized: "Sending…")) : replyTitle).font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    Group {
+                        if sending { SendingLabel(meter: store.upload) } else { Text(replyTitle) }
+                    }
+                    .font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 54)
@@ -732,5 +735,14 @@ struct RecordPrimer: View {
         .padding(24)
         .background(Theme.ground)
         .presentationDetents([.large])
+    }
+}
+
+/// "Sending… 40%": the only view that follows upload progress.
+struct SendingLabel: View {
+    @ObservedObject var meter: UploadMeter
+
+    var body: some View {
+        Text(meter.progress.map { String(localized: "Sending… \(Int($0 * 100))%") } ?? String(localized: "Sending…"))
     }
 }

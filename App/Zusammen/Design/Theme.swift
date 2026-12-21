@@ -220,9 +220,18 @@ final class MemberPhotos: ObservableObject {
         else { url = byName[name] }
         guard let url else { return nil }
         if let hit = images[url] { return hit }
-        let image = UIImage(contentsOfFile: url.path)
+        // Faces are small: make a small copy once rather than holding the full photo.
+        let image = Self.small(url)
         images[url] = image
         return image
+    }
+
+    private static func small(_ url: URL) -> UIImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 240]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }
 
@@ -333,6 +342,8 @@ struct RecipeImage: View {
             if photo == nil, let video { still = await Thumbnails.shared.image(for: video) }
         }
         .task(id: photo) {
+            // Already made: show it at once, with no placeholder frame in between.
+            if let photo, let hit = PictureCache.shared.cached(photo) { picture = hit; return }
             picture = nil
             if let photo { picture = await PictureCache.shared.image(at: photo) }
         }
@@ -348,8 +359,20 @@ final class PictureCache: @unchecked Sendable {
 
     init() { cache.countLimit = 120 }
 
+    func clear() { cache.removeAllObjects() }
+
+    /// Already made, without waiting: lets a view show a cached picture on its first frame instead of flashing.
+    func cached(_ url: URL, maxPixels: CGFloat = 1000) -> UIImage? {
+        cache.object(forKey: Self.key(url, maxPixels))
+    }
+
+    private static func key(_ url: URL, _ maxPixels: CGFloat) -> NSURL {
+        maxPixels == 1000 ? url as NSURL : NSURL(string: url.absoluteString + "#\(Int(maxPixels))") ?? url as NSURL
+    }
+
     func image(at url: URL, maxPixels: CGFloat = 1000) async -> UIImage? {
-        if let hit = cache.object(forKey: url as NSURL) { return hit }
+        let key = Self.key(url, maxPixels)
+        if let hit = cache.object(forKey: key) { return hit }
         let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
             let options: [CFString: Any] = [
@@ -361,28 +384,47 @@ final class PictureCache: @unchecked Sendable {
             guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
             return UIImage(cgImage: cg)
         }.value
-        if let image { cache.setObject(image, forKey: url as NSURL) }
+        if let image { cache.setObject(image, forKey: key) }
         return image
+    }
+}
+
+/// A photo file shown at a sensible size: made smaller once, off the main thread, and kept in memory. Use this
+/// instead of reading the file in a view's body, which would happen again on every redraw.
+struct CachedPicture: View {
+    let url: URL
+    var maxPixels: CGFloat = 1600
+    var fill = false
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image = image ?? PictureCache.shared.cached(url, maxPixels: maxPixels) {
+                if fill { Image(uiImage: image).resizable().scaledToFill() } else { Image(uiImage: image).resizable().scaledToFit() }
+            } else {
+                Theme.field
+            }
+        }
+        .task(id: url) { image = await PictureCache.shared.image(at: url, maxPixels: maxPixels) }
     }
 }
 
 /// Clips this person has already watched, kept on this phone only.
 enum WatchLog {
     private static let key = "watchedClips"
+    /// Read from storage once, then kept in memory: this is asked for every clip on every card redraw.
+    nonisolated(unsafe) private static var watched: Set<String> = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
 
-    static func isWatched(_ id: String) -> Bool {
-        Set(UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id)
-    }
+    static func isWatched(_ id: String) -> Bool { watched.contains(id) }
 
     static func markWatched(_ id: String) {
-        var set = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
-        guard set.insert(id).inserted else { return }
-        UserDefaults.standard.set(Array(set), forKey: key)
+        guard watched.insert(id).inserted else { return }
+        UserDefaults.standard.set(Array(watched), forKey: key)
     }
 
     /// New to me: posted by someone else and not watched yet.
     static func unwatched(_ clips: [Clip], myID: String) -> [Clip] {
-        clips.filter { $0.authorID != myID && !isWatched($0.id) }
+        clips.filter { $0.authorID != myID && !watched.contains($0.id) }
     }
 }
 

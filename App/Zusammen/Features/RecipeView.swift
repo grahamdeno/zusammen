@@ -37,7 +37,7 @@ struct RecipeView: View {
     /// The latest copy, so edits show straight away.
     private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
-    private var clips: [Clip] { store.clips.filter { $0.recipeID == recipe.id } }
+    private var clips: [Clip] { store.clips(for: recipe.id) }
     private var isMine: Bool { live.cookID == store.myID }
 
     var body: some View {
@@ -136,7 +136,7 @@ struct RecipeView: View {
                     adaptedFromLink
                     voices
                     versionsSection
-                    if let card = live.cardPages.first ?? live.cardPhoto, UIImage(contentsOfFile: card.path) != nil {
+                    if let card = live.cardPages.first ?? live.cardPhoto, FileManager.default.fileExists(atPath: card.path) {
                         Button("See the original card") { showCard = true }
                             .buttonStyle(SecondaryButtonStyle())
                     }
@@ -241,7 +241,7 @@ struct RecipeView: View {
     }
 
     private var photoHero: some View {
-        RecipeImage(photo: live.picture, video: clips.sorted { $0.created > $1.created }.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
+        RecipeImage(photo: live.picture, video: clips.first { $0.video != nil }?.video, cookName: live.cookName, cookID: live.cookID)
             .frame(height: 420)
             .frame(maxWidth: .infinity)
             .clipped()
@@ -465,9 +465,9 @@ struct RecipeView: View {
             NavigationStack {
                 TabView {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                        if let image = UIImage(contentsOfFile: page.path) {
+                        if FileManager.default.fileExists(atPath: page.path) {
                             ScrollView([.vertical, .horizontal]) {
-                                Image(uiImage: image).resizable().scaledToFit()
+                                CachedPicture(url: page, maxPixels: 2400)
                                     .frame(width: UIScreen.main.bounds.width - 24)
                             }
                             .accessibilityLabel("Original recipe card, page \(index + 1) of \(pages.count)")
@@ -503,8 +503,10 @@ struct StepCard: View {
     let recipe: Recipe
 
     var body: some View {
-        let clips = Rules.volley(store.clips, stepID: step.id)
-        let waiting = Rules.isWaitingForCook(store.clips, stepID: step.id, cookID: recipe.cookID)
+        // Only this recipe's clips: each step row no longer searches every clip in the family.
+        let recipeClips = store.clips(for: recipe.id)
+        let clips = Rules.volley(recipeClips, stepID: step.id)
+        let waiting = Rules.isWaitingForCook(recipeClips, stepID: step.id, cookID: recipe.cookID)
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text("\(step.position)")
@@ -529,7 +531,7 @@ struct StepCard: View {
                         Text(clips.count == 1 ? "1 video" : "\(clips.count) videos").font(.subheadline.bold()).foregroundStyle(Theme.accent)
                         if new > 0 { Tag(text: String(localized: "\(new) new")) }
                         if waiting { Tag(text: String(localized: "Waiting for \(recipe.cookName)"), color: Theme.accentFill) }
-                        if !Rules.thanks(store.clips, stepID: step.id).isEmpty, !waiting {
+                        if !Rules.thanks(recipeClips, stepID: step.id).isEmpty, !waiting {
                             Text("Thanked").font(.caption.bold()).foregroundStyle(Theme.muted)
                         }
                         Spacer(minLength: 0)

@@ -4,12 +4,47 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
+/// Seconds recorded so far.
+final class RecordClock: ObservableObject {
+    @Published var elapsed: Double = 0
+}
+
+/// The time label while recording; the only part of the screen that follows the clock.
+struct RecordTimeLabel: View {
+    @ObservedObject var clock: RecordClock
+
+    var body: some View {
+        let s = Int(clock.elapsed)
+        Text("\(s / 60):" + String(format: "%02d", s % 60) + " of 1:30")
+            .font(.headline.monospacedDigit()).foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Theme.accentFill, in: Capsule())
+    }
+}
+
+/// The record button with its ring following the clock.
+struct ClockedRecordButton: View {
+    @ObservedObject var clock: RecordClock
+    let isRecording: Bool
+    let action: () -> Void
+
+    var body: some View {
+        RecordButton(isRecording: isRecording, progress: clock.elapsed / MediaTools.maxClipSeconds, action: action)
+    }
+}
+
 /// Runs the camera for Zusammen's own recorder: front camera first, one tap to start and stop, up to 90 seconds.
 final class CameraModel: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
     enum State: Equatable { case starting, ready, recording, denied, unavailable }
 
     @Published var state: State = .starting
-    @Published var elapsed: Double = 0
+    /// The recording clock lives in its own object, watched only by the time label and the record ring, so the
+    /// camera screen doesn't redraw ten times a second while recording (2026-12-20).
+    let clock = RecordClock()
+    var elapsed: Double {
+        get { clock.elapsed }
+        set { clock.elapsed = newValue }
+    }
     @Published var recorded: URL?
     /// False when the microphone was refused: videos record without sound.
     @Published var hasMicrophone = true
@@ -257,10 +292,7 @@ struct RecorderView: View {
                 }
 
                 if camera.state == .recording {
-                    Text(timeText(camera.elapsed) + " of 1:30")
-                        .font(.headline.monospacedDigit()).foregroundStyle(.white)
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(Theme.accentFill, in: Capsule())
+                    RecordTimeLabel(clock: camera.clock)
                 }
 
                 HStack {
@@ -269,8 +301,7 @@ struct RecorderView: View {
                     }
                     .opacity(camera.state == .recording ? 0 : 1)
                     Spacer()
-                    RecordButton(isRecording: camera.state == .recording,
-                                 progress: camera.elapsed / MediaTools.maxClipSeconds) { camera.toggleRecording() }
+                    ClockedRecordButton(clock: camera.clock, isRecording: camera.state == .recording) { camera.toggleRecording() }
                         .disabled(camera.state != .ready && camera.state != .recording)
                     Spacer()
                     Color.clear.frame(width: 64, height: 44)
@@ -321,10 +352,6 @@ struct RecorderView: View {
         }
     }
 
-    private func timeText(_ seconds: Double) -> String {
-        let s = Int(seconds)
-        return "\(s / 60):" + String(format: "%02d", s % 60)
-    }
 }
 
 /// The big round record button with a ring that fills as the clip nears its limit.

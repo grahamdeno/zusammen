@@ -97,12 +97,19 @@ final class ShoppingList: ObservableObject {
     /// The family's list from iCloud replaces the local one once it's shared.
     func cloudItems(_ cloud: [Item], shared: Bool, family: String) {
         guard shared, family == familyID, cloudFamily != nil else { return }
-        isShared = true
+        if !isShared { isShared = true }
         // What this phone changed but couldn't send yet stays as this phone has it.
         let local = items.filter { unsent.contains($0.id) }
-        var merged = cloud.filter { item in !local.contains { $0.id == item.id } } + local
-        merged.sort { !$0.checked && $1.checked }
-        items = merged
+        let localIDs = Set(local.map(\.id))
+        // iCloud sends items in no set order: keep the order already on screen, new items after, unchecked first.
+        let position = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let incoming = cloud.filter { !localIDs.contains($0.id) }
+            .sorted { (position[$0.id] ?? Int.max, $0.id) < (position[$1.id] ?? Int.max, $1.id) }
+        let merged = incoming + local
+        let ordered = merged.filter { !$0.checked } + merged.filter(\.checked)
+        // Unchanged: no redraw, no rewrite.
+        guard ordered != items else { if !local.isEmpty { push(local) }; return }
+        items = ordered
         persist()
         if !local.isEmpty { push(local) }
     }

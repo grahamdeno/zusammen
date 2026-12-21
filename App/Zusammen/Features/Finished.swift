@@ -34,13 +34,17 @@ enum CookLog {
         defaults.set(all, forKey: "nextTimeNotes")
     }
 
-    static func seen(_ clipID: String) -> Bool {
-        (defaults.stringArray(forKey: "seenMade") ?? []).contains(clipID)
-    }
+    /// Read from storage once and kept in memory: For you asks this for every post each time home redraws.
+    nonisolated(unsafe) private static var seenSet: Set<String> = Set(defaults.stringArray(forKey: "seenMade") ?? [])
+
+    static func seen(_ clipID: String) -> Bool { seenSet.contains(clipID) }
 
     static func markSeen(_ clipIDs: [String]) {
-        let all = Set(defaults.stringArray(forKey: "seenMade") ?? []).union(clipIDs)
-        defaults.set(Array(all.suffix(500)), forKey: "seenMade")
+        let all = seenSet.union(clipIDs)
+        guard all.count != seenSet.count else { return }
+        let kept = Array(all.suffix(500))
+        seenSet = Set(kept)
+        defaults.set(kept, forKey: "seenMade")
     }
 }
 
@@ -62,7 +66,11 @@ struct FinishedView: View {
     @State private var planned = false
     @State private var madeMine = false
     @State private var appeared = false
-    @State private var taken: Data?
+    @State private var taken: Data? {
+        didSet { takenImage = taken.flatMap { UIImage(data: $0) } }
+    }
+    /// Made once when the photo is taken, not on every redraw.
+    @State private var takenImage: UIImage?
     @State private var pendingVideo: (video: URL, caption: String)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -142,10 +150,10 @@ struct FinishedView: View {
     private var hero: some View {
         ZStack(alignment: .bottomLeading) {
             Group {
-                if let taken, let image = UIImage(data: taken) {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else if let url = recipe.dishPhoto, let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image).resizable().scaledToFill()
+                if let takenImage {
+                    Image(uiImage: takenImage).resizable().scaledToFill()
+                } else if let url = recipe.dishPhoto {
+                    CachedPicture(url: url, fill: true)
                 } else {
                     ZStack {
                         LinearGradient(colors: [Theme.accentFill, Theme.accentDeep], startPoint: .top, endPoint: .bottom)
@@ -316,14 +324,13 @@ struct MadeThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .task(id: post.id) {
             guard let url = post.video else { return }
-            let photo = post.isMadePhoto
-            image = await Task.detached { MadeThumb.picture(for: url, photo: photo) }.value
+            if post.isMadePhoto {
+                // Made smaller straight from the file and kept in memory, instead of decoding the full photo each time.
+                image = await PictureCache.shared.image(at: url, maxPixels: 420)
+            } else {
+                image = await Task.detached { MediaTools.thumbnail(url) }.value
+            }
         }
-    }
-
-    nonisolated static func picture(for url: URL, photo: Bool) -> UIImage? {
-        if photo { return UIImage(contentsOfFile: url.path)?.preparingThumbnail(of: CGSize(width: 420, height: 420)) }
-        return MediaTools.thumbnail(url)
     }
 }
 
@@ -343,8 +350,8 @@ struct MadeViewer: View {
             VStack(alignment: .leading, spacing: 14) {
                 Group {
                     if let url = post.video {
-                        if post.isMadePhoto, let image = UIImage(contentsOfFile: url.path) {
-                            Image(uiImage: image).resizable().scaledToFit()
+                        if post.isMadePhoto {
+                            CachedPicture(url: url, maxPixels: 2000)
                                 .accessibilityLabel("Photo of \(recipe.title) from \(post.authorName)")
                         } else {
                             LoopingPlayer(url: url).aspectRatio(9 / 16, contentMode: .fit)

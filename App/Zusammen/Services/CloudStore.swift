@@ -69,8 +69,14 @@ final class CloudStore: ObservableObject {
 
     /// Reads every family this person is in, one after another, then goes back to the family that was open.
     /// Nothing is shared or copied: it only shows together what each family already shows this person.
-    func gatherAll() async {
+    private var lastGathered: Date?
+
+    /// Reading every family takes a round trip per family, so coming back to home re-reads at most once a minute.
+    /// Pulling down to refresh always re-reads.
+    func gatherAll(force: Bool = false) async {
         guard families.count > 1, !gathering else { return }
+        if !force, let lastGathered, Date().timeIntervalSince(lastGathered) < 60, !allRecipes.isEmpty { return }
+        lastGathered = Date()
         if SampleFamily.isOn { gatherSample(); return }
         gathering = true
         defer { gathering = false }
@@ -84,7 +90,7 @@ final class CloudStore: ObservableObject {
                 try? await refresh()
             }
             for recipe in recipes {
-                let videos = clips.filter { $0.recipeID == recipe.id && !$0.isMade && $0.video != nil }.count
+                let videos = clips(for: recipe.id).filter { !$0.isMade && $0.video != nil }.count
                 gathered.append(FamilyRecipe(family: family, recipe: recipe, videos: videos))
             }
             notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
@@ -108,7 +114,7 @@ final class CloudStore: ObservableObject {
             loadSample()
             for recipe in recipes {
                 gathered.append(FamilyRecipe(family: family, recipe: recipe,
-                                             videos: clips.filter { $0.recipeID == recipe.id && !$0.isMade }.count))
+                                             videos: clips(for: recipe.id).filter { !$0.isMade }.count))
             }
             notes += Self.notes(for: family, recipes: recipes, steps: steps, clips: clips, me: myID)
         }
@@ -145,7 +151,13 @@ final class CloudStore: ObservableObject {
     @Published var isOwner = false
     @Published var recipes: [Recipe] = []
     @Published var steps: [Step] = []
-    @Published var clips: [Clip] = []
+    @Published var clips: [Clip] = [] {
+        didSet { clipsByRecipe = Dictionary(grouping: clips, by: \.recipeID).mapValues { $0.sorted { $0.created > $1.created } } }
+    }
+    /// Clips grouped by recipe, newest first. Made once when clips change, so each recipe card doesn't search them all.
+    private(set) var clipsByRecipe: [String: [Clip]] = [:]
+
+    func clips(for recipeID: String) -> [Clip] { clipsByRecipe[recipeID] ?? [] }
     @Published var cooking: [CookSession] = []
     /// "I made it" photos and videos, newest first. Kept apart from step questions and answers.
     @Published var made: [Clip] = []
@@ -395,9 +407,9 @@ final class CloudStore: ObservableObject {
             let id = record.recordID.recordName
             switch record.recordType {
             case "Family":
-                if let name = record["name"] as? String, !name.isEmpty { familyName = name }
+                if let name = record["name"] as? String, !name.isEmpty { update(\.familyName, name) }
             case "cloudkit.share":
-                if familyName.isEmpty, let title = record[CKShare.SystemFieldKey.title] as? String { familyName = title }
+                if familyName.isEmpty, let title = record[CKShare.SystemFieldKey.title] as? String { update(\.familyName, title) }
                 if let share = record as? CKShare {
                     founderID = share.owner.userIdentity.userRecordID?.recordName ?? founderID
                     if founderID == CKCurrentUserDefaultName { founderID = myID }
@@ -474,12 +486,15 @@ final class CloudStore: ObservableObject {
             }
         }
         let blocked = BlockList.shared.ids
-        recipes = newRecipes.filter { !blocked.contains($0.cookID) }
-        steps = newSteps
+        // Records arrive in no set order. Put them in a fixed order and only replace what actually changed:
+        // replacing an unchanged list still redraws every screen that shows the family.
+        let before = (recipes, steps, clips, people)
+        update(\.recipes, newRecipes.filter { !blocked.contains($0.cookID) }.sorted { $0.id < $1.id })
+        update(\.steps, newSteps.sorted { $0.id < $1.id })
         // "I made it" photos and videos live with the recipe's last step but aren't questions or answers about it.
-        clips = newClips.filter { !blocked.contains($0.authorID) && !$0.isMade }
-        made = newClips.filter { !blocked.contains($0.authorID) && $0.isMade }.sorted { $0.created > $1.created }
-        cooking = newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }
+        update(\.clips, newClips.filter { !blocked.contains($0.authorID) && !$0.isMade }.sorted { $0.id < $1.id })
+        update(\.made, newClips.filter { !blocked.contains($0.authorID) && $0.isMade }.sorted { ($0.created, $0.id) > ($1.created, $1.id) })
+        update(\.cooking, newSessions.filter { $0.isActive && !blocked.contains($0.cookID) }.sorted { $0.id < $1.id })
         // Everyone shows in People and on faces even before they add a photo: create my Member record if it's missing.
         if !myID.isEmpty, !displayName.trimmed.isEmpty, !newPeople.contains(where: { $0.id == myID }),
            !memberChecked.contains(currentFamilyID), let database, let zoneID {
@@ -490,13 +505,22 @@ final class CloudStore: ObservableObject {
             newPeople.append(Person(id: myID, name: displayName))
             Task { _ = try? await database.modifyRecords(saving: [member], deleting: [], savePolicy: .changedKeys) }
         }
-        people = newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID, joined: $0.joined) }
-            .sorted { ($0.isFounder ? 0 : 1, $0.name) < ($1.isFounder ? 0 : 1, $1.name) }
-        stats[currentFamilyID] = [recipes.count, max(accepted, people.count)]
-        UserDefaults.standard.set(stats, forKey: "familyStats")
+        update(\.people, newPeople.map { Person(id: $0.id, name: $0.name, isFounder: $0.id == founderID, joined: $0.joined) }
+            .sorted { ($0.isFounder ? 0 : 1, $0.name, $0.id) < ($1.isFounder ? 0 : 1, $1.name, $1.id) })
+        let counts = [recipes.count, max(accepted, people.count)]
+        if stats[currentFamilyID] != counts {
+            stats[currentFamilyID] = counts
+            UserDefaults.standard.set(stats, forKey: "familyStats")
+        }
         if !newShopping.isEmpty { sharedListReady = true }
         ShoppingList.shared.cloudItems(newShopping, shared: sharedListReady, family: currentFamilyID)
-        saveSnapshot()
+        // Nothing new: no need to rewrite the copy kept for the next launch.
+        if before != (recipes, steps, clips, people) { saveSnapshot() }
+    }
+
+    /// Sets a published value only when it differs, so unchanged data doesn't redraw the screens watching it.
+    private func update<T: Equatable>(_ key: ReferenceWritableKeyPath<CloudStore, T>, _ value: T) {
+        if self[keyPath: key] != value { self[keyPath: key] = value }
     }
 
     /// CloudKit's downloaded files can be cleared at any time, so keep a copy in the app's caches.
@@ -504,12 +528,24 @@ final class CloudStore: ObservableObject {
         String(Int(record.modificationDate?.timeIntervalSince1970 ?? 0))
     }
 
+    /// Files already copied, so each refresh doesn't ask the disk again for every photo and video.
+    private var keptFiles: Set<String> = []
+
+    /// Removes a kept file that's being replaced, and any smaller copy of it held in memory.
+    private func forgetKept(_ name: String) {
+        keptFiles.remove(name)
+        try? FileManager.default.removeItem(at: mediaFolder.appendingPathComponent(name))
+        PictureCache.shared.clear()
+    }
+
     private func keepAsset(_ asset: CKAsset?, name: String) -> URL? {
         let target = mediaFolder.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: target.path) { return target }
+        if keptFiles.contains(name) { return target }
+        if FileManager.default.fileExists(atPath: target.path) { keptFiles.insert(name); return target }
         guard let source = asset?.fileURL else { return nil }
         do {
             try FileManager.default.copyItem(at: source, to: target)
+            keptFiles.insert(name)
             return target
         } catch {
             return source
@@ -633,7 +669,12 @@ final class CloudStore: ObservableObject {
     }
 
     /// How far a video upload has got (0 to 1), for "Sending… 40%". Nil when nothing is uploading.
-    @Published var uploadProgress: Double?
+    /// Kept in its own object so only the "Sending…" label redraws as a video uploads, not every screen.
+    let upload = UploadMeter()
+    var uploadProgress: Double? {
+        get { upload.progress }
+        set { upload.progress = newValue }
+    }
 
     /// Saves one record with a video, reporting progress as it uploads.
     private func saveShowingProgress(_ record: CKRecord, in db: CKDatabase) async throws {
@@ -643,7 +684,9 @@ final class CloudStore: ObservableObject {
             let operation = CKModifyRecordsOperation(recordsToSave: [record], recordIDsToDelete: nil)
             operation.qualityOfService = .userInitiated
             operation.perRecordProgressBlock = { _, progress in
-                Task { @MainActor in self.uploadProgress = progress }
+                // Whole percents only: fewer redraws of the label.
+                let rounded = (progress * 100).rounded() / 100
+                Task { @MainActor in if self.uploadProgress != rounded { self.uploadProgress = rounded } }
             }
             var recordError: Error?
             operation.perRecordSaveBlock = { _, result in
@@ -848,10 +891,10 @@ final class CloudStore: ObservableObject {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try card.write(to: file)
             record["card"] = CKAsset(fileURL: file)
-            try? FileManager.default.removeItem(at: mediaFolder.appendingPathComponent(recipe.id + "-card.jpg"))
+            forgetKept(recipe.id + "-card.jpg")
         } else if removeCard {
             record["card"] = nil
-            try? FileManager.default.removeItem(at: mediaFolder.appendingPathComponent(recipe.id + "-card.jpg"))
+            forgetKept(recipe.id + "-card.jpg")
         }
         var records = [record]
         let existing = Rules.steps(steps, recipeID: recipe.id)
@@ -1258,4 +1301,10 @@ final class CloudStore: ObservableObject {
         }
         return error.localizedDescription
     }
+}
+
+/// How far a video upload has got (0 to 1), or nil.
+@MainActor
+final class UploadMeter: ObservableObject {
+    @Published var progress: Double?
 }

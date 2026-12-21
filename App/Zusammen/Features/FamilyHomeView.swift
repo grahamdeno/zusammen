@@ -97,7 +97,7 @@ struct FamilyHomeView: View {
                 .padding(.bottom, 110)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .refreshable { if store.allOn { await store.gatherAll() } else { try? await store.refresh() } }
+            .refreshable { if store.allOn { await store.gatherAll(force: true) } else { try? await store.refresh() } }
             .task(id: store.allOn) { if store.allOn, path.isEmpty { await store.gatherAll() } }
             .onChange(of: path.count) { _, count in
                 // Back on home: catch up on what changed in the families.
@@ -493,7 +493,7 @@ struct RecipeCard: View {
     var videos: Int? = nil
 
     var body: some View {
-        let clips = family == nil ? store.clips.filter { $0.recipeID == recipe.id }.sorted { $0.created > $1.created } : []
+        let clips = family == nil ? store.clips(for: recipe.id) : []
         let new = WatchLog.unwatched(clips, myID: store.myID).count
         let videoCount = videos ?? clips.count
         VStack(alignment: .leading, spacing: 8) {
