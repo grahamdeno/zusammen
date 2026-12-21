@@ -350,6 +350,17 @@ sharing stays exactly as it is.
 4. As the person who shops, I want one shopping list, shared with the family I choose, so that ingredients from any
    family's recipe go on the list I actually shop from. Items show the recipe they came from, including recipes from
    other families (Graham, 2026-12-20). People in one family keep today's behavior.
+5. As someone who copied a recipe to another family, I want it to show once in All families, labeled with every
+   family it's in, so that I don't see it twice but know where it lives (approved by Graham 2026-12-20).
+   - Given a recipe copied to another family with the same text, when All families shows, then one card shows, labeled
+     with both families ("3 families" for three or more).
+   - When I open it, then a chip for each family shows, and each family's questions, answers and videos stay its own.
+   - Given I edit a recipe that's in more than one family, when I save, then I choose "Change it in both" or "Only in
+     [family]". Only in one splits it into two cards; the changed one says "Changed from the [family] recipe".
+   - Only the adder edits text; anyone else uses Make my version, as today.
+   - New copies carry a link to the original (new Recipe field `copyOf`, Development schema first; the production
+     deploy needs Graham's go). Older copies group when title, adder and steps all match.
+   - Mockups: design canvas page "Copied recipes show once".
 
 **Out of scope:** nesting families; one list shared with several families; "Share this list with…" for holidays.
 
@@ -360,4 +371,6 @@ sharing stays exactly as it is.
 - The shopping list: in two or more families it starts out shared with the family the person started (else the open
   one). Items already on other families' lists stay where they are, for those families; nothing is moved between
   families. "Only this iPhone" keeps the list off iCloud. Recipe titles from other families appear on items (approved).
+- Copied recipes (story 5): grouping happens only on this iPhone, for families the person is already in; nothing is
+  shared or moved, and threads stay with their family. "Change it in both" writes only to families the person is in.
 - Fable's security review applies before the 1.1 ship go.
