@@ -1,0 +1,7 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testTypingIngredientsQuickly]' started.
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/ShowStopperTests.swift:62: error: -[ZusammenUITests.ShowStopperTests testTypingIngredientsQuickly] : XCTAssertTrue failed
+Test Case '-[ZusammenUITests.ShowStopperTests testTypingIngredientsQuickly]' failed (51.653 seconds).
+	 Executed 1 test, with 1 failure (0 unexpected) in 51.653 (51.656) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 51.653 (51.658) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 51.653 (51.662) seconds
+** TEST EXECUTE FAILED **
