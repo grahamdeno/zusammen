@@ -87,12 +87,17 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 enum Notifications {
     /// Asked only after the person has a family, never on first launch.
     static func ask() {
-        Task {
-            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-            if granted {
-                await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
-            }
+        Task { await allowed() }
+    }
+
+    /// Asks if the person hasn't answered yet, waits for the answer, and says whether notifications are on.
+    @discardableResult
+    static func allowed() async -> Bool {
+        let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+        if granted {
+            await MainActor.run { UIApplication.shared.registerForRemoteNotifications() }
         }
+        return granted
     }
 }
 

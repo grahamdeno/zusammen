@@ -341,6 +341,7 @@ T = {
 "Zusammen needs the camera to take a photo": ("Zusammen necesita la cámara para hacer una foto", "Zusammen braucht die Kamera, um ein Foto zu machen"),
 "Turn on Camera for Zusammen in Settings, or tap Cancel and choose a photo you already have.": ("Activa la Cámara para Zusammen en Ajustes, o toca Cancelar y elige una foto que ya tengas.", "Schalte in den Einstellungen die Kamera für Zusammen ein oder tippe auf Abbrechen und wähle ein Foto, das du schon hast."),
 "Tap Cancel and choose a photo you already have.": ("Toca Cancelar y elige una foto que ya tengas.", "Tippe auf Abbrechen und wähle ein Foto, das du schon hast."),
+"Notifications are off, so keep Zusammen open to hear the timer.": ("Las notificaciones están desactivadas, así que deja Zusammen abierto para oír el temporizador.", "Mitteilungen sind aus. Lass Zusammen geöffnet, damit du den Timer hörst."),
 "No camera here": ("No hay cámara aquí", "Keine Kamera verfügbar"),
 "No link yet? Ask whoever started the family to invite you from the family's screen: tap the family's name, then Manage, then Invite someone.": ("¿Aún no tienes enlace? Pide a quien inició la familia que te invite desde la pantalla de la familia: tocando el nombre de la familia, luego Gestionar y después Invitar a alguien.", "Noch kein Link? Bitte die Person, die die Familie gegründet hat, dich über den Familienbildschirm einzuladen: auf den Namen der Familie tippen, dann Verwalten, dann Jemanden einladen."),
 "No one else yet.": ("Todavía no hay nadie más.", "Noch niemand sonst."),

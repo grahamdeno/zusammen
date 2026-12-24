@@ -53,6 +53,33 @@ final class ShowStopperTests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Typing the next ingredient straight after Return makes one row for it, not a row for every letter.
+    func testTypingIngredientsQuickly() {
+        openEditor("Type it")
+        tap("Add an ingredient")
+        app.typeText("2 lb ground beef\n1 can kidney beans\n2 tbsp chili powder")
+        let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete '"))
+        XCTAssertTrue(app.buttons["Delete 2 tbsp chili powder"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Delete 2 lb ground beef"].exists)
+        XCTAssertTrue(app.buttons["Delete 1 can kidney beans"].exists)
+        XCTAssertEqual(rows.count, 3)
+    }
+
+    /// The very first timer rings, though iOS asks about notifications only once it's running.
+    func testFirstTimerRings() {
+        open("Apple Cake")
+        tap("Cook this")
+        tap("Start cooking")
+        app.buttons["Timer"].firstMatch.tap()
+        tap("1 min")
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        if system.buttons["Allow"].waitForExistence(timeout: 5) { system.buttons["Allow"].tap() }
+        XCTAssertTrue(button("Stop").waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        let alert = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'minutes are up'")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 80))
+    }
+
     // MARK: Helpers
 
     private func openEditor(_ way: String) {

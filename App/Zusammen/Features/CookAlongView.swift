@@ -386,6 +386,13 @@ struct CookAlongView: View {
                     if index > 0 { Divider().overlay(Theme.line) }
                     timerRow(timer)
                 }
+                if timers.notificationsOff {
+                    Text("Notifications are off, so keep Zusammen open to hear the timer.")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.bottom, 10)
+                }
                 if running.count > 1 {
                     Divider().overlay(Theme.line)
                     Button {
