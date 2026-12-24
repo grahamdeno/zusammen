@@ -421,7 +421,9 @@ struct MadeViewer: View {
             }
             .confirmationDialog("Remove this for everyone?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
-                    Task { try? await store.deleteClip(post); dismiss() }
+                    Task {
+                        do { try await store.deleteClip(post); dismiss() } catch { message = CloudStore.friendly(error) }
+                    }
                 }
             }
         }

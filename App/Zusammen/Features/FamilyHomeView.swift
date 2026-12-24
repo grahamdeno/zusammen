@@ -137,6 +137,9 @@ struct FamilyHomeView: View {
             .alert("Couldn't join", isPresented: Binding(get: { store.joinProblem != nil }, set: { if !$0 { store.joinProblem = nil } })) {
                 Button("OK", role: .cancel) { store.joinProblem = nil }
             } message: { Text(store.joinProblem ?? "") }
+            .alert("Couldn't remove", isPresented: Binding(get: { store.deleteProblem != nil }, set: { if !$0 { store.deleteProblem = nil } })) {
+                Button("OK", role: .cancel) { store.deleteProblem = nil }
+            } message: { Text(store.deleteProblem ?? "") }
             .sheet(isPresented: $showingList) { ShoppingView() }
             .fullScreenCover(item: $following) { session in
                 if let recipe = store.recipes.first(where: { $0.id == session.recipeID }) {
