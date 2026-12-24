@@ -1,0 +1,7 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testFailedImportIsSeen]' started.
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/ShowStopperTests.swift:34: error: -[ZusammenUITests.ShowStopperTests testFailedImportIsSeen] : XCTAssertTrue failed
+Test Case '-[ZusammenUITests.ShowStopperTests testFailedImportIsSeen]' failed (172.803 seconds).
+	 Executed 1 test, with 1 failure (0 unexpected) in 172.803 (172.808) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 172.803 (172.810) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 172.803 (172.812) seconds
+** TEST EXECUTE FAILED **
