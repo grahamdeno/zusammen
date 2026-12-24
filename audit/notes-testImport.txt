@@ -1,0 +1,12 @@
+Test Case '-[ZusammenUITests.NewUserAudit testImport]' started.
+AUDIT audit-import1-01-add-menu buttons: Type it | Paste a link
+AUDIT import1 note: https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/ | success: Read 11 ingredients and 9 steps. Check them below, then tap Add. | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import2 note: https://sallysbakingaddiction.com/chocolate-chip-cookies/ | success: Read 10 ingredients and 7 steps. Check them below, then tap Add. | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import3 note: https://www.seriouseats.com/the-food-lab-best-chocolate-chip-cookie-recipe | success: Read 11 ingredients and 6 steps. Check them below, then tap Add. | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import4 note: https://www.foodnetwork.com/recipes/alton-brown/baked-macaroni-and-cheese-recipe-1939524 | success: Read 14 ingredients and 6 steps. Check them below, then tap Add. | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import5 note: https://example.com | success: no | error: This page doesn't describe its recipe in the standard way, so it can't be imported. You can type it instead. | error visible on screen: true | error y: 345.6666666666667 of 874.0
+Test Case '-[ZusammenUITests.NewUserAudit testImport]' passed (158.499 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 158.499 (158.502) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 158.499 (158.506) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 158.499 (158.508) seconds
+** TEST EXECUTE SUCCEEDED **
