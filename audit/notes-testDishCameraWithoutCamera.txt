@@ -1,0 +1,7 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testDishCameraWithoutCamera]' started.
+<unknown>:0: error: -[ZusammenUITests.ShowStopperTests testDishCameraWithoutCamera] : Failed to get matching snapshots: Timed out while evaluating UI query.
+Test Case '-[ZusammenUITests.ShowStopperTests testDishCameraWithoutCamera]' failed (198.150 seconds).
+	 Executed 1 test, with 1 failure (0 unexpected) in 198.150 (198.158) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 198.150 (198.164) seconds
+	 Executed 1 test, with 1 failure (0 unexpected) in 198.150 (198.168) seconds
+** TEST EXECUTE FAILED **
