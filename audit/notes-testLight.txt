@@ -1,0 +1,25 @@
+Test Case '-[ZusammenUITests.WalkthroughTests testLight]' started.
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Add a step (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Keep editing (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find recipe Apple Cake (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Ask about this step (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Close (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find recipe Tuna Salad (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Cook this (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Start cooking (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find tuna (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Next step (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Close (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Continue at step (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Continue at step (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Finish (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Done (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Shopping list (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Done (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find recipe Tex-Mex Quesadilla (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Add to list (light)
+/Users/runner/work/zusammen/zusammen/App/ZusammenUITests/WalkthroughTests.swift:261: error: -[ZusammenUITests.WalkthroughTests testLight] : failed - Couldn't find Discard (light)
+Test Case '-[ZusammenUITests.WalkthroughTests testLight]' failed (970.599 seconds).
+	 Executed 1 test, with 20 failures (0 unexpected) in 970.599 (970.620) seconds
+	 Executed 1 test, with 20 failures (0 unexpected) in 970.599 (970.625) seconds
+	 Executed 1 test, with 20 failures (0 unexpected) in 970.599 (970.631) seconds
