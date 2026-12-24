@@ -20,7 +20,7 @@ jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit]')
     # Each part gets its own Mac, side by side.
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 110
     strategy:
       fail-fast: false
@@ -28,6 +28,8 @@ jobs:
         include:
           - part: fixes
             test: ShowStopperTests/testAskFromCookingView ShowStopperTests/testFailedImportIsSeen ShowStopperTests/testDishCameraWithoutCamera
+          - part: more
+            test: NewUserAudit/testFirstTimerAllowed NewUserAudit/testFirstTimerDenied NewUserAudit/testImport NewUserAudit/testAloneInANewFamily
     steps:
       - uses: actions/checkout@v4
 
