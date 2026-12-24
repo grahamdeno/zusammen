@@ -27,7 +27,7 @@ jobs:
       matrix:
         include:
           - part: fixes
-            test: ShowStopperTests/testTypingIngredientsQuickly
+            test: ShowStopperTests/testTypingIngredientsQuickly ShowStopperTests/testFirstTimerRings ShowStopperTests/testAskFromCookingView ShowStopperTests/testFailedImportIsSeen ShowStopperTests/testDishCameraWithoutCamera
     steps:
       - uses: actions/checkout@v4
 
