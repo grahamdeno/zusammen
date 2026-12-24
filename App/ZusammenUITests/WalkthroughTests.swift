@@ -34,8 +34,74 @@ final class WalkthroughTests: XCTestCase {
         relaunchMidCook()
         finishCooking()
         shopping()
+        if look == "light" {
+            auditExtras()
+        }
         settings()
         app.terminate()
+    }
+
+    /// Extra first-use audit checks covering gaps in journeys 3, 4, 6, 7, 8.
+    private func auditExtras() {
+        // 1. Shopping list populated after adding Tex-Mex Quesadilla: check off an item and inspect Clear menu.
+        tap(buttonContaining: "Shopping list")
+        snap("audit shopping populated")
+        let tortilla = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "tortilla")).firstMatch
+        if tortilla.waitForExistence(timeout: 2), tortilla.isHittable {
+            tortilla.tap()
+            wait(0.7)
+            snap("audit shopping item checked")
+        }
+        tap(button: "Clear")
+        snap("audit shopping clear menu")
+        // Dismiss menu & close shopping list
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        wait(0.4)
+        tap(button: "Done")
+
+        // 2. Add recipe via link with invalid URL (check if error is visible near Import box).
+        tap(buttonContaining: "Add a recipe")
+        let linkBtn = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "link")).firstMatch
+        if linkBtn.waitForExistence(timeout: 2) {
+            linkBtn.tap()
+            wait(0.8)
+            snap("audit add link open")
+            type("not-a-valid-url", into: "Web address")
+            tap(button: "Import")
+            wait(1.5)
+            snap("audit add link bad url top")
+            app.swipeUp()
+            app.swipeUp()
+            snap("audit add link bad url bottom")
+            // Also check DishCamera when no camera is available (simulates denied/unavailable).
+            app.swipeDown()
+            app.swipeDown()
+            let takePhoto = app.buttons.matching(NSPredicate(format: "label == %@", "Take a photo")).firstMatch
+            if takePhoto.waitForExistence(timeout: 2), takePhoto.isHittable {
+                takePhoto.tap()
+                wait(1.0)
+                snap("audit dish camera unavailable")
+                tap(button: "Cancel")
+            }
+            tap(button: "Cancel")
+            let discard = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Discard")).firstMatch
+            if discard.waitForExistence(timeout: 1.5), discard.isHittable { discard.tap(); wait(0.5) }
+        }
+
+        // 3. All families view & Add-from-All-families picker.
+        tap(buttonContaining: "Your families")
+        let allFam = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "All families")).firstMatch
+        if allFam.waitForExistence(timeout: 2), allFam.isHittable {
+            allFam.tap()
+            wait(1.5)
+            snap("audit all families home")
+            tap(buttonContaining: "Add a recipe")
+            tap(buttonContaining: "Type it")
+            wait(0.8)
+            snap("audit all families add where")
+            app.swipeDown()
+            wait(0.5)
+        }
     }
 
     private func firstLaunch() {
