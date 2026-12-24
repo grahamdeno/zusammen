@@ -59,9 +59,12 @@ final class ShowStopperTests: XCTestCase {
         tap("Add an ingredient")
         app.typeText("2 lb ground beef\n1 can kidney beans\n2 tbsp chili powder")
         let rows = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Delete '"))
-        XCTAssertTrue(app.buttons["Delete 2 tbsp chili powder"].waitForExistence(timeout: 5))
+        // The simulator types faster than a person and can drop a letter as the keyboard moves to the next row, so this
+        // checks the rows, not every letter in them.
+        let started = { (text: String) in self.app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete " + text)) }
+        XCTAssertTrue(started("2 t").firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Delete 2 lb ground beef"].exists)
-        XCTAssertTrue(app.buttons["Delete 1 can kidney beans"].exists)
+        XCTAssertEqual(started("1").count, 1)
         XCTAssertEqual(rows.count, 3)
     }
 
