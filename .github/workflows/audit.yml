@@ -1,0 +1,85 @@
+name: audit
+
+# First-use audit: walks the app as a brand-new person in an iPhone simulator with the made-up sample family (no
+# iCloud) and commits the pictures and notes to new branches, audit-evidence/run-<number>-<part>.
+# Uploads nothing to Apple. Runs only by hand or on a push whose message contains [audit].
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['audit/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit]')
+    # Each part gets its own Mac, side by side.
+    runs-on: macos-26-intel
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: fixes
+            test: ShowStopperTests/testAskFromCookingView ShowStopperTests/testFailedImportIsSeen ShowStopperTests/testDishCameraWithoutCamera
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo '::error::Xcode 26 is unavailable'; exit 1; fi
+          sudo xcode-select -s "$XC"
+
+      - name: Generate project
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp && /tmp/xcodegen/bin/xcodegen generate
+
+      - name: Boot an iPhone simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available | grep -E 'iPhone 1[6-9] Pro \(' | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1)
+          if [ -z "$UDID" ]; then UDID=$(xcrun simctl list devices available iPhone | grep -Eo '[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}' | head -1); fi
+          if [ -z "$UDID" ]; then echo '::error::No available iPhone simulator'; exit 1; fi
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build
+        run: |
+          xcodebuild build-for-testing -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO > /tmp/build.log 2>&1 || { grep -E 'error:' /tmp/build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error::$l"; done; tail -40 /tmp/build.log; exit 1; }
+
+      - name: Walk the app, saving pictures and notes after each test
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          BRANCH="audit-evidence/run-${{ github.run_number }}-${{ matrix.part }}"
+          mkdir -p /tmp/evidence/audit && cd /tmp/evidence
+          git init -q -b "$BRANCH"
+          git config user.name "zusammen-audit"
+          git config user.email "audit@users.noreply.github.com"
+          (cd "$GITHUB_WORKSPACE" && xcodebuild test -project Zusammen.xcodeproj -scheme Zusammen \
+            -destination "id=$UDID" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO) > /tmp/unit.log 2>&1 || true
+          grep -E 'error:|Test Case|Executed|TEST' /tmp/unit.log > audit/notes-unit-tests.txt || true
+          for T in ${{ matrix.test }}; do
+            N=$(basename "$T")
+            # A fresh install before each test, so the camera and notification questions are asked again.
+            xcrun simctl uninstall "$UDID" com.grahamdeno.zusammen || true
+            (cd "$GITHUB_WORKSPACE" && xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
+              -only-testing:ZusammenUITests/$T -destination "id=$UDID" -resultBundlePath "/tmp/$N.xcresult" \
+              -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO) > "/tmp/$N.log" 2>&1 || true
+            grep -E 'AUDIT|error:|crash|Test Case|Executed|TEST' "/tmp/$N.log" > "audit/notes-$N.txt" || true
+            xcrun xcresulttool export attachments --path "/tmp/$N.xcresult" --output-path "/tmp/raw-$N" || true
+            python3 "$GITHUB_WORKSPACE/scripts/audit_pictures.py" "/tmp/raw-$N" audit || true
+            git add audit && git commit -qm "First-use audit evidence, run ${{ github.run_number }}, $N"
+            git push -q "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" "HEAD:refs/heads/$BRANCH" || echo "::warning::push failed after $N"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
