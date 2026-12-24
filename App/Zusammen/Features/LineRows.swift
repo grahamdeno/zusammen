@@ -22,6 +22,14 @@ struct LineRows: View {
     @State private var rows: [Row] = []
     @State private var dragging: UUID?
     @FocusState private var focused: UUID?
+    /// The rows a line was just split into. After Return the old field keeps the keyboard for a moment, so what's typed
+    /// next still arrives there as "this line, Return, the next line"; it belongs in these rows, not in new ones.
+    @State private var split: Split?
+    private struct Split {
+        let from: UUID
+        var into: [UUID]
+        var at: Date
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -120,20 +128,31 @@ struct LineRows: View {
                 guard let index = rows.firstIndex(where: { $0.id == id }) else { return }
                 let parts = new.components(separatedBy: .newlines)
                 let kept = parts.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-                if parts.count > 1 && kept.count <= 1 {
-                    // Return: finish this row and start the next one.
-                    rows[index].value = kept.first ?? ""
-                    let next = Row(value: "")
-                    rows.insert(next, at: index + 1)
-                    focused = next.id
-                } else if parts.count > 1 {
-                    rows[index].value = kept.first ?? ""
-                    let extra = kept.dropFirst().map { Row(value: $0) }
-                    rows.insert(contentsOf: extra, at: index + 1)
-                    focused = extra.last?.id ?? id
-                } else {
+                guard parts.count > 1 else {
+                    split = nil
                     rows[index].value = new
+                    return
                 }
+                rows[index].value = kept.first ?? ""
+                // Return finishes this row and starts an empty one; several lines fill a row each.
+                var lines = Array(kept.dropFirst())
+                if lines.isEmpty { lines = [""] }
+                var into = split.flatMap { $0.from == id && $0.at.timeIntervalSinceNow > -1 ? $0.into : nil } ?? []
+                var last = id
+                for (n, line) in lines.enumerated() {
+                    if n < into.count, let at = rows.firstIndex(where: { $0.id == into[n] }) {
+                        rows[at].value = line
+                        last = into[n]
+                    } else {
+                        let row = Row(value: line)
+                        let after = rows.firstIndex { $0.id == last } ?? index
+                        rows.insert(row, at: after + 1)
+                        if n < into.count { into[n] = row.id } else { into.append(row.id) }
+                        last = row.id
+                    }
+                }
+                split = Split(from: id, into: into, at: Date())
+                if focused != last { focused = last }
             }
         )
     }

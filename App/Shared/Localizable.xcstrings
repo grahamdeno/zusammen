@@ -4737,6 +4737,22 @@
         }
       }
     },
+    "Notifications are off, so keep Zusammen open to hear the timer.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind aus. Lass Zusammen geöffnet, damit du den Timer hörst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones están desactivadas, así que deja Zusammen abierto para oír el temporizador."
+          }
+        }
+      }
+    },
     "Notifications for questions and answers": {
       "localizations": {
         "de": {

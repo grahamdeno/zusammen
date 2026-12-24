@@ -1,3 +1,4 @@
+import AudioToolbox
 import Foundation
 import UIKit
 import UserNotifications
@@ -20,6 +21,8 @@ final class CookTimers: ObservableObject {
     static let shared = CookTimers()
 
     @Published private(set) var all: [CookTimer] = []
+    /// The person said no to notifications: a timer can only sound while the app is open, and cooking view says so.
+    @Published private(set) var notificationsOff = false
     private let key = "cookTimers"
 
     init() {
@@ -29,6 +32,11 @@ final class CookTimers: ObservableObject {
             all = saved.filter { $0.end > Date().addingTimeInterval(-600) }
         }
         all.forEach(buzzWhenDone)
+        if !all.isEmpty { Task { notificationsOff = await Self.areNotificationsOff() } }
+    }
+
+    private static func areNotificationsOff() async -> Bool {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
     func timers(for recipeID: String) -> [CookTimer] {
@@ -50,15 +58,26 @@ final class CookTimers: ObservableObject {
                               end: Date().addingTimeInterval(TimeInterval(minutes * 60)))
         all.append(timer)
         save()
-        Notifications.ask()
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Timer done")
         content.body = String(localized: "Step \(step.position) of \(recipe.title): \(minutes) minutes are up.")
         content.sound = .default
         content.userInfo = ["recipeID": recipe.id]
-        UNUserNotificationCenter.current().add(UNNotificationRequest(
-            identifier: "cook-timer-" + timer.id, content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false)))
+        Task { @MainActor [weak self] in
+            // iOS drops a notification added before the person has answered, so the first timer waits for the answer.
+            let allowed = await Notifications.allowed()
+            guard let self else { return }
+            self.notificationsOff = !allowed
+            let left = timer.end.timeIntervalSinceNow
+            guard allowed, left > 0, self.all.contains(where: { $0.id == timer.id }) else { return }
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: "cook-timer-" + timer.id, content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
+            // Stopped while it was being added.
+            if !self.all.contains(where: { $0.id == timer.id }) {
+                UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer-" + timer.id])
+            }
+        }
         buzzWhenDone(timer)
     }
 
@@ -72,7 +91,7 @@ final class CookTimers: ObservableObject {
         if let data = try? JSONEncoder().encode(all) { UserDefaults.standard.set(data, forKey: key) }
     }
 
-    /// With the app open, buzz and announce too; the notification plays the sound.
+    /// With the app open, buzz and announce too. The notification plays the sound, or the app does when they're off.
     private func buzzWhenDone(_ timer: CookTimer) {
         guard timer.end > Date() else { return }
         Task { @MainActor [weak self] in
@@ -80,6 +99,7 @@ final class CookTimers: ObservableObject {
             guard let self, self.all.contains(where: { $0.id == timer.id }) else { return }
             self.objectWillChange.send()
             guard UIApplication.shared.applicationState == .active else { return }
+            if await Self.areNotificationsOff() { AudioServicesPlayAlertSound(1005) }
             let buzz = UINotificationFeedbackGenerator()
             for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
             UIAccessibility.post(notification: .announcement, argument: String(localized: "\(timer.label) is done"))
