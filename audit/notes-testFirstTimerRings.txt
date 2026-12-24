@@ -1,0 +1,6 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testFirstTimerRings]' started.
+Test Case '-[ZusammenUITests.ShowStopperTests testFirstTimerRings]' passed (111.361 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.361 (111.387) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.361 (111.407) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 111.361 (111.411) seconds
+** TEST EXECUTE SUCCEEDED **
