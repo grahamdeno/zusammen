@@ -26,14 +26,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: alone
-            test: NewUserAudit/testAloneInANewFamily
-          - part: stuck
-            test: NewUserAudit/testStuckWhileCooking
-          - part: import
-            test: NewUserAudit/testImport
-          - part: walk
-            test: WalkthroughTests/testLight
+          - part: dishcamera
+            test: NewUserAudit/testDishCameraWithoutCamera
+          - part: timerallowed
+            test: NewUserAudit/testFirstTimerAllowed
+          - part: timerdenied
+            test: NewUserAudit/testFirstTimerDenied
     steps:
       - uses: actions/checkout@v4
 

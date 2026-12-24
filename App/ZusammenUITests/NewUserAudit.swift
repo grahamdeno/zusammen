@@ -114,6 +114,59 @@ final class NewUserAudit: XCTestCase {
         }
     }
 
+    /// The dish camera with no working camera. The simulator has none, which takes the same path as Camera denied.
+    func testDishCameraWithoutCamera() {
+        begin("dishcamera", "-sampleFamily")
+        tap("Add a recipe")
+        tap("Type it")
+        tap("Take a photo", exact: true)
+        pause(1.5)
+        answerSystemPrompt()
+        snap("dish camera with no camera", list: true)
+        tap("Take the photo", exact: true)
+        pause(4)
+        note("app state after the shutter: \(app.state.rawValue) (4 is running in front, 1 is not running)")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "audit-dishcamera-02-after-the-shutter"; picture.lifetime = .keepAlways
+        add(picture)
+    }
+
+    /// The first timer a person ever starts, with notifications allowed, then the same with them refused.
+    func testFirstTimerAllowed() { firstTimer("timerallowed", answer: "Allow") }
+    func testFirstTimerDenied() { firstTimer("timerdenied", answer: "Don\u{2019}t Allow") }
+
+    private func firstTimer(_ part: String, answer: String) {
+        begin(part, "-sampleFamily")
+        open("Tuna Salad")
+        tap("Cook this")
+        for _ in 0..<3 where !app.buttons["Start cooking"].isHittable { app.swipeUp() }
+        tap("Start cooking")
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for round in 1...2 {
+            tap("Timer", exact: true)
+            tap("1 min", exact: true)
+            let started = Date()
+            let button = system.buttons[answer]
+            if button.waitForExistence(timeout: 4) { button.tap(); note("round \(round): answered the system question with \(answer)") }
+            pause(1.5)
+            snap("round \(round) timer running", list: true)
+            XCUIDevice.shared.press(.home)
+            var rang = false
+            while Date().timeIntervalSince(started) < 75 {
+                if system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'minutes are up'")).firstMatch.exists { rang = true; break }
+                pause(0.5)
+            }
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "audit-\(part)-round-\(round)-when-due"; picture.lifetime = .keepAlways
+            add(picture)
+            note("round \(round): alert appeared: \(rang) after \(Int(Date().timeIntervalSince(started))) s")
+            app.activate()
+            pause(2)
+            snap("round \(round) back in the app", list: true)
+            if app.buttons["Stop"].firstMatch.exists { app.buttons["Stop"].firstMatch.tap() }
+        }
+    }
+
     // MARK: Helpers
 
     private func begin(_ part: String, _ argument: String) {
