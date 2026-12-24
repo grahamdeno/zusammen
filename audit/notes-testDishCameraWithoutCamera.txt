@@ -1,0 +1,6 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testDishCameraWithoutCamera]' started.
+Test Case '-[ZusammenUITests.ShowStopperTests testDishCameraWithoutCamera]' passed (24.971 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.971 (24.973) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.971 (24.973) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 24.971 (24.975) seconds
+** TEST EXECUTE SUCCEEDED **
