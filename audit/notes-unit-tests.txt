@@ -1,0 +1,86 @@
+Test Case '-[ZusammenTests.ImporterTests testClampStep]' started.
+Test Case '-[ZusammenTests.ImporterTests testClampStep]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.ImporterTests testDefaultFamilyName]' started.
+Test Case '-[ZusammenTests.ImporterTests testDefaultFamilyName]' passed (0.012 seconds).
+Test Case '-[ZusammenTests.ImporterTests testFoodCategory]' started.
+Test Case '-[ZusammenTests.ImporterTests testFoodCategory]' passed (0.028 seconds).
+Test Case '-[ZusammenTests.ImporterTests testIngredientsUsedInStep]' started.
+Test Case '-[ZusammenTests.ImporterTests testIngredientsUsedInStep]' passed (0.010 seconds).
+Test Case '-[ZusammenTests.ImporterTests testMinutesInStep]' started.
+Test Case '-[ZusammenTests.ImporterTests testMinutesInStep]' passed (0.005 seconds).
+Test Case '-[ZusammenTests.ImporterTests testNoRecipeOnPage]' started.
+Test Case '-[ZusammenTests.ImporterTests testNoRecipeOnPage]' passed (0.005 seconds).
+Test Case '-[ZusammenTests.ImporterTests testNotesInStepsGoToTheStory]' started.
+Test Case '-[ZusammenTests.ImporterTests testNotesInStepsGoToTheStory]' passed (0.050 seconds).
+Test Case '-[ZusammenTests.ImporterTests testReadsPlainTextInstructions]' started.
+Test Case '-[ZusammenTests.ImporterTests testReadsPlainTextInstructions]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.ImporterTests testReadsRecipeFromGraphWithSections]' started.
+Test Case '-[ZusammenTests.ImporterTests testReadsRecipeFromGraphWithSections]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.ImporterTests testRunTogetherSentencesGetASpace]' started.
+Test Case '-[ZusammenTests.ImporterTests testRunTogetherSentencesGetASpace]' passed (0.008 seconds).
+Test Case '-[ZusammenTests.ImporterTests testSearchAndScaling]' started.
+Test Case '-[ZusammenTests.ImporterTests testSearchAndScaling]' passed (0.007 seconds).
+Test Case '-[ZusammenTests.ImporterTests testShoppingMerge]' started.
+Test Case '-[ZusammenTests.ImporterTests testShoppingMerge]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.ImporterTests testShoppingQuantities]' started.
+Test Case '-[ZusammenTests.ImporterTests testShoppingQuantities]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.ImporterTests testSplitAmount]' started.
+Test Case '-[ZusammenTests.ImporterTests testSplitAmount]' passed (0.003 seconds).
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.148 (0.211) seconds
+Test Case '-[ZusammenTests.OfflineSaveTests testSavesFailOutLoudWithoutAConnection]' started.
+Test Case '-[ZusammenTests.OfflineSaveTests testSavesFailOutLoudWithoutAConnection]' passed (0.011 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.011 (0.013) seconds
+Test Case '-[ZusammenTests.RulesTests testAisles]' started.
+Test Case '-[ZusammenTests.RulesTests testAisles]' passed (0.005 seconds).
+Test Case '-[ZusammenTests.RulesTests testAislesMatchWholeWords]' started.
+Test Case '-[ZusammenTests.RulesTests testAislesMatchWholeWords]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.RulesTests testBrothIsPantryAndRoastIsMeat]' started.
+Test Case '-[ZusammenTests.RulesTests testBrothIsPantryAndRoastIsMeat]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testByCookGroupsAndSorts]' started.
+Test Case '-[ZusammenTests.RulesTests testByCookGroupsAndSorts]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.RulesTests testCardLinesSortIntoIngredientsAndSteps]' started.
+Test Case '-[ZusammenTests.RulesTests testCardLinesSortIntoIngredientsAndSteps]' passed (0.005 seconds).
+Test Case '-[ZusammenTests.RulesTests testChangedCopySplitsAndSaysWhereFrom]' started.
+Test Case '-[ZusammenTests.RulesTests testChangedCopySplitsAndSaysWhereFrom]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.RulesTests testCopyOriginLineSplitsFromTheStory]' started.
+Test Case '-[ZusammenTests.RulesTests testCopyOriginLineSplitsFromTheStory]' passed (0.085 seconds).
+Test Case '-[ZusammenTests.RulesTests testCountWording]' started.
+Test Case '-[ZusammenTests.RulesTests testCountWording]' passed (0.002 seconds).
+Test Case '-[ZusammenTests.RulesTests testEveryTimeInAStep]' started.
+Test Case '-[ZusammenTests.RulesTests testEveryTimeInAStep]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testFamilyNameConfirmIgnoresCaseSpacesAndQuotes]' started.
+Test Case '-[ZusammenTests.RulesTests testFamilyNameConfirmIgnoresCaseSpacesAndQuotes]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testFileNameIsSafe]' started.
+Test Case '-[ZusammenTests.RulesTests testFileNameIsSafe]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testIngredientSpansBoldAmountAndName]' started.
+Test Case '-[ZusammenTests.RulesTests testIngredientSpansBoldAmountAndName]' passed (0.017 seconds).
+Test Case '-[ZusammenTests.RulesTests testIngredientSpansLeaveOtherWordsAlone]' started.
+Test Case '-[ZusammenTests.RulesTests testIngredientSpansLeaveOtherWordsAlone]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testLinesDropMarkersAndBlanks]' started.
+Test Case '-[ZusammenTests.RulesTests testLinesDropMarkersAndBlanks]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testLinkedCopiesThatReadTheSameShowOnce]' started.
+Test Case '-[ZusammenTests.RulesTests testLinkedCopiesThatReadTheSameShowOnce]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.RulesTests testMatchStepsFollowsRearrangedWording]' started.
+Test Case '-[ZusammenTests.RulesTests testMatchStepsFollowsRearrangedWording]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testOlderCopiesGroupOnlyWhenTitleStepsAndAdderMatch]' started.
+Test Case '-[ZusammenTests.RulesTests testOlderCopiesGroupOnlyWhenTitleStepsAndAdderMatch]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testOrdinals]' started.
+Test Case '-[ZusammenTests.RulesTests testOrdinals]' passed (0.002 seconds).
+Test Case '-[ZusammenTests.RulesTests testSpoonMeasuresShowShort]' started.
+Test Case '-[ZusammenTests.RulesTests testSpoonMeasuresShowShort]' passed (0.004 seconds).
+Test Case '-[ZusammenTests.RulesTests testStepMinutes]' started.
+Test Case '-[ZusammenTests.RulesTests testStepMinutes]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testThanksIsNotAQuestion]' started.
+Test Case '-[ZusammenTests.RulesTests testThanksIsNotAQuestion]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testTwoRecipesInOneFamilyNeverMerge]' started.
+Test Case '-[ZusammenTests.RulesTests testTwoRecipesInOneFamilyNeverMerge]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testVolleyIsOldestFirstAndOnlyThatStep]' started.
+Test Case '-[ZusammenTests.RulesTests testVolleyIsOldestFirstAndOnlyThatStep]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testWaitingStepsOnlyForMyRecipes]' started.
+Test Case '-[ZusammenTests.RulesTests testWaitingStepsOnlyForMyRecipes]' passed (0.003 seconds).
+Test Case '-[ZusammenTests.RulesTests testWaitingWhenLastClipIsNotTheCook]' started.
+Test Case '-[ZusammenTests.RulesTests testWaitingWhenLastClipIsNotTheCook]' passed (0.003 seconds).
+	 Executed 25 tests, with 0 failures (0 unexpected) in 0.176 (0.291) seconds
+	 Executed 40 tests, with 0 failures (0 unexpected) in 0.335 (0.703) seconds
+	 Executed 40 tests, with 0 failures (0 unexpected) in 0.335 (0.823) seconds
+** TEST SUCCEEDED **

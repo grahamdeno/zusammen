@@ -1,0 +1,6 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testAskFromCookingView]' started.
+Test Case '-[ZusammenUITests.ShowStopperTests testAskFromCookingView]' passed (48.062 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.062 (48.065) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.062 (48.067) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.062 (48.069) seconds
+** TEST EXECUTE SUCCEEDED **
