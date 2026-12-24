@@ -29,9 +29,12 @@ struct CookAlongView: View {
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
+    @State private var resumeHandsFree = false
     @ObservedObject private var servings = Servings.shared
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
+    private var iAmCook: Bool { recipe.cookID == store.myID }
 
     var body: some View {
         NavigationStack {
@@ -175,7 +178,9 @@ struct CookAlongView: View {
         .onReceive(timers.$all) { _ in
             if following == nil { CookingLive.update(liveState) }
         }
-        .fullScreenCover(item: $openStep) { step in
+        .fullScreenCover(item: $openStep, onDismiss: {
+            if resumeHandsFree { resumeHandsFree = false; toggleHandsFree() }
+        }) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
         }
         .confirmationDialog("Stop cooking for now?", isPresented: $confirmLeave, titleVisibility: .visible) {
@@ -305,6 +310,20 @@ struct CookAlongView: View {
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            } else if iAmCook || !live.questionsOff {
+                // Stuck here, at the counter: ask without leaving the step.
+                Button {
+                    // The recorder needs the microphone; hands-free comes back after.
+                    resumeHandsFree = handsFree.isListening
+                    handsFree.stop()
+                    openStep = step
+                } label: {
+                    Text(iAmCook ? String(localized: "Show how you do this") : String(localized: "Ask \(live.cookName) about this step"))
+                        .font(.headline).foregroundStyle(Theme.accent)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Divider().overlay(Theme.line).padding(.bottom, 12)
@@ -370,6 +389,13 @@ struct CookAlongView: View {
                 ForEach(Array(shown.enumerated()), id: \.element.id) { index, timer in
                     if index > 0 { Divider().overlay(Theme.line) }
                     timerRow(timer)
+                }
+                if timers.notificationsOff {
+                    Text("Notifications are off, so keep Zusammen open to hear the timer.")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.bottom, 10)
                 }
                 if running.count > 1 {
                     Divider().overlay(Theme.line)

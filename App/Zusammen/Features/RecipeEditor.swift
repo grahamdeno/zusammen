@@ -7,7 +7,10 @@ struct RecipeEditor: View {
     @Environment(\.dismiss) private var dismiss
     let editing: Recipe?
     /// Which of the three ways in was chosen from Add: scan a card, a link, or typing.
-    enum Start { case type, scan, link }
+    enum Start: Identifiable {
+        case type, scan, link
+        var id: Self { self }
+    }
     var start: Start = .type
     /// "Make my version": starts filled in with someone else's recipe; saved as yours, linked to theirs.
     var adapting: Recipe? = nil
@@ -25,6 +28,8 @@ struct RecipeEditor: View {
     @State private var saving = false
     /// This recipe in the person's other families, reading the same: asked about on Save (1.1 story 5).
     @State private var copiesElsewhere: [CloudStore.FamilyRecipe] = []
+    /// The family this recipe is being written for.
+    @State private var family: String?
     @State private var error: String?
     @State private var loaded = false
     @State private var dishItem: PhotosPickerItem?
@@ -294,6 +299,14 @@ struct RecipeEditor: View {
                 Text(importNote).font(.subheadline.bold()).foregroundStyle(.white)
                     .accessibilityAddTraits(.updatesFrequently)
             }
+            // Here, beside Import, not at the bottom of the form where it can't be seen.
+            if let importError {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                    Text(importError).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline.bold()).foregroundStyle(.white)
+            }
         }
         .padding(18)
         .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: 16))
@@ -320,6 +333,7 @@ struct RecipeEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        family = store.openFamilyID
         if let source = adapting {
             title = source.title
             story = ""
@@ -356,9 +370,12 @@ struct RecipeEditor: View {
 
     @State private var sourceURL = ""
     @State private var importNote: String?
+    @State private var importError: String?
 
     private func importFromWeb() async {
         importing = true
+        importNote = nil
+        importError = nil
         defer { importing = false }
         do {
             let recipe = try await RecipeImporter.importRecipe(from: link)
@@ -370,7 +387,9 @@ struct RecipeEditor: View {
             error = nil
             importNote = String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add.")
         } catch {
-            self.error = error.localizedDescription
+            let problem = error.localizedDescription
+            importError = problem
+            UIAccessibility.post(notification: .announcement, argument: problem)
         }
     }
 
@@ -429,7 +448,7 @@ struct RecipeEditor: View {
             } else {
                 recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
                                                      ingredients: cleanIngredients, steps: cleanSteps,
-                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "")
+                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "", family: family)
                 createdID = recipeID
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {

@@ -171,7 +171,7 @@ struct RecipeView: View {
                         Button(live.questionsOff ? String(localized: "Turn questions on") : String(localized: "Turn questions off")) {
                             Task {
                                 do { try await store.setQuestionsOff(!live.questionsOff, recipe: live); message = nil }
-                                catch { message = error.localizedDescription }
+                                catch { message = CloudStore.friendly(error) }
                             }
                         }
                     } else {
@@ -226,7 +226,9 @@ struct RecipeView: View {
                 // It leaves the screen at once; the delete finishes in the background.
                 let recipe = live
                 dismiss()
-                Task { try? await store.deleteRecipe(recipe) }
+                Task {
+                    do { try await store.deleteRecipe(recipe) } catch { store.deleteProblem = CloudStore.friendly(error) }
+                }
             }
         } message: {
             Text("The recipe, its steps and every video on it are removed for the whole family.")
