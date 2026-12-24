@@ -23,6 +23,8 @@ final class CookTimers: ObservableObject {
     @Published private(set) var all: [CookTimer] = []
     /// The person said no to notifications: a timer can only sound while the app is open, and cooking view says so.
     @Published private(set) var notificationsOff = false
+    /// Timers whose notification will make the sound; for any other, the app does.
+    private var scheduled: Set<String> = []
     private let key = "cookTimers"
 
     init() {
@@ -32,7 +34,13 @@ final class CookTimers: ObservableObject {
             all = saved.filter { $0.end > Date().addingTimeInterval(-600) }
         }
         all.forEach(buzzWhenDone)
-        if !all.isEmpty { Task { notificationsOff = await Self.areNotificationsOff() } }
+        if !all.isEmpty {
+            Task {
+                let waiting = await UNUserNotificationCenter.current().pendingNotificationRequests().map(\.identifier)
+                scheduled.formUnion(all.filter { waiting.contains("cook-timer-" + $0.id) }.map(\.id))
+                notificationsOff = await Self.areNotificationsOff()
+            }
+        }
     }
 
     private static func areNotificationsOff() async -> Bool {
@@ -70,9 +78,10 @@ final class CookTimers: ObservableObject {
             self.notificationsOff = !allowed
             let left = timer.end.timeIntervalSinceNow
             guard allowed, left > 0, self.all.contains(where: { $0.id == timer.id }) else { return }
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+            guard (try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
                 identifier: "cook-timer-" + timer.id, content: content,
-                trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false)))) != nil else { return }
+            self.scheduled.insert(timer.id)
             // Stopped while it was being added.
             if !self.all.contains(where: { $0.id == timer.id }) {
                 UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer-" + timer.id])
@@ -99,7 +108,7 @@ final class CookTimers: ObservableObject {
             guard let self, self.all.contains(where: { $0.id == timer.id }) else { return }
             self.objectWillChange.send()
             guard UIApplication.shared.applicationState == .active else { return }
-            if await Self.areNotificationsOff() { AudioServicesPlayAlertSound(1005) }
+            if !self.scheduled.contains(timer.id) { AudioServicesPlayAlertSound(1005) }
             let buzz = UINotificationFeedbackGenerator()
             for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
             UIAccessibility.post(notification: .announcement, argument: String(localized: "\(timer.label) is done"))

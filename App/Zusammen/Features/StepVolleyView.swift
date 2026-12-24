@@ -211,7 +211,7 @@ struct StepVolleyView: View {
         .sheet(item: $editing) { clip in
             NoteSheet(title: clip.video == nil ? "Edit note" : "Edit caption", text: clip.caption, audience: audience) { text in
                 editing = nil
-                Task { try? await store.updateCaption(clip, to: text) }
+                act { try await store.updateCaption(clip, to: text) }
             } onCancel: { editing = nil }
         }
         .sheet(item: Binding(get: { suggestion.map(SuggestionBox.init) }, set: { if $0 == nil { suggestion = nil } })) { box in
@@ -577,7 +577,7 @@ struct StepVolleyView: View {
 
     private func act(_ work: @escaping () async throws -> Void) {
         Task {
-            do { try await work(); error = nil } catch { self.error = error.localizedDescription }
+            do { try await work(); error = nil } catch { self.error = CloudStore.friendly(error) }
         }
     }
 }

@@ -28,6 +28,8 @@ struct RecipeEditor: View {
     @State private var saving = false
     /// This recipe in the person's other families, reading the same: asked about on Save (1.1 story 5).
     @State private var copiesElsewhere: [CloudStore.FamilyRecipe] = []
+    /// The family this recipe is being written for.
+    @State private var family: String?
     @State private var error: String?
     @State private var loaded = false
     @State private var dishItem: PhotosPickerItem?
@@ -331,6 +333,7 @@ struct RecipeEditor: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
+        family = store.openFamilyID
         if let source = adapting {
             title = source.title
             story = ""
@@ -445,7 +448,7 @@ struct RecipeEditor: View {
             } else {
                 recipeID = try await store.addRecipe(title: title.trimmed, story: story.trimmed,
                                                      ingredients: cleanIngredients, steps: cleanSteps,
-                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "")
+                                                     card: card, sourceURL: sourceURL, adaptedFrom: adapting?.id ?? "", family: family)
                 createdID = recipeID
             }
             if let recipeID, dishData != nil || removeDish || pages.count > 1 {
