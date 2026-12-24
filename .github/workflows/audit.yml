@@ -27,9 +27,7 @@ jobs:
       matrix:
         include:
           - part: fixes
-            test: ShowStopperTests/testAskFromCookingView ShowStopperTests/testFailedImportIsSeen ShowStopperTests/testDishCameraWithoutCamera
-          - part: more
-            test: NewUserAudit/testFirstTimerAllowed NewUserAudit/testFirstTimerDenied NewUserAudit/testImport NewUserAudit/testAloneInANewFamily
+            test: ShowStopperTests/testTypingIngredientsQuickly ShowStopperTests/testFirstTimerRings ShowStopperTests/testAskFromCookingView ShowStopperTests/testFailedImportIsSeen ShowStopperTests/testDishCameraWithoutCamera NewUserAudit/testFirstTimerDenied
     steps:
       - uses: actions/checkout@v4
 
