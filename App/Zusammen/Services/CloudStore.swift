@@ -90,6 +90,8 @@ final class CloudStore: ObservableObject {
         gathering = true
         defer { gathering = false }
         let original = families.first { $0.id == currentFamilyID } ?? families[0]
+        gatheringFrom = original.id
+        defer { gatheringFrom = nil }
         var gathered: [FamilyRecipe] = []
         var entries: [Rules.CopyEntry] = []
         var notes: [FamilyNote] = []
@@ -301,6 +303,8 @@ final class CloudStore: ObservableObject {
               let data = try? Data(contentsOf: snapshotFile(id)),
               let snap = try? JSONDecoder().decode(Snapshot.self, from: data) else { return false }
         currentFamilyID = id
+        // Who I am, from last time, so my own recipes are still mine with no signal. iCloud's answer replaces it.
+        if myID.isEmpty { myID = UserDefaults.standard.string(forKey: "myID") ?? "" }
         familyName = snap.familyName
         isOwner = snap.isOwner
         recipes = snap.recipes.filter { !BlockList.shared.ids.contains($0.cookID) }
@@ -336,6 +340,28 @@ final class CloudStore: ObservableObject {
         return (database, zoneID)
     }
 
+    /// The family the person has open, even while All families is reading the others.
+    var openFamilyID: String { gatheringFrom ?? currentFamilyID }
+    private var gatheringFrom: String?
+
+    /// Shown when the family someone was writing for is no longer the open one, instead of saving into another.
+    struct FamilyChanged: LocalizedError {
+        var errorDescription: String? {
+            String(localized: "This family isn't open any more, so nothing was sent. Go back to it, then try again.")
+        }
+    }
+
+    /// The iCloud record to change, read again if only part of the family has loaded. Throws rather than letting an
+    /// edit quietly go nowhere. Nil only in the made-up sample family.
+    private func record(_ id: String) async throws -> CKRecord? {
+        if SampleFamily.isOn { return nil }
+        if let found = cache[id] { return found }
+        _ = try await connected()
+        if cache[id] == nil { try await refresh() }
+        guard let found = cache[id] else { throw CKError(.unknownItem) }
+        return found
+    }
+
     private func performLoad(preferring preferred: String?) async {
         if SampleFamily.isOn { loadSample(); return }
         guard !Self.isRunningTests else { return }
@@ -352,6 +378,7 @@ final class CloudStore: ObservableObject {
                 return
             }
             myID = try await container.userRecordID().recordName
+            UserDefaults.standard.set(myID, forKey: "myID")
             MemberPhotos.shared.myID = myID
             let privateDB = container.privateCloudDatabase, sharedDB = container.sharedCloudDatabase
             async let ownZones = privateDB.allRecordZones()
@@ -383,7 +410,11 @@ final class CloudStore: ObservableObject {
                 return
             }
             let wanted = preferred ?? UserDefaults.standard.string(forKey: "currentFamily")
-            select(found.first { $0.id == wanted } ?? found[0])
+            let pick = found.first { $0.id == wanted } ?? found[0]
+            let moved = !currentFamilyID.isEmpty && currentFamilyID != pick.id
+            select(pick)
+            // The family on screen is gone: never leave its recipes showing as if they were this one's.
+            if moved, !showSnapshot(for: pick.id) { recipes = []; steps = []; clips = []; made = []; people = []; cache = [:] }
             try await refresh()
             phase = .ready
             isOffline = false
@@ -746,9 +777,10 @@ final class CloudStore: ObservableObject {
 
     @discardableResult
     func addRecipe(title: String, story: String, ingredients: [String], steps stepTexts: [String], card: Data?,
-                   sourceURL: String = "", adaptedFrom: String = "") async throws -> String? {
+                   sourceURL: String = "", adaptedFrom: String = "", family: String? = nil) async throws -> String? {
         if SampleFamily.isOn { return addSampleRecipe(title: title, story: story, ingredients: ingredients, steps: stepTexts) }
         let (db, zoneID) = try await connected()
+        guard family == nil || family == currentFamilyID else { throw FamilyChanged() }
         let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zoneID)
         let recipe = CKRecord(recordType: "Recipe", recordID: recipeID)
         recipe["title"] = title as CKRecordValue
@@ -776,7 +808,8 @@ final class CloudStore: ObservableObject {
             if !adaptedFrom.isEmpty { recipe["adaptedFrom"] = adaptedFrom as CKRecordValue }
             _ = try? await db.modifyRecords(saving: [recipe], deleting: [], savePolicy: .changedKeys)
         }
-        try await refresh()
+        // Saved: a failed read now must not look like a failed save, or trying again would add it twice.
+        try? await refresh()
         return recipeID.recordName
     }
 
@@ -824,6 +857,7 @@ final class CloudStore: ObservableObject {
     func addClip(recipeID: String, stepID: String, video: URL?, caption: String, prefix: String = "clip-") async throws -> String? {
         if SampleFamily.isOn { return nil }
         let (db, zoneID) = try await connected()
+        guard recipes.contains(where: { $0.id == recipeID }) else { throw FamilyChanged() }
         let clip = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: prefix + UUID().uuidString, zoneID: zoneID))
         clip["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipeID, zoneID: zoneID), action: .deleteSelf)
         clip["step"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: stepID, zoneID: zoneID), action: .deleteSelf)
@@ -836,7 +870,7 @@ final class CloudStore: ObservableObject {
         } else {
             try Self.check(try await db.modifyRecords(saving: [clip], deleting: []).saveResults)
         }
-        try await refresh()
+        try? await refresh()   // saved already; see addRecipe
         return clip.recordID.recordName
     }
 
@@ -846,6 +880,7 @@ final class CloudStore: ObservableObject {
     func postMade(recipe: Recipe, photo: Data? = nil, video: URL? = nil, caption: String, answering: Clip? = nil) async throws {
         if SampleFamily.isOn { return }
         let (db, zoneID) = try await connected()
+        guard recipes.contains(where: { $0.id == recipe.id }) else { throw FamilyChanged() }
         let kind = answering != nil ? "answer" : (photo != nil ? "photo" : "video")
         let record = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: "made-\(kind)-" + UUID().uuidString, zoneID: zoneID))
         record["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipe.id, zoneID: zoneID), action: .deleteSelf)
@@ -861,12 +896,13 @@ final class CloudStore: ObservableObject {
             record["video"] = CKAsset(fileURL: video)
         }
         try Self.check(try await db.modifyRecords(saving: [record], deleting: []).saveResults)
-        try await refresh()
+        try? await refresh()   // saved already; see addRecipe
     }
 
     /// Only the cook can delete a recipe; its steps and videos go with it.
     func deleteRecipe(_ recipe: Recipe) async throws {
-        guard let db = database, let zoneID, recipe.cookID == myID else { return }
+        guard !SampleFamily.isOn, recipe.cookID == myID else { return }
+        let (db, zoneID) = try await connected()
         let ids = [recipe.id]
             + steps.filter { $0.recipeID == recipe.id }.map(\.id)
             + clips.filter { $0.recipeID == recipe.id }.map(\.id)
@@ -886,7 +922,8 @@ final class CloudStore: ObservableObject {
     // MARK: Editing
 
     private func save(_ records: [CKRecord], deleting ids: [String] = []) async throws {
-        guard let db = database, let zoneID else { return }
+        if SampleFamily.isOn { return }
+        let (db, zoneID) = try await connected()
         let result = try await db.modifyRecords(saving: records,
                                                 deleting: ids.map { CKRecord.ID(recordName: $0, zoneID: zoneID) },
                                                 savePolicy: .changedKeys)
@@ -1005,7 +1042,7 @@ final class CloudStore: ObservableObject {
     /// Only the cook edits a recipe's text. Removing a step also removes its videos.
     func updateRecipe(_ recipe: Recipe, title: String, story: String, ingredients: [String], steps stepTexts: [String],
                       card: Data?, removeCard: Bool) async throws {
-        guard recipe.cookID == myID, let record = cache[recipe.id], let zoneID else { return }
+        guard recipe.cookID == myID, let record = try await self.record(recipe.id), let zoneID else { return }
         record["title"] = title as CKRecordValue
         record["story"] = story as CKRecordValue
         record["ingredients"] = ingredients.joined(separator: "\n") as CKRecordValue
@@ -1051,7 +1088,7 @@ final class CloudStore: ObservableObject {
     }
 
     func updateCaption(_ clip: Clip, to caption: String) async throws {
-        guard clip.authorID == myID, let record = cache[clip.id] else { return }
+        guard clip.authorID == myID, let record = try await self.record(clip.id) else { return }
         record["caption"] = caption as CKRecordValue
         try await save([record])
     }
@@ -1080,7 +1117,7 @@ final class CloudStore: ObservableObject {
 
     /// The cook pins one answer as "Watch this first" on a step (and unpins any other).
     func pin(_ clip: Clip, recipe: Recipe) async throws {
-        guard recipe.cookID == myID else { return }
+        guard recipe.cookID == myID, try await self.record(clip.id) != nil else { return }
         var records: [CKRecord] = []
         for other in clips where other.stepID == clip.stepID {
             guard let r = cache[other.id] else { continue }
@@ -1092,7 +1129,7 @@ final class CloudStore: ObservableObject {
 
     /// The cook hides a question or clip from the step; its author still sees it.
     func setHidden(_ clip: Clip, hidden: Bool, recipe: Recipe) async throws {
-        guard recipe.cookID == myID || asker(ofStep: clip.stepID, recipe: recipe) == myID, let r = cache[clip.id] else { return }
+        guard recipe.cookID == myID || asker(ofStep: clip.stepID, recipe: recipe) == myID, let r = try await self.record(clip.id) else { return }
         r["hidden"] = (hidden ? 1 : 0) as Int64 as CKRecordValue
         try await saveNewer([r])
     }
@@ -1103,7 +1140,7 @@ final class CloudStore: ObservableObject {
     }
 
     func setQuestionsOff(_ off: Bool, recipe: Recipe) async throws {
-        guard recipe.cookID == myID, let r = cache[recipe.id] else { return }
+        guard recipe.cookID == myID, let r = try await self.record(recipe.id) else { return }
         r["questionsOff"] = (off ? 1 : 0) as Int64 as CKRecordValue
         try await saveNewer([r])
     }
@@ -1117,7 +1154,7 @@ final class CloudStore: ObservableObject {
 
     /// Saves the finished-dish photo and every page of the card. Needs the December update, part two.
     func setPhotos(recipeID: String, dish: Data?, removeDish: Bool, pages: [Data]?) async throws {
-        guard let r = cache[recipeID] else { return }
+        guard let r = try await self.record(recipeID) else { return }
         func asset(_ data: Data) throws -> CKAsset {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
             try data.write(to: file)
@@ -1198,7 +1235,7 @@ final class CloudStore: ObservableObject {
 
     /// The cook accepts a better wording for a step.
     func updateStepText(_ step: Step, to text: String, recipe: Recipe) async throws {
-        guard recipe.cookID == myID, let r = cache[step.id] else { return }
+        guard recipe.cookID == myID, let r = try await self.record(step.id) else { return }
         r["text"] = text as CKRecordValue
         try await save([r])
     }

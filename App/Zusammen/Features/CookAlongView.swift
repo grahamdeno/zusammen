@@ -29,6 +29,7 @@ struct CookAlongView: View {
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
+    @State private var resumeHandsFree = false
     @ObservedObject private var servings = Servings.shared
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
@@ -177,7 +178,9 @@ struct CookAlongView: View {
         .onReceive(timers.$all) { _ in
             if following == nil { CookingLive.update(liveState) }
         }
-        .fullScreenCover(item: $openStep) { step in
+        .fullScreenCover(item: $openStep, onDismiss: {
+            if resumeHandsFree { resumeHandsFree = false; toggleHandsFree() }
+        }) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
         }
         .confirmationDialog("Stop cooking for now?", isPresented: $confirmLeave, titleVisibility: .visible) {
@@ -310,7 +313,8 @@ struct CookAlongView: View {
             } else if iAmCook || !live.questionsOff {
                 // Stuck here, at the counter: ask without leaving the step.
                 Button {
-                    // The recorder needs the microphone.
+                    // The recorder needs the microphone; hands-free comes back after.
+                    resumeHandsFree = handsFree.isListening
                     handsFree.stop()
                     openStep = step
                 } label: {

@@ -130,16 +130,18 @@ final class DishCameraModel: NSObject, ObservableObject {
 
     func start() async {
         guard await AVCaptureDevice.requestAccess(for: .video) else { access = .denied; return }
-        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { access = .unavailable; return }
-        session.beginConfiguration()
-        session.sessionPreset = .photo
-        session.addInput(input)
-        if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
-        videoOutput.alwaysDiscardsLateVideoFrames = true
-        videoOutput.setSampleBufferDelegate(self, queue: frameQueue)
-        if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
-        session.commitConfiguration()
+        if session.inputs.isEmpty {
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+                  let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { access = .unavailable; return }
+            session.beginConfiguration()
+            session.sessionPreset = .photo
+            session.addInput(input)
+            if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.setSampleBufferDelegate(self, queue: frameQueue)
+            if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
+            session.commitConfiguration()
+        }
         let session = self.session
         sessionQueue.async {
             session.startRunning()
