@@ -1,0 +1,26 @@
+Test Case '-[ZusammenUITests.NewUserAudit testImport]' started.
+AUDIT audit-import1-01-add-menu buttons: Type it | Paste a link
+AUDIT import1 note: couldn't type into Web address
+AUDIT audit-import1-03-MISSING-Import buttons: Cancel | Add (disabled) | Take a photo | Choose one | Add a photo of the card | Add an ingredient | Add a step
+AUDIT import1 note: couldn't find Import
+AUDIT import1 note: https://www.allrecipes.com/recipe/10813/best-chocolate-chip-cookies/ | success: no | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import2 note: couldn't type into Web address
+AUDIT audit-import2-01-MISSING-Import buttons: Cancel | Add (disabled) | Take a photo | Choose one | Add a photo of the card | Add an ingredient | Add a step
+AUDIT import2 note: couldn't find Import
+AUDIT import2 note: https://sallysbakingaddiction.com/chocolate-chip-cookies/ | success: no | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import3 note: couldn't type into Web address
+AUDIT audit-import3-01-MISSING-Import buttons: Cancel | Add (disabled) | Take a photo | Choose one | Add a photo of the card | Add an ingredient | Add a step
+AUDIT import3 note: couldn't find Import
+AUDIT import3 note: https://www.seriouseats.com/the-food-lab-best-chocolate-chip-cookie-recipe | success: no | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import4 note: couldn't type into Web address
+AUDIT audit-import4-01-MISSING-Import buttons: Cancel | Add (disabled) | Take a photo | Choose one | Add a photo of the card | Add an ingredient | Add a step
+AUDIT import4 note: couldn't find Import
+AUDIT import4 note: https://www.foodnetwork.com/recipes/alton-brown/baked-macaroni-and-cheese-recipe-1939524 | success: no | error: none | error visible on screen: false | error y: -1.0 of 874.0
+AUDIT import5 note: couldn't type into Web address
+AUDIT audit-import5-01-MISSING-Import buttons: Cancel | Add (disabled) | Take a photo | Choose one | Add a photo of the card | Add an ingredient | Add a step
+AUDIT import5 note: couldn't find Import
+AUDIT import5 note: https://example.com | success: no | error: none | error visible on screen: false | error y: -1.0 of 874.0
+Test Case '-[ZusammenUITests.NewUserAudit testImport]' passed (636.522 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 636.522 (636.543) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 636.522 (636.551) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 636.522 (636.555) seconds
