@@ -5,7 +5,8 @@ import UIKit
 
 struct FamilyHomeView: View {
     @EnvironmentObject private var store: CloudStore
-    @State private var addingRecipe = false
+    /// The way in chosen from Add; the editor opens with it. One value for both, so the editor can't open with an old choice.
+    @State private var adding: RecipeEditor.Start?
     @State private var showingProfile = false
     @State private var askName = false
     @State private var cook: String?
@@ -15,7 +16,6 @@ struct FamilyHomeView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var searching = false
-    @State private var addStart = RecipeEditor.Start.type
     @FocusState private var searchFocused: Bool
     @State private var showingFamilies = false
     @State private var showingList = false
@@ -79,7 +79,7 @@ struct FamilyHomeView: View {
                     } else {
                     if query.isEmpty {
                         ForYouCard(openRecipe: { path.append($0) }, follow: { following = $0 },
-                                   addRecipe: { addingRecipe = true }, invite: { Task { await invite() } })
+                                   addRecipe: { adding = .type }, invite: { Task { await invite() } })
                     }
                     if searching || !query.isEmpty {
                         searchField
@@ -120,14 +120,13 @@ struct FamilyHomeView: View {
                     }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
-            .sheet(isPresented: $addingRecipe) { RecipeEditor(editing: nil, start: addStart) }
+            .sheet(item: $adding) { RecipeEditor(editing: nil, start: $0) }
             .sheet(isPresented: $choosingFamilyForAdd) {
                 AddWhereSheet { family in
                     Task {
                         if family.id != store.currentFamilyID { await store.switchTo(family) }
                         try? await Task.sleep(for: .milliseconds(450))   // let the picker finish closing
-                        addStart = pendingStart
-                        addingRecipe = true
+                        adding = pendingStart
                     }
                 }
             }
@@ -177,8 +176,7 @@ struct FamilyHomeView: View {
             pendingStart = start
             choosingFamilyForAdd = true
         } else {
-            addStart = start
-            addingRecipe = true
+            adding = start
         }
     }
 
