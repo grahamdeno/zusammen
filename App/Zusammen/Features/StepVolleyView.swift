@@ -229,7 +229,7 @@ struct StepVolleyView: View {
         }
         .confirmationDialog("Delete this video?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete for everyone", role: .destructive) {
-                if let clip = confirmDelete { Task { try? await store.deleteClip(clip) } }
+                if let clip = confirmDelete { act { try await store.deleteClip(clip) } }
             }
         }
     }

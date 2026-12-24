@@ -108,7 +108,8 @@ final class CookTimers: ObservableObject {
             guard let self, self.all.contains(where: { $0.id == timer.id }) else { return }
             self.objectWillChange.send()
             guard UIApplication.shared.applicationState == .active else { return }
-            if !self.scheduled.contains(timer.id) { AudioServicesPlayAlertSound(1005) }
+            let off = await Self.areNotificationsOff()
+            if off || !self.scheduled.contains(timer.id) { AudioServicesPlayAlertSound(1005) }
             let buzz = UINotificationFeedbackGenerator()
             for _ in 0..<3 { buzz.notificationOccurred(.warning); try? await Task.sleep(for: .milliseconds(450)) }
             UIAccessibility.post(notification: .announcement, argument: String(localized: "\(timer.label) is done"))

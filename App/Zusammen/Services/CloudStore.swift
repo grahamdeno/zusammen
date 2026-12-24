@@ -333,10 +333,12 @@ final class CloudStore: ObservableObject {
     /// connects first when that hasn't happened yet. It throws rather than letting a save quietly go nowhere.
     private func connected() async throws -> (db: CKDatabase, zoneID: CKRecordZone.ID) {
         if let database, let zoneID { return (database, zoneID) }
-        let family = currentFamilyID
+        let family = currentFamilyID, me = myID
         if let loading { await loading.value } else { await load() }
         // Never save into a different family from the one the person was looking at.
         guard let database, let zoneID, currentFamilyID == family else { throw CKError(.networkUnavailable) }
+        // Someone else is signed in to iCloud now: what was started as the person before isn't theirs to finish.
+        guard me.isEmpty || me == myID else { throw CKError(.notAuthenticated) }
         return (database, zoneID)
     }
 
@@ -347,7 +349,7 @@ final class CloudStore: ObservableObject {
     /// Shown when the family someone was writing for is no longer the open one, instead of saving into another.
     struct FamilyChanged: LocalizedError {
         var errorDescription: String? {
-            String(localized: "This family isn't open any more, so nothing was sent. Go back to it, then try again.")
+            String(localized: "This isn't in the family that's open now, so nothing was sent. Go back to it, then try again.")
         }
     }
 
@@ -744,6 +746,8 @@ final class CloudStore: ObservableObject {
     @Published var justJoined = false
     /// An invite that failed while another family is open: shown on home rather than replacing the app.
     @Published var joinProblem: String?
+    /// Why a recipe that already left the screen couldn't be deleted, shown on home.
+    @Published var deleteProblem: String?
 
     func accept(_ metadata: CKShare.Metadata) async {
         let before = Set(families.map(\.id))
