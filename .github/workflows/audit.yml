@@ -20,18 +20,14 @@ jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit]')
     # Each part gets its own Mac, side by side.
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: macos-26-intel
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         include:
-          - part: dishcamera
-            test: NewUserAudit/testDishCameraWithoutCamera
-          - part: timerallowed
-            test: NewUserAudit/testFirstTimerAllowed
-          - part: timerdenied
-            test: NewUserAudit/testFirstTimerDenied
+          - part: claims
+            test: testDishCameraWithoutCamera testFirstTimerAllowed testFirstTimerDenied testAloneInANewFamily
     steps:
       - uses: actions/checkout@v4
 
@@ -63,44 +59,35 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO | tail -20
           xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force walk.mov &
           REC=$!
-          xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
-            -only-testing:ZusammenUITests/${{ matrix.test }} \
-            -destination "id=${{ steps.sim.outputs.udid }}" -resultBundlePath walk.xcresult \
-            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
+          # The app is removed before each test, so the camera and notification questions are asked afresh.
+          for T in ${{ matrix.test }}; do
+            xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" com.grahamdeno.zusammen || true
+            xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
+              -only-testing:ZusammenUITests/NewUserAudit/$T \
+              -destination "id=${{ steps.sim.outputs.udid }}" -resultBundlePath "walk-$T.xcresult" \
+              -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO >> test.log 2>&1 || true
+          done
           kill -INT $REC; wait $REC || true
           grep -E 'AUDIT|error:|Test Case|Executed' test.log > out/notes.txt || true
           tail -40 test.log
 
-      - name: The app with no iCloud account, as launched normally
-        if: matrix.part == 'alone'
-        continue-on-error: true
-        run: |
-          xcodebuild build -project Zusammen.xcodeproj -scheme Zusammen -destination "id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath build/signed CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= | tail -20
-          APP=$(find build/signed/Build/Products -maxdepth 2 -name Zusammen.app | head -1)
-          xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" com.grahamdeno.zusammen || true
-          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP"
-          xcrun simctl launch "${{ steps.sim.outputs.udid }}" com.grahamdeno.zusammen
-          sleep 12
-          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot out/audit-no-icloud-01.png
-
       - name: Commit the evidence to a new branch
         if: always()
         run: |
-          xcrun xcresulttool export attachments --path walk.xcresult --output-path raw || true
+          for R in walk-*.xcresult; do xcrun xcresulttool export attachments --path "$R" --output-path "raw/$R" || true; done
           python3 - <<'PY'
-          import json, os, shutil
-          for test in json.load(open("raw/manifest.json")):
+          import glob, json, os, shutil
+          for test, folder in [(t, os.path.dirname(m)) for m in glob.glob("raw/*/manifest.json") for t in json.load(open(m))]:
               for item in test.get("attachments", []):
                   name = (item.get("suggestedHumanReadableName") or item["exportedFileName"]).split("_0_")[0]
                   name = "".join(c if c.isalnum() or c in "-_." else "-" for c in name)
                   if item["exportedFileName"].lower().endswith(".png"):
-                      shutil.copy(os.path.join("raw", item["exportedFileName"]), os.path.join("out", name + ".png"))
+                      shutil.copy(os.path.join(folder, item["exportedFileName"]), os.path.join("out", name + ".png"))
           PY
           brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null
           ffmpeg -loglevel error -i walk.mov -vf scale=402:-2 -r 30 -c:v libx264 -crf 30 -an out/walk.mp4 || true
           ls -la out
-          BRANCH="audit-evidence/run-${{ github.run_number }}-arm-${{ matrix.part }}"
+          BRANCH="audit-evidence/run-${{ github.run_number }}-${{ matrix.part }}"
           git config user.name "zusammen-audit"
           git config user.email "audit@users.noreply.github.com"
           git checkout --orphan "$BRANCH"
