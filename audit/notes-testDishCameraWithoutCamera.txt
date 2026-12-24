@@ -1,0 +1,8 @@
+Test Case '-[ZusammenUITests.NewUserAudit testDishCameraWithoutCamera]' started.
+AUDIT audit-dishcamera-01-dish-camera-with-no-camera buttons: Cancel | Take the photo | From above | From the side
+AUDIT dishcamera note: app state after the shutter: 1 (4 is running in front, 1 is not running)
+    t =   140.15s Checking for crash reports corresponding to unexpected termination of com.grahamdeno.zusammen
+Test Case '-[ZusammenUITests.NewUserAudit testDishCameraWithoutCamera]' passed (160.173 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 160.173 (160.178) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 160.173 (160.181) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 160.173 (160.185) seconds
