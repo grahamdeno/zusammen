@@ -14,7 +14,9 @@ struct DishCamera: View {
             Color.black.ignoresSafeArea()
             CameraPreview(session: camera.session).ignoresSafeArea()
 
-            if camera.mode == .above {
+            if camera.access.isBlocked {
+                blocked
+            } else if camera.mode == .above {
                 Circle()
                     .strokeBorder(camera.isLevel ? Color.white : Color.white.opacity(0.45),
                                   style: StrokeStyle(lineWidth: 3, dash: camera.isLevel ? [] : [10, 8]))
@@ -29,49 +31,76 @@ struct DishCamera: View {
                     }
                     Spacer()
                 }
-                Text(camera.hint)
-                    .font(.subheadline.bold()).foregroundStyle(.black)
-                    .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(.white.opacity(0.92), in: Capsule())
-                    .accessibilityAddTraits(.updatesFrequently)
-                Spacer()
-                Picker("Angle", selection: $camera.mode) {
-                    Text("From above").tag(DishCameraModel.Mode.above)
-                    Text("From the side").tag(DishCameraModel.Mode.side)
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 260)
-                .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 9))
-
-                Button {
-                    Task {
-                        let data = await camera.captureSharpest()
-                        camera.stop()
-                        onFinish(data)
-                    }
-                } label: {
-                    ZStack {
-                        Circle().stroke(.white, lineWidth: 4).frame(width: 78, height: 78)
-                        Circle().fill(camera.ready ? Color.white : Color.white.opacity(0.6)).frame(width: 64, height: 64)
-                        if camera.capturing { ProgressView().tint(.black) }
-                    }
-                }
-                .disabled(camera.capturing)
-                .accessibilityLabel("Take the photo")
-                .accessibilityHint("Takes three quick photos and keeps the sharpest.")
-                Text("Takes three quick photos and keeps the sharpest.")
-                    .font(.caption).foregroundStyle(.white)
+                if camera.access.isBlocked { Spacer() } else { controls }
             }
             .padding(20)
         }
         .task { await camera.start() }
         .onDisappear { camera.stop() }
     }
+
+    /// No camera to use: say so, and how to turn it on, instead of a black screen with a shutter.
+    private var blocked: some View {
+        VStack(spacing: 14) {
+            Text(camera.access == .denied ? String(localized: "Zusammen needs the camera to take a photo") : String(localized: "No camera here"))
+                .font(.heading(22)).foregroundStyle(.white)
+            Text(camera.access == .denied ? String(localized: "Turn on Camera for Zusammen in Settings, or tap Cancel and choose a photo you already have.")
+                                          : String(localized: "Tap Cancel and choose a photo you already have."))
+                .foregroundStyle(.white.opacity(0.85))
+            if camera.access == .denied {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                }
+                .buttonStyle(PrimaryButtonStyle()).padding(.top, 8)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(32)
+    }
+
+    @ViewBuilder private var controls: some View {
+        Text(camera.hint)
+            .font(.subheadline.bold()).foregroundStyle(.black)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(.white.opacity(0.92), in: Capsule())
+            .accessibilityAddTraits(.updatesFrequently)
+        Spacer()
+        Picker("Angle", selection: $camera.mode) {
+            Text("From above").tag(DishCameraModel.Mode.above)
+            Text("From the side").tag(DishCameraModel.Mode.side)
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 260)
+        .background(.white.opacity(0.85), in: RoundedRectangle(cornerRadius: 9))
+
+        Button {
+            Task {
+                let data = await camera.captureSharpest()
+                camera.stop()
+                onFinish(data)
+            }
+        } label: {
+            ZStack {
+                Circle().stroke(.white, lineWidth: 4).frame(width: 78, height: 78)
+                Circle().fill(camera.ready ? Color.white : Color.white.opacity(0.6)).frame(width: 64, height: 64)
+                if camera.capturing { ProgressView().tint(.black) }
+            }
+        }
+        .disabled(camera.capturing || camera.access != .ready)
+        .accessibilityLabel("Take the photo")
+        .accessibilityHint("Takes three quick photos and keeps the sharpest.")
+        Text("Takes three quick photos and keeps the sharpest.")
+            .font(.caption).foregroundStyle(.white)
+    }
 }
 
 @MainActor
 final class DishCameraModel: NSObject, ObservableObject {
     enum Mode: Hashable { case above, side }
+    enum Access: Equatable {
+        case starting, ready, denied, unavailable
+        var isBlocked: Bool { self == .denied || self == .unavailable }
+    }
 
     let session = AVCaptureSession()
     @Published var mode: Mode = .above
@@ -79,6 +108,7 @@ final class DishCameraModel: NSObject, ObservableObject {
     @Published var isMoving = false
     @Published var isDark = false
     @Published var capturing = false
+    @Published private(set) var access: Access = .starting
 
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
@@ -99,19 +129,22 @@ final class DishCameraModel: NSObject, ObservableObject {
     }
 
     func start() async {
-        guard await AVCaptureDevice.requestAccess(for: .video),
-              let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
-              let input = try? AVCaptureDeviceInput(device: device) else { return }
+        guard await AVCaptureDevice.requestAccess(for: .video) else { access = .denied; return }
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
+              let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { access = .unavailable; return }
         session.beginConfiguration()
         session.sessionPreset = .photo
-        if session.canAddInput(input) { session.addInput(input) }
+        session.addInput(input)
         if session.canAddOutput(photoOutput) { session.addOutput(photoOutput) }
         videoOutput.alwaysDiscardsLateVideoFrames = true
         videoOutput.setSampleBufferDelegate(self, queue: frameQueue)
         if session.canAddOutput(videoOutput) { session.addOutput(videoOutput) }
         session.commitConfiguration()
         let session = self.session
-        sessionQueue.async { session.startRunning() }
+        sessionQueue.async {
+            session.startRunning()
+            Task { @MainActor in self.access = .ready }
+        }
 
         motion.deviceMotionUpdateInterval = 0.1
         motion.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
@@ -142,7 +175,9 @@ final class DishCameraModel: NSObject, ObservableObject {
     }
 
     private func capture() async -> Data? {
-        await withCheckedContinuation { continuation in
+        // Asking for a photo without a working camera stops the app.
+        guard let connection = photoOutput.connection(with: .video), connection.isEnabled, connection.isActive else { return nil }
+        return await withCheckedContinuation { continuation in
             pending.append(continuation)
             photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
         }

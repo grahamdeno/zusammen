@@ -7345,6 +7345,22 @@
         }
       }
     },
+    "Tap Cancel and choose a photo you already have.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tippe auf Abbrechen und wähle ein Foto, das du schon hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca Cancelar y elige una foto que ya tengas."
+          }
+        }
+      }
+    },
     "Tap a step to show how you do it, or to answer the family.": {
       "localizations": {
         "de": {
@@ -8157,6 +8173,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activa la Cámara para Zusammen en Ajustes, o elige un video que ya tengas."
+          }
+        }
+      }
+    },
+    "Turn on Camera for Zusammen in Settings, or tap Cancel and choose a photo you already have.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schalte in den Einstellungen die Kamera für Zusammen ein oder tippe auf Abbrechen und wähle ein Foto, das du schon hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa la Cámara para Zusammen en Ajustes, o toca Cancelar y elige una foto que ya tengas."
           }
         }
       }
@@ -9053,6 +9085,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zusammen necesita la cámara para grabar"
+          }
+        }
+      }
+    },
+    "Zusammen needs the camera to take a photo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammen braucht die Kamera, um ein Foto zu machen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammen necesita la cámara para hacer una foto"
           }
         }
       }

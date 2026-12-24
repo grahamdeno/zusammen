@@ -32,6 +32,8 @@ struct CookAlongView: View {
     @ObservedObject private var servings = Servings.shared
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
+    private var iAmCook: Bool { recipe.cookID == store.myID }
 
     var body: some View {
         NavigationStack {
@@ -302,6 +304,19 @@ struct CookAlongView: View {
                 } label: {
                     Text(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step")
                         .font(.headline).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else if iAmCook || !live.questionsOff {
+                // Stuck here, at the counter: ask without leaving the step.
+                Button {
+                    // The recorder needs the microphone.
+                    handsFree.stop()
+                    openStep = step
+                } label: {
+                    Text(iAmCook ? String(localized: "Show how you do this") : String(localized: "Ask \(live.cookName) about this step"))
+                        .font(.headline).foregroundStyle(Theme.accent)
+                        .multilineTextAlignment(.leading)
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

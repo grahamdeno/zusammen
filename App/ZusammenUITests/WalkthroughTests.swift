@@ -62,8 +62,8 @@ final class WalkthroughTests: XCTestCase {
         tap(buttonContaining: "Search recipes")
         app.typeText("apple")
         snap("home search")
+        // Clear also closes search, so there is no Cancel to tap after it.
         tap(button: "Clear")
-        tap(button: "Cancel")
     }
 
     private func families() {

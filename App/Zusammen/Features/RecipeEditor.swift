@@ -294,6 +294,14 @@ struct RecipeEditor: View {
                 Text(importNote).font(.subheadline.bold()).foregroundStyle(.white)
                     .accessibilityAddTraits(.updatesFrequently)
             }
+            // Here, beside Import, not at the bottom of the form where it can't be seen.
+            if let importError {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                    Text(importError).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.subheadline.bold()).foregroundStyle(.white)
+            }
         }
         .padding(18)
         .background(Theme.accentFill, in: RoundedRectangle(cornerRadius: 16))
@@ -356,9 +364,12 @@ struct RecipeEditor: View {
 
     @State private var sourceURL = ""
     @State private var importNote: String?
+    @State private var importError: String?
 
     private func importFromWeb() async {
         importing = true
+        importNote = nil
+        importError = nil
         defer { importing = false }
         do {
             let recipe = try await RecipeImporter.importRecipe(from: link)
@@ -370,7 +381,9 @@ struct RecipeEditor: View {
             error = nil
             importNote = String(localized: "Read \(recipe.ingredients.count) ingredients and \(recipe.steps.count) steps. Check them below, then tap Add.")
         } catch {
-            self.error = error.localizedDescription
+            let problem = error.localizedDescription
+            importError = problem
+            UIAccessibility.post(notification: .announcement, argument: problem)
         }
     }
 

@@ -307,19 +307,47 @@ final class CloudStore: ObservableObject {
         steps = snap.steps
         clips = snap.clips.filter { !BlockList.shared.ids.contains($0.authorID) }
         people = snap.people ?? []
+        // The family's own list too, so it isn't empty in a shop with no signal.
+        ShoppingList.shared.use(family: id)
         phase = .ready
         return true
     }
 
     // MARK: Loading
 
+    /// The load that's running, so anything that needs iCloud waits for it instead of starting another.
+    private var loading: Task<Void, Never>?
+
     func load(preferring preferred: String? = nil) async {
+        let task = Task { await performLoad(preferring: preferred) }
+        loading = task
+        await task.value
+        if loading == task { loading = nil }
+    }
+
+    /// The open family's place in iCloud. Opening with no signal shows the last copy without reaching iCloud, so this
+    /// connects first when that hasn't happened yet. It throws rather than letting a save quietly go nowhere.
+    private func connected() async throws -> (db: CKDatabase, zoneID: CKRecordZone.ID) {
+        if let database, let zoneID { return (database, zoneID) }
+        let family = currentFamilyID
+        if let loading { await loading.value } else { await load() }
+        // Never save into a different family from the one the person was looking at.
+        guard let database, let zoneID, currentFamilyID == family else { throw CKError(.networkUnavailable) }
+        return (database, zoneID)
+    }
+
+    private func performLoad(preferring preferred: String?) async {
         if SampleFamily.isOn { loadSample(); return }
         guard !Self.isRunningTests else { return }
         let showingCopy = preferred == nil && phase != .ready && showSnapshot()
         do {
             let status = try await container.accountStatus()
             guard status == .available else {
+                // iCloud can't tell right now, often for lack of signal: keep the last copy on screen.
+                if status == .couldNotDetermine, showingCopy || phase == .ready {
+                    isOffline = true
+                    return
+                }
                 phase = .noAccount(Self.accountMessage(status))
                 return
             }
@@ -438,7 +466,13 @@ final class CloudStore: ObservableObject {
     /// Photos and videos that didn't change are not downloaded again.
     func refresh() async throws {
         if SampleFamily.isOn { return }
-        guard let db = database, let zoneID else { return }
+        guard let db = database, let zoneID else {
+            // Only the last copy is showing: connect, which also reads what's new.
+            guard phase == .ready else { return }
+            _ = try await connected()
+            if isOffline { throw CKError(.networkUnavailable) }
+            return
+        }
         let key = currentFamilyID
         var token = zoneTokens[key]
         var records = zoneRecords[key] ?? [:]
@@ -714,7 +748,7 @@ final class CloudStore: ObservableObject {
     func addRecipe(title: String, story: String, ingredients: [String], steps stepTexts: [String], card: Data?,
                    sourceURL: String = "", adaptedFrom: String = "") async throws -> String? {
         if SampleFamily.isOn { return addSampleRecipe(title: title, story: story, ingredients: ingredients, steps: stepTexts) }
-        guard let db = database, let zoneID else { return nil }
+        let (db, zoneID) = try await connected()
         let recipeID = CKRecord.ID(recordName: "recipe-" + UUID().uuidString, zoneID: zoneID)
         let recipe = CKRecord(recordType: "Recipe", recordID: recipeID)
         recipe["title"] = title as CKRecordValue
@@ -788,7 +822,8 @@ final class CloudStore: ObservableObject {
 
     @discardableResult
     func addClip(recipeID: String, stepID: String, video: URL?, caption: String, prefix: String = "clip-") async throws -> String? {
-        guard let db = database, let zoneID else { return nil }
+        if SampleFamily.isOn { return nil }
+        let (db, zoneID) = try await connected()
         let clip = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: prefix + UUID().uuidString, zoneID: zoneID))
         clip["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipeID, zoneID: zoneID), action: .deleteSelf)
         clip["step"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: stepID, zoneID: zoneID), action: .deleteSelf)
@@ -809,7 +844,8 @@ final class CloudStore: ObservableObject {
     /// "made-" record name and no step, so it needs no new iCloud fields. The family sees it, as with
     /// questions; the screens say so before sending.
     func postMade(recipe: Recipe, photo: Data? = nil, video: URL? = nil, caption: String, answering: Clip? = nil) async throws {
-        guard let db = database, let zoneID else { return }
+        if SampleFamily.isOn { return }
+        let (db, zoneID) = try await connected()
         let kind = answering != nil ? "answer" : (photo != nil ? "photo" : "video")
         let record = CKRecord(recordType: "Clip", recordID: CKRecord.ID(recordName: "made-\(kind)-" + UUID().uuidString, zoneID: zoneID))
         record["recipe"] = CKRecord.Reference(recordID: CKRecord.ID(recordName: recipe.id, zoneID: zoneID), action: .deleteSelf)
@@ -1096,7 +1132,13 @@ final class CloudStore: ObservableObject {
 
     /// Saves list items to the family the list is shared with, which needn't be the family that's open.
     func saveShopping(_ items: [ShoppingList.Item], family familyID: String) async throws {
-        guard let family = families.first(where: { $0.id == familyID }), !items.isEmpty else { return }
+        guard !items.isEmpty else { return }
+        if families.isEmpty, !SampleFamily.isOn { _ = try await connected() }
+        guard let family = families.first(where: { $0.id == familyID }) else {
+            if SampleFamily.isOn { return }
+            // Not sent: the list keeps these as unsent and tries again.
+            throw CKError(.networkUnavailable)
+        }
         let zoneID = family.zoneID
         let known = familyID == currentFamilyID ? cache : (zoneRecords[familyID] ?? [:])
         let records: [CKRecord] = items.map { item in
