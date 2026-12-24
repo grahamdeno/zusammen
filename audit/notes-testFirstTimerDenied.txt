@@ -1,0 +1,23 @@
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerDenied]' started.
+AUDIT audit-timerdenied-01-MISSING-Cook-this buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find Cook this
+AUDIT audit-timerdenied-02-MISSING-Start-cooking buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find Start cooking
+AUDIT audit-timerdenied-03-MISSING-Timer buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find Timer
+AUDIT audit-timerdenied-04-MISSING-1-min buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find 1 min
+AUDIT audit-timerdenied-05-round-1-timer-running buttons: Close | More | Answer
+AUDIT timerdenied note: round 1: alert appeared: false after 76 s
+AUDIT audit-timerdenied-06-round-1-back-in-the-app buttons: Close | More | Answer
+AUDIT audit-timerdenied-07-MISSING-Timer buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find Timer
+AUDIT audit-timerdenied-08-MISSING-1-min buttons: Close | More | Answer
+AUDIT timerdenied note: couldn't find 1 min
+AUDIT audit-timerdenied-09-round-2-timer-running buttons: Close | More | Answer
+AUDIT timerdenied note: round 2: alert appeared: false after 76 s
+AUDIT audit-timerdenied-10-round-2-back-in-the-app buttons: Close | More | Answer
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerDenied]' passed (368.086 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 368.086 (368.092) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 368.086 (368.096) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 368.086 (368.099) seconds
