@@ -1,7 +1,7 @@
 name: audit
 
 # First-use audit: walks the app as a brand-new person in an iPhone simulator with the made-up sample family (no
-# iCloud) and commits the pictures, notes and screen recording to a new branch, audit-evidence/run-<number>.
+# iCloud) and commits the pictures, notes and screen recording to new branches, audit-evidence/run-<number>-<part>.
 # Uploads nothing to Apple. Runs only by hand or on a push whose message contains [audit].
 
 on:
@@ -19,8 +19,21 @@ concurrency:
 jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit]')
-    runs-on: macos-26
+    # Intel Macs: Apple silicon runners were out of capacity on 2026-12-24. Each part gets its own Mac, side by side.
+    runs-on: macos-26-intel
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: alone
+            test: NewUserAudit/testAloneInANewFamily
+          - part: stuck
+            test: NewUserAudit/testStuckWhileCooking
+          - part: import
+            test: NewUserAudit/testImport
+          - part: walk
+            test: WalkthroughTests/testLight
     steps:
       - uses: actions/checkout@v4
 
@@ -53,7 +66,7 @@ jobs:
           xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force walk.mov &
           REC=$!
           xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
-            -only-testing:ZusammenUITests/NewUserAudit -only-testing:ZusammenUITests/WalkthroughTests/testLight \
+            -only-testing:ZusammenUITests/${{ matrix.test }} \
             -destination "id=${{ steps.sim.outputs.udid }}" -resultBundlePath walk.xcresult \
             -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || true
           kill -INT $REC; wait $REC || true
@@ -61,6 +74,7 @@ jobs:
           tail -40 test.log
 
       - name: The app with no iCloud account, as launched normally
+        if: matrix.part == 'alone'
         continue-on-error: true
         run: |
           xcodebuild build -project Zusammen.xcodeproj -scheme Zusammen -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -88,12 +102,12 @@ jobs:
           brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null
           ffmpeg -loglevel error -i walk.mov -vf scale=402:-2 -r 30 -c:v libx264 -crf 30 -an out/walk.mp4 || true
           ls -la out
-          BRANCH="audit-evidence/run-${{ github.run_number }}"
+          BRANCH="audit-evidence/run-${{ github.run_number }}-${{ matrix.part }}"
           git config user.name "zusammen-audit"
           git config user.email "audit@users.noreply.github.com"
           git checkout --orphan "$BRANCH"
           git rm -rq --cached .
           mkdir -p audit && cp out/* audit/
           git add audit
-          git commit -qm "First-use audit evidence, run ${{ github.run_number }}"
+          git commit -qm "First-use audit evidence, run ${{ github.run_number }}, ${{ matrix.part }}"
           git push origin "$BRANCH"
