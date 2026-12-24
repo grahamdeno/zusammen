@@ -1,0 +1,23 @@
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerAllowed]' started.
+AUDIT audit-timerallowed-01-MISSING-Cook-this buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find Cook this
+AUDIT audit-timerallowed-02-MISSING-Start-cooking buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find Start cooking
+AUDIT audit-timerallowed-03-MISSING-Timer buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find Timer
+AUDIT audit-timerallowed-04-MISSING-1-min buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find 1 min
+AUDIT audit-timerallowed-05-round-1-timer-running buttons: Close | More | Answer
+AUDIT timerallowed note: round 1: alert appeared: false after 76 s
+AUDIT audit-timerallowed-06-round-1-back-in-the-app buttons: Close | More | Answer
+AUDIT audit-timerallowed-07-MISSING-Timer buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find Timer
+AUDIT audit-timerallowed-08-MISSING-1-min buttons: Close | More | Answer
+AUDIT timerallowed note: couldn't find 1 min
+AUDIT audit-timerallowed-09-round-2-timer-running buttons: Close | More | Answer
+AUDIT timerallowed note: round 2: alert appeared: false after 76 s
+AUDIT audit-timerallowed-10-round-2-back-in-the-app buttons: Close | More | Answer
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerAllowed]' passed (379.464 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 379.464 (379.473) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 379.464 (379.478) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 379.464 (379.484) seconds
