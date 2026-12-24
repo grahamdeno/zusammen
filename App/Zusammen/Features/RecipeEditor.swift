@@ -7,7 +7,10 @@ struct RecipeEditor: View {
     @Environment(\.dismiss) private var dismiss
     let editing: Recipe?
     /// Which of the three ways in was chosen from Add: scan a card, a link, or typing.
-    enum Start { case type, scan, link }
+    enum Start: Identifiable {
+        case type, scan, link
+        var id: Self { self }
+    }
     var start: Start = .type
     /// "Make my version": starts filled in with someone else's recipe; saved as yours, linked to theirs.
     var adapting: Recipe? = nil
