@@ -1,0 +1,15 @@
+Test Case '-[ZusammenUITests.NewUserAudit testAloneInANewFamily]' started.
+AUDIT audit-alone-01-empty-home buttons: Search recipes | Add a recipe | Shopping list, 0 items to get | The Hale Family. Your families | Settings: you and the app | Add the one everyone asks you for, Your first recipe
+AUDIT audit-alone-03-name-and-ingredients-but-no-steps buttons: Emoji | Dictate | shift | return | Cancel | Add (disabled) | Delete 1 c | Delete 1 | Delete 1 | Delete 1 | Delete 1 | Delete this line | Delete this line | Add an ingredient
+AUDIT alone note: Add enabled without steps: false
+AUDIT audit-alone-05-the-new-recipe buttons: Back | Edit | More |  | Add to list | Cook this | Amount: Half | Amount: 1× | Amount: Double | Amount: Triple | 2 lb ground beef | 1 can kdney beans | 1 can k | 1 can | 1 can | 1 can | 1 can | 1 ca | 1 ca | 1 c | 1 c | 1 | 1
+AUDIT audit-alone-06-tapped-own-step buttons: Continue | Write instead
+AUDIT audit-alone-07-after-continue buttons: Choose a video | Cancel | Switch camera (disabled) | Library | Start recording (disabled)
+AUDIT audit-alone-08-after-cancelling-the-camera buttons: Close | Show how
+AUDIT audit-alone-09-home-with-one-recipe buttons: Search recipes | Add a recipe | Shopping list, 0 items to get | The Hale Family. Your families | Settings: you and the app | Invite your family, So they can see and ask | Grandma's Chili, Sam Hale
+AUDIT audit-alone-10-invite-from-home-(sample-has-no-iCloud-share) buttons: Done | The Hale Family, You started it, Current | Manage The Hale Family | Start another family
+Test Case '-[ZusammenUITests.NewUserAudit testAloneInANewFamily]' passed (159.972 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 159.972 (159.975) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 159.972 (159.977) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 159.972 (159.979) seconds
+** TEST EXECUTE SUCCEEDED **
