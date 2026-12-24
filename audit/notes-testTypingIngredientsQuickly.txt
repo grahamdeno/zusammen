@@ -1,0 +1,6 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testTypingIngredientsQuickly]' started.
+Test Case '-[ZusammenUITests.ShowStopperTests testTypingIngredientsQuickly]' passed (39.355 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.355 (39.357) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.355 (39.360) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.355 (39.368) seconds
+** TEST EXECUTE SUCCEEDED **
