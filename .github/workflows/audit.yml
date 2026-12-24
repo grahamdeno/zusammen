@@ -1,7 +1,7 @@
 name: audit
 
 # First-use audit: walks the app as a brand-new person in an iPhone simulator with the made-up sample family (no
-# iCloud) and commits the pictures, notes and screen recording to new branches, audit-evidence/run-<number>-<part>.
+# iCloud) and commits the pictures and notes to new branches, audit-evidence/run-<number>-<part>.
 # Uploads nothing to Apple. Runs only by hand or on a push whose message contains [audit].
 
 on:
@@ -27,7 +27,9 @@ jobs:
       matrix:
         include:
           - part: claims
-            test: testDishCameraWithoutCamera testFirstTimerAllowed testFirstTimerDenied testAloneInANewFamily
+            test: NewUserAudit/testDishCameraWithoutCamera NewUserAudit/testFirstTimerAllowed NewUserAudit/testFirstTimerDenied NewUserAudit/testAloneInANewFamily
+          - part: journeys
+            test: NewUserAudit/testStuckWhileCooking NewUserAudit/testImport WalkthroughTests/testLight
     steps:
       - uses: actions/checkout@v4
 
@@ -38,7 +40,9 @@ jobs:
           sudo xcode-select -s "$XC"
 
       - name: Generate project
-        run: brew install xcodegen && xcodegen generate
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp && /tmp/xcodegen/bin/xcodegen generate
 
       - name: Boot an iPhone simulator
         id: sim
@@ -50,49 +54,31 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
 
-      - name: Walk the app, recording the screen
-        continue-on-error: true
+      - name: Build
         run: |
-          mkdir -p out
-          set -o pipefail
           xcodebuild build-for-testing -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
-            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO | tail -20
-          xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec h264 --force walk.mov &
-          REC=$!
-          # The app is removed before each test, so the camera and notification questions are asked afresh.
-          for T in ${{ matrix.test }}; do
-            xcrun simctl uninstall "${{ steps.sim.outputs.udid }}" com.grahamdeno.zusammen || true
-            xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
-              -only-testing:ZusammenUITests/NewUserAudit/$T \
-              -destination "id=${{ steps.sim.outputs.udid }}" -resultBundlePath "walk-$T.xcresult" \
-              -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO >> test.log 2>&1 || true
-          done
-          kill -INT $REC; wait $REC || true
-          grep -E 'AUDIT|error:|Test Case|Executed' test.log > out/notes.txt || true
-          tail -40 test.log
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO > /tmp/build.log 2>&1 || { tail -40 /tmp/build.log; exit 1; }
 
-      - name: Commit the evidence to a new branch
-        if: always()
+      - name: Walk the app, saving pictures and notes after each test
         run: |
-          for R in walk-*.xcresult; do xcrun xcresulttool export attachments --path "$R" --output-path "raw/$R" || true; done
-          python3 - <<'PY'
-          import glob, json, os, shutil
-          for test, folder in [(t, os.path.dirname(m)) for m in glob.glob("raw/*/manifest.json") for t in json.load(open(m))]:
-              for item in test.get("attachments", []):
-                  name = (item.get("suggestedHumanReadableName") or item["exportedFileName"]).split("_0_")[0]
-                  name = "".join(c if c.isalnum() or c in "-_." else "-" for c in name)
-                  if item["exportedFileName"].lower().endswith(".png"):
-                      shutil.copy(os.path.join(folder, item["exportedFileName"]), os.path.join("out", name + ".png"))
-          PY
-          brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null
-          ffmpeg -loglevel error -i walk.mov -vf scale=402:-2 -r 30 -c:v libx264 -crf 30 -an out/walk.mp4 || true
-          ls -la out
+          UDID="${{ steps.sim.outputs.udid }}"
           BRANCH="audit-evidence/run-${{ github.run_number }}-${{ matrix.part }}"
+          mkdir -p /tmp/evidence/audit && cd /tmp/evidence
+          git init -q -b "$BRANCH"
           git config user.name "zusammen-audit"
           git config user.email "audit@users.noreply.github.com"
-          git checkout --orphan "$BRANCH"
-          git rm -rq --cached .
-          mkdir -p audit && cp out/* audit/
-          git add audit
-          git commit -qm "First-use audit evidence, run ${{ github.run_number }}, ${{ matrix.part }}"
-          git push origin "$BRANCH"
+          for T in ${{ matrix.test }}; do
+            N=$(basename "$T")
+            # A fresh install before each test, so the camera and notification questions are asked again.
+            xcrun simctl uninstall "$UDID" com.grahamdeno.zusammen || true
+            (cd "$GITHUB_WORKSPACE" && xcodebuild test-without-building -project Zusammen.xcodeproj -scheme ZusammenWalkthrough \
+              -only-testing:ZusammenUITests/$T -destination "id=$UDID" -resultBundlePath "/tmp/$N.xcresult" \
+              -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO) > "/tmp/$N.log" 2>&1 || true
+            grep -E 'AUDIT|error:|crash|Test Case|Executed' "/tmp/$N.log" > "audit/notes-$N.txt" || true
+            xcrun xcresulttool export attachments --path "/tmp/$N.xcresult" --output-path "/tmp/raw-$N" || true
+            python3 "$GITHUB_WORKSPACE/scripts/audit_pictures.py" "/tmp/raw-$N" audit || true
+            git add audit && git commit -qm "First-use audit evidence, run ${{ github.run_number }}, $N"
+            git push -q "https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}" "HEAD:refs/heads/$BRANCH" || echo "::warning::push failed after $N"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
