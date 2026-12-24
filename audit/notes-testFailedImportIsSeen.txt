@@ -1,0 +1,6 @@
+Test Case '-[ZusammenUITests.ShowStopperTests testFailedImportIsSeen]' started.
+Test Case '-[ZusammenUITests.ShowStopperTests testFailedImportIsSeen]' passed (36.035 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 36.035 (36.037) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 36.035 (36.038) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 36.035 (36.041) seconds
+** TEST EXECUTE SUCCEEDED **
