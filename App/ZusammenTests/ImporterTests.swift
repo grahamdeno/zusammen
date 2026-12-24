@@ -116,4 +116,17 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(Rules.clampStep(2, count: 5), 2)
         XCTAssertEqual(Rules.clampStep(3, count: 0), 0)
     }
+
+    func testNotesInStepsGoToTheStory() {
+        XCTAssertTrue(RecipeImporter.isNote("Ingredient/equipment variations: You can use a griddle."))
+        XCTAssertTrue(RecipeImporter.isNote("Make ahead: Up to 2 days."))
+        XCTAssertTrue(RecipeImporter.isNote("Storage: Refrigerate for up to 4 days."))
+        XCTAssertFalse(RecipeImporter.isNote("Stir in 2 tablespoons sour cream."))
+        XCTAssertFalse(RecipeImporter.isNote("Store-bought tortillas work; warm them first."))
+    }
+
+    func testRunTogetherSentencesGetASpace() {
+        XCTAssertEqual(RecipeImporter.clean("Cook more at a time.Make ahead: yes"), "Cook more at a time. Make ahead: yes")
+        XCTAssertEqual(RecipeImporter.clean("Heat to 350°F. Bake."), "Heat to 350°F. Bake.")
+    }
 }

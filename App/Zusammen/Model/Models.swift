@@ -15,6 +15,10 @@ struct Recipe: Identifiable, Hashable, Codable {
     var adaptedFrom = ""
     var dishPhoto: URL? = nil
     var cardPages: [URL] = []
+    /// Set on a recipe copied to another family: the ID of the recipe it was first copied from. Older copies have none.
+    var copyOf: String? = nil
+    /// When it was last changed, to tell which of two copies was edited.
+    var updated: Date? = nil
 
     /// The recipe's picture: the finished dish if there is one, else the original card.
     var picture: URL? { dishPhoto ?? cardPhoto }
@@ -41,6 +45,13 @@ struct Clip: Identifiable, Hashable, Codable {
     var pinned = false
     var hidden = false
     var transcript = ""
+
+    /// An "I made it" photo or video, or the cook's answer to one, rather than a question or answer on a step.
+    var isMade: Bool { id.hasPrefix("made-") }
+    var isMadePhoto: Bool { id.hasPrefix("made-photo-") }
+    var isMadeAnswer: Bool { id.hasPrefix("made-answer-") }
+    /// A one-line thank-you on a step. It isn't a question: it never shows as a page, a count or "waiting".
+    var isThanks: Bool { id.hasPrefix("thanks-") }
 }
 
 /// Someone in the family saying "I'm cooking this", so others can follow along.
@@ -60,7 +71,7 @@ struct CookSession: Identifiable, Hashable, Codable {
 /// Food categories, worked out on the phone from a recipe's title (then its ingredients). No data is stored.
 enum FoodCategory: String, CaseIterable, Identifiable {
     case breakfast = "Breakfast", mains = "Mains", soups = "Soups", salads = "Salads", sides = "Sides",
-         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Favorites"
+         breads = "Breads", desserts = "Desserts", drinks = "Drinks", favorites = "Other"
     var id: String { rawValue }
 
     var keywords: [String] {
@@ -97,18 +108,22 @@ enum Rules {
     static let aisles = ["Produce", "Meat and fish", "Dairy and eggs", "Bakery", "Pantry", "Spices", "Frozen", "Drinks", "Other"]
 
     static func aisle(for name: String) -> String {
-        let n = " " + name.lowercased() + " "
+        // Words match only from their start ("ham" isn't in "graham"), and a few known names come first.
+        let n = " " + name.lowercased().replacingOccurrences(of: "-", with: " ") + " "
         let map: [(String, [String])] = [
+            ("Produce", ["eggplant", "watermelon", "bell pepper", "green bean"]),
+            ("Pantry", ["peanut butter", "coconut milk", "cream of", "baking powder", "baking soda", "graham", "beef broth", "chicken broth", "beef stock", "chicken stock", "bouillon"]),
+            ("Other", ["foil", "paper towel", "plastic wrap", "parchment"]),
             ("Dairy and eggs", ["milk", "cream", "butter", "cheese", "yogurt", "yoghurt", "egg", "quark", "sour cream", "buttermilk"]),
-            ("Spices", ["salt", "pepper", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
-            ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak"]),
-            ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
+            ("Spices", ["salt", "pepper", "peppercorn", "chili powder", "chilli powder", "paprika", "cinnamon", "nutmeg", "cumin", "oregano", "thyme", "bay lea", "clove", "vanilla", "caraway", "marjoram", "spice"]),
+            ("Meat and fish", ["beef", "pork", "chicken", "bacon", "sausage", "ham", "turkey", "lamb", "veal", "fish", "salmon", "shrimp", "tuna", "mince", "ground", "steak", "chuck", "roast", "brisket", "ribs", "chops"]),
+            ("Produce", ["onion", "garlic", "potato", "carrot", "apple", "lemon", "lime", "tomato", "lettuce", "cabbage", "celery", "pickle", "parsley", "dill", "chive", "mushroom", "pepper ", "leek", "berr", "strawberr", "blueberr", "raspberr", "cranberr", "banana", "herb", "cucumber", "zucchini", "spinach", "ginger", "orange"]),
             ("Bakery", ["bread", "roll", "bun", "tortilla", "baguette", "pretzel"]),
             ("Frozen", ["frozen", "ice cream", "peas"]),
             ("Drinks", ["wine", "beer", "juice", "coffee", "tea", "soda", "water"]),
-            ("Pantry", ["flour", "sugar", "oil", "vinegar", "mustard", "rice", "pasta", "noodle", "stock", "broth", "baking", "yeast", "honey", "jam", "oat", "breadcrumb", "can ", "tin", "bean", "lentil", "sauce", "ketchup", "chocolate", "cocoa", "nut", "raisin", "corn"]),
+            ("Pantry", ["flour", "sugar", "oil", "vinegar", "mustard", "rice", "pasta", "noodle", "stock", "broth", "baking", "yeast", "honey", "jam", "oat", "breadcrumb", "can ", "tin", "bean", "lentil", "sauce", "ketchup", "chocolate", "cocoa", "nut", "walnut", "peanut", "almond", "pecan", "hazelnut", "raisin", "corn", "cornstarch"]),
         ]
-        for (aisle, words) in map where words.contains(where: { n.contains($0) }) { return aisle }
+        for (aisle, words) in map where words.contains(where: { n.contains(" " + $0) }) { return aisle }
         return "Other"
     }
 
@@ -131,13 +146,14 @@ enum Rules {
     }
 
     /// Minutes each step is likely to take: the time written in it, or a few minutes for hands-on steps.
-    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 5 }
+    /// Minutes a step says it takes, or 0 when it doesn't say. "Ready at" shows only when some step has a time.
+    static func stepMinutes(_ text: String) -> Int { minutes(in: text) ?? 0 }
 
     /// A safe file name from a title: letters, numbers and spaces only, never empty.
     static func fileName(_ title: String) -> String {
         let kept = title.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) || $0 == " " }
         let name = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: .whitespaces)
-        return name.isEmpty ? "Family cookbook" : String(name.prefix(60))
+        return name.isEmpty ? String(localized: "Family cookbook") : String(name.prefix(60))
     }
 
     /// Splits a block of text into trimmed, non-empty lines, dropping list markers like "1.", "-" or "•".
@@ -155,7 +171,20 @@ enum Rules {
 
     /// Clips of one step, oldest first.
     static func volley(_ clips: [Clip], stepID: String) -> [Clip] {
-        clips.filter { $0.stepID == stepID }.sorted { $0.created < $1.created }
+        clips.filter { $0.stepID == stepID && !$0.isThanks }.sorted { $0.created < $1.created }
+    }
+
+    /// Thank-yous on a step, oldest first.
+    static func thanks(_ clips: [Clip], stepID: String) -> [Clip] {
+        clips.filter { $0.stepID == stepID && $0.isThanks }.sorted { $0.created < $1.created }
+    }
+
+    /// Whether this person can say thanks: they asked, the cook has answered since, and they haven't thanked that answer.
+    static func canThank(_ clips: [Clip], stepID: String, cookID: String, myID: String) -> Bool {
+        let volley = volley(clips, stepID: stepID)
+        guard myID != cookID, let last = volley.last, last.authorID == cookID,
+              volley.contains(where: { $0.authorID == myID && $0.created < last.created }) else { return false }
+        return !thanks(clips, stepID: stepID).contains { $0.authorID == myID && $0.created >= last.created }
     }
 
     /// A step is waiting for its cook when its newest clip was posted by someone else.
@@ -186,6 +215,26 @@ enum Rules {
     }
 
     /// The cooking time a step mentions, in minutes ("simmer 20 minutes", "bake 1 to 2 hours" gives the longer).
+    /// Every time a step mentions, in order, without repeats: "simmer 20 minutes … boil 10 minutes" gives [20, 10].
+    static func allMinutes(in text: String) -> [Int] {
+        let pattern = #"\d+\s*(?:-|–|to)?\s*(?:\d+)?\s*(?:minutes?|mins?|hours?|hrs?)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return [] }
+        var found: [Int] = []
+        for match in regex.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let range = Range(match.range, in: text), let value = minutes(in: String(text[range])),
+                  !found.contains(value) else { continue }
+            found.append(value)
+        }
+        return found
+    }
+
+    /// "20 min", "1 h 30 min", "2 h".
+    static func duration(_ minutes: Int) -> String {
+        if minutes < 60 { return String(localized: "\(minutes) min") }
+        let rest = minutes % 60
+        return rest == 0 ? String(localized: "\(minutes / 60) h") : String(localized: "\(minutes / 60) h \(rest) min")
+    }
+
     static func minutes(in text: String) -> Int? {
         let pattern = #"(\d+)\s*(?:-|–|to)?\s*(\d+)?\s*(minutes?|mins?|hours?|hrs?)\b"#
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
@@ -243,6 +292,64 @@ enum Rules {
     }
 
     /// The ingredient lines a step mentions, in the order of the ingredients list, so the cook sees amounts in place.
+    /// Where the step's ingredients are mentioned in its text, with the amount just before them ("2 tbsp sour cream"),
+    /// so they can be shown in bold. A run of words counts only if it holds a real ingredient word, not just "fresh".
+    static func ingredientSpans(in text: String, ingredients: [String]) -> [Range<String.Index>] {
+        let used = ingredientsUsed(in: text, ingredients: ingredients)
+        guard !used.isEmpty else { return [] }
+        let filler = Set(fillerWords.map(stem))
+        let stop: Set<String> = ["and", "or", "the", "of", "to", "in", "with", "for", "into", "on", "at", "as", "until",
+                                 "about", "your", "it", "them", "then"]
+        var significant = Set<String>(), any = Set<String>()
+        for line in used {
+            let core = (line.split(separator: ",").first.map(String.init) ?? line)
+                .replacingOccurrences(of: #"\(.*?\)"#, with: "", options: .regularExpression)
+            for word in words(core) where !stop.contains(word) {
+                any.insert(word)
+                if !filler.contains(word) { significant.insert(word) }
+            }
+        }
+        var tokens: [(range: Range<String.Index>, stem: String)] = []
+        var i = text.startIndex
+        while i < text.endIndex {
+            if text[i].isLetter {
+                var j = i
+                while j < text.endIndex, text[j].isLetter { j = text.index(after: j) }
+                let folded = String(text[i..<j]).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+                tokens.append((i..<j, stem(folded)))
+                i = j
+            } else {
+                i = text.index(after: i)
+            }
+        }
+        func matches(_ word: String, _ set: Set<String>) -> Bool {
+            word.count > 1 && set.contains { $0 == word || (min($0.count, word.count) >= 4 && ($0.hasPrefix(word) || word.hasPrefix($0))) }
+        }
+        let amountBefore = #"[0-9½⅓⅔¼¾⅛][0-9½⅓⅔¼¾⅛/.\- ]*(?:(?:tbsp|tsp|cups?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l|cans?|cloves?|pinch(?:es)?|dash(?:es)?|packages?|jars?|bunch(?:es)?|slices?|sticks?|handfuls?)\.?\s+)?$"#
+        var spans: [Range<String.Index>] = []
+        var k = 0
+        while k < tokens.count {
+            guard matches(tokens[k].stem, any) else { k += 1; continue }
+            var end = k
+            var real = matches(tokens[k].stem, significant)
+            while end + 1 < tokens.count, matches(tokens[end + 1].stem, any),
+                  text[tokens[end].range.upperBound..<tokens[end + 1].range.lowerBound].allSatisfy({ $0 == " " || $0 == "-" }) {
+                end += 1
+                if matches(tokens[end].stem, significant) { real = true }
+            }
+            if real {
+                var start = tokens[k].range.lowerBound
+                let before = String(text[text.startIndex..<start])
+                if let found = before.range(of: amountBefore, options: [.regularExpression, .caseInsensitive]) {
+                    start = text.index(text.startIndex, offsetBy: before.distance(from: before.startIndex, to: found.lowerBound))
+                }
+                spans.append(start..<tokens[end].range.upperBound)
+            }
+            k = end + 1
+        }
+        return spans
+    }
+
     static func ingredientsUsed(in stepText: String, ingredients: [String]) -> [String] {
         let stepWords = words(stepText)
         let filler = Set(fillerWords.map(stem))
@@ -277,11 +384,52 @@ enum Rules {
     }
 
     /// "The DeNoyer Family" from "Graham DeNoyer"; "Graham's family" when there's only one name.
+    /// Typing a family's name to confirm deleting it: case, extra spaces and curly quotes don't matter.
+    static func namesMatch(_ typed: String, _ name: String) -> Bool {
+        func plain(_ s: String) -> String {
+            s.replacingOccurrences(of: "\u{2019}", with: "'")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+        let target = plain(name)
+        return !target.isEmpty && plain(typed) == target
+    }
+
+    /// Sorts lines read from a recipe card: a line that starts with an amount and is short ("2 cups flour",
+    /// "½ tsp salt") is an ingredient; anything else is a step.
+    static func sortCardLines(_ lines: [String]) -> (ingredients: [String], steps: [String]) {
+        var ingredients: [String] = [], steps: [String] = []
+        for line in lines {
+            let plain = line.trimmed
+            let words = plain.split(separator: " ").count
+            let startsWithAmount = plain.range(of: #"^[0-9½⅓⅔¼¾⅛]"#, options: .regularExpression) != nil
+                || plain.range(of: #"^(a |an |pinch|dash|handful)"#, options: [.regularExpression, .caseInsensitive]) != nil
+            if startsWithAmount && words <= 8 && !plain.hasSuffix(".") { ingredients.append(line) } else { steps.append(line) }
+        }
+        return (ingredients, steps)
+    }
+
+    /// "1st", "2nd", "3rd", "4th", "11th", "22nd".
+    /// "3rd" in English; a plain "3" in other languages, where the translation supplies the ordinal wording.
+    static func ordinalForDisplay(_ n: Int) -> String {
+        Bundle.main.preferredLocalizations.first == "en" ? ordinal(n) : String(n)
+    }
+
+    static func ordinal(_ n: Int) -> String {
+        let tens = n % 100, ones = n % 10
+        let suffix = (11...13).contains(tens) ? "th" : ones == 1 ? "st" : ones == 2 ? "nd" : ones == 3 ? "rd" : "th"
+        return "\(n)\(suffix)"
+    }
+
+    /// "1 recipe", "12 recipes", "1 person", "4 people".
+    static func count(_ n: Int, _ one: String, plural: String? = nil) -> String {
+        n == 1 ? "1 \(one)" : "\(n) \(plural ?? one + "s")"
+    }
+
     static func defaultFamilyName(for person: String) -> String {
         let parts = person.split(separator: " ").map(String.init)
-        if parts.count >= 2, let last = parts.last { return "The \(last) Family" }
-        if let first = parts.first { return "\(first)'s family" }
-        return "Your family"
+        if parts.count >= 2, let last = parts.last { return String(localized: "The \(last) Family") }
+        if let first = parts.first { return String(localized: "\(first)'s family") }
+        return String(localized: "Your family")
     }
 
     // MARK: Shopping
@@ -386,7 +534,25 @@ enum Rules {
     }
 
     /// An ingredient line with its amount multiplied ("1 1/2 cups flour" at 2× is "3 cups flour").
+    /// Shows spoon measures the short way after an amount: "2 Tablespoons", "2 table-spoon", "2 T" and "2 tbs" all read
+    /// "2 tbsp"; "1 teaspoon", "1 tea spoon" and "1 t" read "1 tsp". Display only; the cook's own text isn't changed.
+    static func tidyUnits(_ line: String) -> String {
+        let amount = #"([0-9½⅓⅔¼¾⅛](?:[0-9½⅓⅔¼¾⅛/.\-–]|\s(?=[0-9½⅓⅔¼¾⅛]))*)\s*"#
+        var out = line
+        let rules: [(String, NSString.CompareOptions, String)] = [
+            (amount + #"(?:table[\s-]?spoons?|tbsps?\.?|tbls?\.?|tbs\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tbsp"),
+            (amount + #"T(?![A-Za-z])"#, [.regularExpression], "$1 tbsp"),
+            (amount + #"(?:tea[\s-]?spoons?|tsps?\.?)(?![a-z])"#, [.regularExpression, .caseInsensitive], "$1 tsp"),
+            (amount + #"t(?![A-Za-z])"#, [.regularExpression], "$1 tsp"),
+        ]
+        for (pattern, options, template) in rules {
+            out = out.replacingOccurrences(of: pattern, with: template, options: options)
+        }
+        return out
+    }
+
     static func scaled(_ line: String, by factor: Double) -> String {
+        let line = tidyUnits(line)
         guard factor != 1 else { return line }
         let parts = splitAmount(line)
         var tokens = parts.amount.split(separator: " ").map(String.init)
@@ -399,5 +565,83 @@ enum Rules {
     /// Steps of one recipe in order.
     static func steps(_ steps: [Step], recipeID: String) -> [Step] {
         steps.filter { $0.recipeID == recipeID }.sorted { $0.position < $1.position }
+    }
+
+    // MARK: Copies across families (1.1 story 5)
+
+    /// One recipe in one family, with its steps' text, for finding copies.
+    struct CopyEntry {
+        let family: String
+        let recipe: Recipe
+        let steps: [String]
+    }
+
+    private static func norm(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    /// The ID every copy of a recipe shares: the first recipe's own ID.
+    static func copyKey(_ recipe: Recipe) -> String { recipe.copyOf ?? recipe.id }
+
+    /// Same title, ingredients and steps. The story isn't compared: a copy's story starts with where it came from.
+    static func sameText(_ a: CopyEntry, _ b: CopyEntry) -> Bool {
+        norm(a.recipe.title) == norm(b.recipe.title)
+            && a.recipe.ingredients.map(norm) == b.recipe.ingredients.map(norm)
+            && a.steps.map(norm) == b.steps.map(norm)
+    }
+
+    /// Copies of each other in different families: linked by a copy, or (copies made before links) the same title
+    /// and steps added by the same person.
+    static func related(_ a: CopyEntry, _ b: CopyEntry) -> Bool {
+        guard a.family != b.family else { return false }
+        if copyKey(a.recipe) == copyKey(b.recipe) { return true }
+        return a.recipe.copyOf == nil && b.recipe.copyOf == nil && !a.recipe.cookID.isEmpty
+            && a.recipe.cookID == b.recipe.cookID && sameText(a, b)
+    }
+
+    /// Groups copies that still read the same, at most one per family. Each group lists indexes, oldest recipe first.
+    static func copyGroups(_ entries: [CopyEntry]) -> [[Int]] {
+        var parent = Array(entries.indices)
+        func root(_ i: Int) -> Int { var i = i; while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }; return i }
+        var families: [Int: Set<String>] = Dictionary(uniqueKeysWithValues: entries.indices.map { ($0, [entries[$0].family]) })
+        // Only recipes with the same title can be copies that read the same, so compare within a title.
+        let byTitle = Dictionary(grouping: entries.indices, by: { norm(entries[$0].recipe.title) })
+        for indexes in byTitle.values where indexes.count > 1 {
+            for (n, i) in indexes.enumerated() {
+                for j in indexes[(n + 1)...] {
+                    let (ri, rj) = (root(i), root(j))
+                    guard ri != rj, related(entries[i], entries[j]), sameText(entries[i], entries[j]),
+                          families[ri]!.isDisjoint(with: families[rj]!) else { continue }
+                    parent[rj] = ri
+                    families[ri]!.formUnion(families[rj]!)
+                }
+            }
+        }
+        let groups = Dictionary(grouping: entries.indices, by: root).values
+        return groups.map { $0.sorted { (entries[$0].recipe.created, $0) < (entries[$1].recipe.created, $1) } }
+            .sorted { $0[0] < $1[0] }
+    }
+
+    /// Linked copies that no longer read the same: for each one changed more recently, the copy it was changed from.
+    static func changedFrom(_ entries: [CopyEntry]) -> [Int: Int] {
+        var result: [Int: Int] = [:]
+        let linked = Dictionary(grouping: entries.indices, by: { copyKey(entries[$0].recipe) })
+        for indexes in linked.values where indexes.count > 1 {
+            for i in indexes {
+                let others = indexes.filter { $0 != i && entries[$0].family != entries[i].family && !sameText(entries[i], entries[$0]) }
+                guard let older = others.filter({ (entries[$0].recipe.updated ?? .distantPast) < (entries[i].recipe.updated ?? .distantPast) })
+                        .min(by: { (entries[$0].recipe.updated ?? .distantPast) < (entries[$1].recipe.updated ?? .distantPast) })
+                else { continue }
+                result[i] = older
+            }
+        }
+        return result
+    }
+
+    /// A copy's story begins with where it came from ("From Oma's Kitchen."). Splits that line from the rest.
+    static func splitOrigin(_ story: String) -> (origin: String?, rest: String) {
+        let parts = story.components(separatedBy: "\n\n")
+        if let first = parts.first, first.hasPrefix("From "), first.hasSuffix("."), !first.contains("\n") {
+            return (first, parts.dropFirst().joined(separator: "\n\n"))
+        }
+        return (nil, story)
     }
 }

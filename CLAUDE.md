@@ -24,8 +24,12 @@ Anything below uploads a build or changes something live. Check this list before
 | Running `testflight.yml` by hand with `dry_run` off | Same upload | Test build only |
 | Running `testflight.yml` with `icloud_environment` Development | Uploads a test build; App Store packaging switches it back to Production, so this option doesn't reach Development | Test build only |
 | Running `devbuild.yml` by hand | Registers Graham's iPhone with Apple (if new) and builds an ad hoc app for it that uses iCloud's Development environment; kept as a one-day workflow artifact, installed from a Mac with Finder. Uploads nothing to TestFlight | Graham's go (device registration) |
+| Running `strings.yml` by hand, or a push whose message has `[strings]` | Lists the app's on-screen text for translation; kept as a 7-day workflow file. Uploads nothing | None |
 | Running `testflight.yml` by hand with `dry_run` on | Archives and signs, uploads nothing | None |
 | `.github/workflows/build.yml` on PRs and `main` | Privacy guard, build, unit tests on a simulator; uploads nothing | None |
+| Running `walkthrough.yml` by hand | Walks the app in a simulator with a made-up family (launch argument `-sampleFamily` or `-firstLaunch`, never iCloud) and keeps the screenshots as a 7-day workflow file; uploads nothing to Apple | None |
+| Running `screenshots.yml` by hand, or a push whose message has `[screenshots]` | Makes the App Store screenshots in a simulator from the sample family and commits them to a new branch `screenshots/run-<number>`. Uploads nothing to Apple | None |
+| Vercel project `zusammen-site` for `site/` (zusammen.tangomike.app, team GroundTruth; Graham's go 2026-12-18) | Live support and privacy pages. Not linked to GitHub: pushes deploy nothing; Grok deploys `site/` by hand | Each site change needs Graham's go |
 | Deploying the CloudKit schema to Production (CloudKit Console, Grok) | Changes the live schema; can't be undone | Graham's go |
 
 Everything not listed here uploads and deploys nothing. If you find a trigger that isn't listed, stop and add it.
@@ -82,7 +86,11 @@ Any PR that adds a workflow, an upload branch or a site updates this table in th
 ## Design rules
 
 From docs/design-system/README.md and docs/design/pine-cream-gold-direction.md:
-- Actions are words, never icon-only; every gesture also has a button and a VoiceOver action.
+- Actions are words. Icon-only is allowed only for the standard system set (back, close, more, search, share, cart,
+  switch camera, play, pause, previous, next), always with a VoiceOver label; main actions may pair a symbol with the
+  word (Graham, 2026-12-11). Every gesture also has a button and a VoiceOver action.
+- Record red (#D93A2B) is the one exception to "red only for warnings" (Graham, 2026-12-11).
+- One dark mode, plum. No Simple mode; home stays calm by default (Graham, 2026-12-11).
 - Color is never the only signal.
 - Videos always offer captions; recording screens say who will see the video.
 - No streaks, guilt counters, likes or follower counts.

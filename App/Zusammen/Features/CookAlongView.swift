@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Following a recipe at the counter: the step you're on is large and bright, every other step is dimmed.
+/// Following a recipe at the counter: one step at a time, filling the screen, with its ingredients to tick off.
 /// The screen stays awake while this view is open.
 struct CookAlongView: View {
     @EnvironmentObject private var store: CloudStore
@@ -13,107 +13,130 @@ struct CookAlongView: View {
     var following: CookSession? = nil
 
     @State private var current = 0
+    @State private var allTimersShown = false
     @State private var sessionID: String?
     @State private var openStep: Step?
-    @State private var timerEnd: Date?
-    @State private var timerLabel = ""
+    @ObservedObject private var timers = CookTimers.shared
     @State private var added: Set<String> = []
     @State private var showIngredients = false
-    @State private var viewportHeight: CGFloat = 640
+    @State private var forward = true
+    @State private var finished = false
+    @State private var countedMade = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var confirmLeave = false
+    @State private var keepPlace = true
+    @AppStorage("shareCooking") private var shareCooking = true
     @State private var gettingReady = true
     @State private var readied: Set<String> = []
     @StateObject private var handsFree = HandsFree()
+    @State private var resumeHandsFree = false
     @ObservedObject private var servings = Servings.shared
 
     private var steps: [Step] { Rules.steps(store.steps, recipeID: recipe.id) }
+    private var live: Recipe { store.recipes.first { $0.id == recipe.id } ?? recipe }
+    private var iAmCook: Bool { recipe.cookID == store.myID }
 
     var body: some View {
         NavigationStack {
             Group {
-            if gettingReady && following == nil && !recipe.ingredients.isEmpty {
+            if finished {
+                FinishedView(recipe: recipe, onBack: {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { finished = false }
+                }) {
+                    dismiss()
+                    NotificationCenter.default.post(name: .zusammenGoHome, object: nil)
+                }
+            } else if gettingReady && following == nil && !recipe.ingredients.isEmpty {
                 getReady
             } else {
-            GeometryReader { geo in
-                let _ = updateViewport(geo.size.height)
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 12) {
-                            // Room above the first step and below the last, so every step can sit in the middle.
-                            Color.clear.frame(height: geo.size.height * 0.35)
-                            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
-                                row(step, index: index)
-                                    .id(step.id)
-                                    .onTapGesture { go(to: index) }
-                            }
-                            Color.clear.frame(height: geo.size.height * 0.5)
-                        }
+            ScrollView {
+                if steps.indices.contains(current) {
+                    stepPage(steps[current])
                         .padding(.horizontal, 20)
-                    }
-                    // One flick, one step: swipe up for the next step, down for the one before.
-                    .scrollDisabled(true)
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 24)
-                            .onEnded { value in
-                                let dy = value.predictedEndTranslation.height
-                                if dy < -60 { go(to: current + 1) } else if dy > 60 { go(to: current - 1) }
-                            }
-                    )
-                    .onChange(of: current) { _, index in center(index, proxy: proxy, animated: !reduceMotion) }
-                    .onAppear { center(current, proxy: proxy, animated: false) }
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
+                        .id(current)
+                        .transition(reduceMotion ? .opacity : .asymmetric(
+                            insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                            removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            // Swipe left for the next step, right for the one before. Up and down scroll a long step.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 30)
+                    .onEnded { value in
+                        let dx = value.translation.width, dy = value.translation.height
+                        guard abs(dx) > abs(dy) * 1.5, abs(dx) > 60 else { return }
+                        go(to: dx < 0 ? current + 1 : current - 1)
+                    }
+            )
             }
             }
             .tickFeedback(added)
             .safeAreaInset(edge: .top) {
-                if following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
+                if !finished && following == nil && !(gettingReady && !recipe.ingredients.isEmpty) && !steps.isEmpty {
                     TimelineView(.everyMinute) { context in
                         let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
                         let ready = context.date.addingTimeInterval(TimeInterval(left * 60))
-                        HStack {
-                            VStack(alignment: .leading, spacing: 0) {
-                                Text("Ready at").font(.caption).foregroundStyle(.white.opacity(0.85))
-                                Text(ready, style: .time).font(.heading(24)).foregroundStyle(.white)
+                        let timed = steps.contains { Rules.minutes(in: $0.text) != nil }
+                        VStack(spacing: 8) {
+                            HStack(spacing: 4) {
+                                ForEach(steps.indices, id: \.self) { index in
+                                    Capsule().fill(index <= current ? Theme.accentFill : Theme.line).frame(height: 4)
+                                }
                             }
-                            Spacer()
-                            Text("Step \(current + 1) of \(steps.count)\nabout \(left) min to go")
-                                .font(.caption).multilineTextAlignment(.trailing).foregroundStyle(.white.opacity(0.9))
+                            .accessibilityHidden(true)
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("Step \(current + 1) of \(steps.count)")
+                                Spacer()
+                                if timed && left > 0 {
+                                    (Text("Ready at ") + Text(ready, style: .time).bold().foregroundColor(Theme.ink) + Text(" · about \(left) min"))
+                                }
+                            }
+                            .font(.footnote).foregroundStyle(Theme.muted)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 10)
-                        .glassBar(tint: Theme.pineFill)
-                        .padding(.horizontal, 16).padding(.top, 4)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityLabel("Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go")
+                        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 8)
+                        .background(Theme.ground)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(timed && left > 0 ? String(localized: "Step \(current + 1) of \(steps.count). Ready at \(ready.formatted(date: .omitted, time: .shortened)), about \(left) minutes to go") : String(localized: "Step \(current + 1) of \(steps.count)"))
                     }
                 }
             }
-            .background(Theme.cream)
-            .navigationTitle(following.map { "Following \($0.cookName)" } ?? recipe.title)
+            .background(Theme.ground)
+            .navigationTitle(following.map { String(localized: "Following \($0.cookName)") } ?? recipe.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    // Closing never asks: your place is kept, and the recipe offers "Continue at step N" or "Start over".
+                    Button("Close") { dismiss() }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
+                    if !finished {
                     Menu {
-                        Button(handsFree.isListening ? "Stop hands-free" : "Hands-free (voice)") { toggleHandsFree() }
+                        Button(handsFree.isListening ? String(localized: "Stop hands-free") : String(localized: "Hands-free (voice)")) { toggleHandsFree() }
                         if !recipe.ingredients.isEmpty { Button("Ingredients") { showIngredients = true } }
                         Button("Read this step aloud") { if steps.indices.contains(current) { handsFree.read(steps[current].text) } }
                     } label: {
                         Text(handsFree.isListening ? "Listening" : "More").font(.subheadline.bold())
                     }
+                    }
                 }
             }
             .safeAreaInset(edge: .top) {
                 if handsFree.isListening || handsFree.problem != nil {
-                    Text(handsFree.problem ?? "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\".")
+                    Text(handsFree.problem ?? String(localized: "Listening on this iPhone. Say \"next\", \"back\", \"read it\" or \"timer\"."))
                         .font(.footnote.bold())
                         .foregroundStyle(.white)
                         .padding(.horizontal, 14).padding(.vertical, 8)
                         .frame(maxWidth: .infinity)
-                        .background(handsFree.problem == nil ? Theme.pineFill : Theme.hearthFill)
+                        .background(handsFree.problem == nil ? Theme.accentFill : Theme.dangerFill)
                 }
             }
-            .safeAreaInset(edge: .bottom) { controls }
+            .safeAreaInset(edge: .bottom) {
+                // Get ready has its own "Start with step 1"; Back and Next appear once the steps begin.
+                if !finished && !(gettingReady && following == nil && !recipe.ingredients.isEmpty) { controls }
+            }
             .sheet(isPresented: $showIngredients) { ingredientsSheet }
         }
         .onAppear {
@@ -121,19 +144,54 @@ struct CookAlongView: View {
             if let following {
                 current = Rules.clampStep(following.step - 1, count: steps.count)
             } else {
-                Task { sessionID = await store.startCooking(recipe) }
+                CookingLive.start(title: recipe.title, state: liveState)
+                if let saved = CookPlace.saved(recipe.id) {
+                    current = Rules.clampStep(saved.step, count: steps.count)
+                    added = saved.added
+                    readied = saved.readied
+                    gettingReady = false
+                }
+                // The family is told only once the steps begin, after the switch on Get ready has been seen.
+                if !(gettingReady && !recipe.ingredients.isEmpty) { announceCooking() }
             }
         }
+        .onChange(of: current) { _, _ in savePlace() }
+        .onChange(of: added) { _, _ in savePlace() }
         .onDisappear {
+            if following == nil {
+                if finished || !keepPlace || (current == 0 && added.isEmpty) {
+                    CookPlace.clear(recipe.id)
+                } else {
+                    CookPlace.save(recipe.id, step: current, added: added, readied: readied)
+                }
+            }
             handsFree.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: current + 1, done: true) } }
+            // Timers still running keep the lock screen panel until the last one is done.
+            CookingLive.end(keepUntil: following == nil ? timers.timers(for: recipe.id).last?.end : nil)
         }
         .onChange(of: current) { _, index in
             if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: index + 1) } }
+            if following == nil { CookingLive.update(liveState) }
         }
-        .fullScreenCover(item: $openStep) { step in
+        .onReceive(timers.$all) { _ in
+            if following == nil { CookingLive.update(liveState) }
+        }
+        .fullScreenCover(item: $openStep, onDismiss: {
+            if resumeHandsFree { resumeHandsFree = false; toggleHandsFree() }
+        }) { step in
             StepVolleyView(recipe: recipe, step: step).environmentObject(store)
+        }
+        .confirmationDialog("Stop cooking for now?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Stop, and keep my place") { keepPlace = true; dismiss() }
+            Button("Stop, and start over next time") { keepPlace = false; dismiss() }
+            Button("Keep cooking", role: .cancel) {}
+        } message: {
+            Text("You're on step \(current + 1) of \(steps.count).")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .zusammenCookNext)) { _ in
+            if !finished, !gettingReady, current < steps.count - 1 { go(to: current + 1) }
         }
         .accessibilityAction(named: "Next step") { go(to: current + 1) }
         .accessibilityAction(named: "Previous step") { go(to: current - 1) }
@@ -146,42 +204,32 @@ struct CookAlongView: View {
                 Text("Get ready").font(.display(32, relativeTo: .largeTitle)).foregroundStyle(Theme.ink)
                 Text("Set these out before step 1.").foregroundStyle(Theme.muted)
                 ServingsPicker(recipeID: recipe.id)
-                VStack(spacing: 0) {
-                    ForEach(recipe.ingredients, id: \.self) { original in
-                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                        let done = readied.contains(original)
-                        let parts = Rules.splitAmount(line)
-                        Button {
-                            if done { readied.remove(original) } else { readied.insert(original) }
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                    .font(.title3)
-                                    .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                                    .contentTransition(.symbolEffect(.replace))
-                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                    .strikethrough(done, color: Theme.muted)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 11)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(line)
-                        .accessibilityValue(done ? "Set out" : "Not yet")
-                        Divider()
-                    }
-                }
-                .padding(.horizontal, 16)
-                .background(Theme.paper, in: RoundedRectangle(cornerRadius: 14))
+                IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
+                                    checked: $readied, doneWord: String(localized: "Set out"))
                 .tickFeedback(readied)
-                Button("Start with step 1") { gettingReady = false }
+                Button("Start cooking") { current = 0; gettingReady = false; announceCooking() }
                     .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
-                Text(readied.count == recipe.ingredients.count ? "Everything is out." : "You can start any time; nothing here is required.")
+                Text(readied.count == recipe.ingredients.count ? "Everything is out." : "Tick things off as you set them out, or just start.")
                     .font(.footnote).foregroundStyle(Theme.muted)
+                Toggle(isOn: $shareCooking) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Let the family see I'm cooking").font(.subheadline.bold())
+                        Text(shareCooking ? String(localized: "Everyone in \(store.familyTitle) can see you're cooking this and follow along.")
+                             : String(localized: "No one is told you're cooking."))
+                            .font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                }
+                .tint(Theme.accentFill)
+                .padding(.top, 8)
+                .onChange(of: shareCooking) { _, on in
+                    if on {
+                        if sessionID == nil { Task { sessionID = await store.startCooking(recipe) } }
+                    } else if let id = sessionID {
+                        Task { await store.updateCooking(sessionID: id, step: current + 1, done: true) }
+                        sessionID = nil
+                    }
+                }
             }
             .padding(20)
         }
@@ -198,27 +246,13 @@ struct CookAlongView: View {
             case .back: go(to: current - 1)
             case .read: if steps.indices.contains(current) { handsFree.read(steps[current].text) }
             case .timer:
-                if steps.indices.contains(current), let minutes = Rules.minutes(in: steps[current].text), timerEnd == nil {
-                    startTimer(minutes: minutes, step: steps[current])
+                if steps.indices.contains(current),
+                   let minutes = Rules.allMinutes(in: steps[current].text).first(where: { !timers.isRunning(stepID: steps[current].id, minutes: $0) }) {
+                    timers.start(recipe: recipe, step: steps[current], minutes: minutes)
                 }
             }
         }
         Task { await handsFree.start() }
-    }
-
-    private func updateViewport(_ height: CGFloat) {
-        guard abs(height - viewportHeight) > 1 else { return }
-        DispatchQueue.main.async { viewportHeight = height }
-    }
-
-    private func center(_ index: Int, proxy: ScrollViewProxy, animated: Bool) {
-        guard steps.indices.contains(index) else { return }
-        let id = steps[index].id
-        if animated {
-            withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { proxy.scrollTo(id, anchor: .center) }
-        } else {
-            proxy.scrollTo(id, anchor: .center)
-        }
     }
 
     /// Every ingredient with its amount, to gather before starting.
@@ -227,35 +261,12 @@ struct CookAlongView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     ServingsPicker(recipeID: recipe.id).padding(.bottom, 8)
-                    ForEach(Array(recipe.ingredients.enumerated()), id: \.offset) { _, original in
-                        let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                        let key = "gather|" + original
-                        let done = added.contains(key)
-                        let parts = Rules.splitAmount(line)
-                        Button {
-                            if done { added.remove(key) } else { added.insert(key) }
-                        } label: {
-                            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                    .font(.title3).foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                                (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                                 + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                    .strikethrough(done, color: Theme.muted)
-                                    .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 12)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(line)
-                        .accessibilityValue(done ? "Have it" : "Not yet")
-                        Divider().overlay(Theme.line)
-                    }
+                    IngredientChecklist(lines: recipe.ingredients.map { IngredientChecklist.Item(id: "gather|" + $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) },
+                                        checked: $added)
                 }
                 .padding(20)
             }
-            .background(Theme.cream)
+            .background(Theme.ground)
             .navigationTitle("Ingredients")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showIngredients = false } } }
@@ -263,180 +274,276 @@ struct CookAlongView: View {
         .presentationDetents([.medium, .large])
     }
 
-    @ViewBuilder
-    private func row(_ step: Step, index: Int) -> some View {
-        if index == current {
-            currentCard(step)
-        } else {
-            HStack(alignment: .top, spacing: 14) {
-                Text("\(step.position)")
-                    .font(.heading(20, relativeTo: .title))
-                    .foregroundStyle(Theme.pine)
-                    .frame(minWidth: 28)
-                Text(step.text)
-                    .font(.body)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(4)
-                Spacer(minLength: 0)
-            }
-            .padding(12)
-            .opacity(0.35)
-            .contentShape(Rectangle())
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Step \(step.position). \(step.text)")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Makes this the current step")
-        }
-    }
-
-    /// The step you're on. A long step scrolls inside its card, so nothing is cut off; a flick outside the card
-    /// still moves between steps.
-    private func currentCard(_ step: Step) -> some View {
-        let content = currentContent(step)
-        return HStack(alignment: .top, spacing: 14) {
-            Text("\(step.position)")
-                .font(.heading(28, relativeTo: .title))
-                .foregroundStyle(Theme.pine)
-                .frame(minWidth: 28)
-                .accessibilityHidden(true)
-            ViewThatFits(in: .vertical) {
-                content
-                ScrollView(.vertical, showsIndicators: true) { content.padding(.trailing, 4) }
-            }
-            .frame(maxHeight: max(260, viewportHeight * 0.62))
-        }
-        .padding(18)
-        .background(Theme.field, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.pine.opacity(0.25), lineWidth: 1.5))
-    }
-
-    private func currentContent(_ step: Step) -> some View {
+    /// The step you're on fills the screen: what to do, what it needs as a checklist, then what's next.
+    /// A long step scrolls with the whole screen; Back and Next stay at the bottom.
+    private func stepPage(_ step: Step) -> some View {
         let videos = Rules.volley(store.clips, stepID: step.id).count
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Now · step \(step.position) of \(steps.count)").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.pine)
-            Text(step.text)
-                .font(.heading(21, relativeTo: .title2))
+        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
+        let lines = used.map { IngredientChecklist.Item(id: step.id + "|" + $0, line: Rules.scaled($0, by: servings.factor(recipe.id))) }
+        let left = lines.filter { !added.contains($0.id) }.count
+        let index = steps.firstIndex { $0.id == step.id } ?? current
+        return VStack(alignment: .leading, spacing: 18) {
+            Text(StepText.attributed(step.text, ingredients: recipe.ingredients))
+                .font(.title2)
+                .lineSpacing(3)
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("Current step, \(step.position). \(step.text)")
-            stepIngredients(step)
-            if let minutes = Rules.minutes(in: step.text), timerEnd == nil {
-                Button {
-                    startTimer(minutes: minutes, step: step)
-                } label: {
-                    Text("Start \(minutes)-minute timer")
-                        .font(.headline).foregroundStyle(Theme.pine)
-                        .padding(.horizontal, 16).frame(minHeight: 44)
-                        .overlay(Capsule().stroke(Theme.pine, lineWidth: 1.5))
+                .accessibilityLabel("Step \(step.position). \(step.text)")
+            timerButtons(for: step)
+            if !lines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Text(left == 0 ? "All in" : "\(left) to go").font(.footnote).foregroundStyle(Theme.muted)
+                    }
+                    IngredientChecklist(lines: lines, checked: $added, doneWord: "Added")
                 }
             }
             if videos > 0 {
                 Button {
                     openStep = step
                 } label: {
-                    Label(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step",
-                          systemImage: "play.rectangle")
-                        .font(.headline)
-                        .frame(minHeight: 44)
+                    Text(videos == 1 ? "Watch 1 video for this step" : "Watch \(videos) videos for this step")
+                        .font(.headline).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            } else if iAmCook || !live.questionsOff {
+                // Stuck here, at the counter: ask without leaving the step.
+                Button {
+                    // The recorder needs the microphone; hands-free comes back after.
+                    resumeHandsFree = handsFree.isListening
+                    handsFree.stop()
+                    openStep = step
+                } label: {
+                    Text(iAmCook ? String(localized: "Show how you do this") : String(localized: "Ask \(live.cookName) about this step"))
+                        .font(.headline).foregroundStyle(Theme.accent)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Divider().overlay(Theme.line).padding(.bottom, 12)
+                if index + 1 < steps.count {
+                    (Text("Up next  ").bold().foregroundColor(Theme.ink) + Text(steps[index + 1].text))
+                        .font(.subheadline).foregroundStyle(Theme.muted)
+                        .lineLimit(3)
+                } else {
+                    Text("Last step. Enjoy it.").font(.subheadline.bold()).foregroundStyle(Theme.ink)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// The ingredients this step uses, with their amounts, to tick off as they go in.
-    @ViewBuilder
-    private func stepIngredients(_ step: Step) -> some View {
-        let used = Rules.ingredientsUsed(in: step.text, ingredients: recipe.ingredients)
-        if !used.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("For this step").font(.caption.bold()).textCase(.uppercase).foregroundStyle(Theme.muted)
-                    .padding(.bottom, 6)
-                ForEach(used, id: \.self) { original in
-                    let line = Rules.scaled(original, by: servings.factor(recipe.id))
-                    let key = step.id + "|" + original
-                    let done = added.contains(key)
-                    let parts = Rules.splitAmount(line)
+    private var controls: some View {
+        VStack(spacing: 10) {
+            // Running timers in one glass card above Back and Next, soonest first. With several, only the soonest
+            // shows until "N more timers" is tapped (Graham, 2026-12-18).
+            timerCard
+            let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 12))
+            // Back and Next float together in one glass bar; the step scrolls underneath.
+            pair {
+            Button { go(to: current - 1) } label: {
+                Text("Back").font(.headline).foregroundStyle(Theme.accent)
+                    .lineLimit(1).fixedSize()
+                    .padding(.horizontal, 18)
+                    .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : nil, minHeight: 54).contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(current == 0)
+            .opacity(current == 0 ? 0.4 : 1)
+            Button(current >= steps.count - 1 ? "Finish" : String(localized: "Next step")) {
+                if current >= steps.count - 1 {
+                    if following == nil { finish() } else { dismiss() }
+                } else {
+                    go(to: current + 1)
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .lineLimit(1)
+            }
+            .padding(8)
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 35))
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+    }
+
+    /// What the lock screen shows: this step, its timer, and when dinner should be ready.
+    private var liveState: CookingAttributes.ContentState {
+        let left = steps.indices.filter { $0 >= current }.reduce(0) { $0 + Rules.stepMinutes(steps[$1].text) }
+        return .init(step: current + 1, total: max(steps.count, 1),
+                     stepText: steps.indices.contains(current) ? steps[current].text : recipe.title,
+                     timerEnd: timers.nextEnd(for: recipe.id), readyAt: Date().addingTimeInterval(TimeInterval(left * 60)))
+    }
+
+    @ViewBuilder private var timerCard: some View {
+        let running = timers.timers(for: recipe.id)
+        if !running.isEmpty {
+            let shown = allTimersShown || running.count == 1 ? running : [running[0]]
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, timer in
+                    if index > 0 { Divider().overlay(Theme.line) }
+                    timerRow(timer)
+                }
+                if timers.notificationsOff {
+                    Text("Notifications are off, so keep Zusammen open to hear the timer.")
+                        .font(.footnote).foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.bottom, 10)
+                }
+                if running.count > 1 {
+                    Divider().overlay(Theme.line)
                     Button {
-                        if done { added.remove(key) } else { added.insert(key) }
+                        withAnimation(reduceMotion ? nil : .snappy) { allTimersShown.toggle() }
                     } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle").contentTransition(.symbolEffect(.replace))
-                                .font(.title3)
-                                .foregroundStyle(done ? Theme.pine : Theme.muted.opacity(0.6))
-                            (Text(parts.amount.isEmpty ? "" : parts.amount + "  ").bold().foregroundColor(Theme.pine)
-                             + Text(parts.item).foregroundColor(done ? Theme.muted : Theme.ink))
-                                .font(.body)
-                                .strikethrough(done, color: Theme.muted)
-                                .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
+                        HStack(spacing: 6) {
+                            Text(allTimersShown ? String(localized: "Show fewer timers")
+                                 : running.count == 2 ? String(localized: "1 more timer") : String(localized: "\(running.count - 1) more timers"))
+                            Image(systemName: allTimersShown ? "chevron.up" : "chevron.down").accessibilityHidden(true)
                         }
-                        .padding(.vertical, 9)
+                        .font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).frame(minHeight: 44)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(line)
-                    .accessibilityValue(done ? "Added" : "Not added yet")
-                    .accessibilityHint("Tick it off once it's in")
                 }
             }
-            .padding(14)
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 12))
+            .floatingGlass(in: RoundedRectangle(cornerRadius: 24))
         }
     }
 
-    private var controls: some View {
-        VStack(spacing: 10) {
-            if let timerEnd {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let left = max(0, Int(timerEnd.timeIntervalSince(context.date)))
-                    HStack {
-                        Text(timerLabel).font(.subheadline).lineLimit(1)
-                        Spacer()
-                        Text(left == 0 ? "Done" : String(format: "%d:%02d", left / 60, left % 60))
-                            .font(.heading(22, relativeTo: .title3).monospacedDigit())
-                        Button("Stop") { stopTimer() }.font(.subheadline.bold()).frame(minHeight: 44)
+    private func timerRow(_ timer: CookTimer) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let left = max(0, Int(timer.end.timeIntervalSince(context.date).rounded(.up)))
+            HStack(spacing: 8) {
+                Text(timer.label).font(.subheadline.bold()).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 4)
+                Text(left == 0 ? String(localized: "Done") : Self.clock(left))
+                    .font(.heading(18, relativeTo: .headline).monospacedDigit())
+                    .foregroundStyle(left == 0 ? Theme.danger : Theme.accent)
+                Button { timers.stop(timer) } label: {
+                    Text("Stop").font(.subheadline.bold()).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 12).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 16).padding(.trailing, 4)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: Text("Stop")) { timers.stop(timer) }
+        }
+    }
+
+    /// "9:41", or "1:05:00" past an hour.
+    static func clock(_ seconds: Int) -> String {
+        seconds >= 3600 ? String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+                        : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// One button for each time the step mentions, plus a plain Timer for any length.
+    private func timerButtons(for step: Step) -> some View {
+        let found = Rules.allMinutes(in: step.text)
+        return FlowRow(spacing: 10) {
+            ForEach(found, id: \.self) { minutes in
+                let running = timers.isRunning(stepID: step.id, minutes: minutes)
+                Button {
+                    timers.start(recipe: recipe, step: step, minutes: minutes)
+                } label: {
+                    HStack(spacing: 6) {
+                        if running { Image(systemName: "checkmark").accessibilityHidden(true) }
+                        Text("\(Rules.duration(minutes)) timer")
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .background(left == 0 ? Theme.hearthFill : Theme.pineFill, in: Capsule())
-                    .accessibilityElement(children: .combine)
+                    .font(.headline).foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(Theme.wash, in: Capsule())
+                    .contentShape(Capsule())
                 }
+                .buttonStyle(.plain)
+                .disabled(running)
+                .accessibilityValue(running ? Text("Running") : Text(""))
             }
-            HStack(spacing: 12) {
-            Button("Back") { go(to: current - 1) }
-                .buttonStyle(SecondaryButtonStyle())
-                .disabled(current == 0)
-            Button(current >= steps.count - 1 ? "Finished" : "Next step") {
-                if current >= steps.count - 1 { dismiss() } else { go(to: current + 1) }
+            Menu {
+                ForEach([1, 3, 5, 10, 15, 20, 30, 45, 60, 90], id: \.self) { minutes in
+                    Button(Rules.duration(minutes)) { timers.start(recipe: recipe, step: step, minutes: minutes) }
+                }
+            } label: {
+                Text("Timer").font(.headline).foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(Theme.card, in: Capsule())
+                    .contentShape(Capsule())
             }
-            .buttonStyle(PrimaryButtonStyle())
-            }
+            .accessibilityHint("Choose how long")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
-        .background(Theme.cream)
     }
 
-    private func startTimer(minutes: Int, step: Step) {
-        timerEnd = Date().addingTimeInterval(TimeInterval(minutes * 60))
-        timerLabel = "Step \(step.position) timer"
-        let content = UNMutableNotificationContent()
-        content.title = "Timer done"
-        content.body = "Step \(step.position) of \(recipe.title): \(minutes) minutes are up."
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: "cook-timer", content: content,
-                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: TimeInterval(minutes * 60), repeats: false))
-        UNUserNotificationCenter.current().add(request)
+    /// Kept on every change, so a closed or force-quit app comes back to the same step and ticks.
+    private func savePlace() {
+        guard following == nil, !finished, !gettingReady else { return }
+        CookPlace.save(recipe.id, step: current, added: added, readied: readied)
     }
 
-    private func stopTimer() {
-        timerEnd = nil
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["cook-timer"])
+    private func announceCooking() {
+        guard shareCooking, sessionID == nil, following == nil else { return }
+        Task { sessionID = await store.startCooking(recipe) }
+    }
+
+    /// The last step is done: tell the family the cook has finished, end the lock screen timer, then celebrate.
+    private func finish() {
+        if let sessionID { Task { await store.updateCooking(sessionID: sessionID, step: steps.count, done: true) } }
+        CookingLive.end()
+        handsFree.stop()
+        if !countedMade { CookLog.markMade(recipe.id); countedMade = true }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) { finished = true }
     }
 
     private func go(to index: Int) {
-        current = Rules.clampStep(index, count: steps.count)
-        UIAccessibility.post(notification: .announcement, argument: "Step \(current + 1)")
+        let target = Rules.clampStep(index, count: steps.count)
+        guard target != current else { return }
+        forward = target > current
+        if reduceMotion { current = target } else { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { current = target } }
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "Step \(current + 1)"))
+    }
+}
+
+/// Where you stopped in a recipe, on this iPhone, so closing cook along mid-way doesn't lose your step or ticks.
+/// Forgotten after a day, or when you finish or choose to start over.
+enum CookPlace {
+    struct Place: Codable {
+        var step: Int
+        var added: Set<String>
+        var readied: Set<String>
+        var at: Date
+    }
+
+    private static func all() -> [String: Place] {
+        guard let data = UserDefaults.standard.data(forKey: "cookPlaces") else { return [:] }
+        return (try? JSONDecoder().decode([String: Place].self, from: data)) ?? [:]
+    }
+
+    private static func write(_ places: [String: Place]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(places), forKey: "cookPlaces")
+    }
+
+    static func saved(_ recipeID: String) -> Place? {
+        guard let place = all()[recipeID], place.at.timeIntervalSinceNow > -86400 else { return nil }
+        return place
+    }
+
+    static func save(_ recipeID: String, step: Int, added: Set<String>, readied: Set<String>) {
+        var places = all()
+        places[recipeID] = Place(step: step, added: added, readied: readied, at: Date())
+        write(places)
+    }
+
+    static func clear(_ recipeID: String) {
+        var places = all()
+        places[recipeID] = nil
+        write(places)
     }
 }

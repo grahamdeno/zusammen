@@ -93,8 +93,92 @@ The running plan for Zusammen. Follows grahamdeno/playbook 1.5.0.
 
 ### Possible future enhancements
 
+- Staples that build themselves: items the family checks off often become one-tap suggestions on the shopping list (only if testers ask).
+- Tap an item on the shopping list to move it to another section, remembered for next time (only if the automatic sections miss).
+
 - Brighten dark dish photos with a small on-device model (for example Zero-DCE, converted for the iPhone; license to check).
 - An optional "Sharpen" for soft or small photos with an on-device model (for example Real-ESRGAN; 15 to 65 MB).
+
+### Decision 2026-12-07: shopping list
+
+- No separate stores and no reordering of sections. The list keeps its automatic store sections in one order for
+  everyone. Shopping stays quick and shared; the cook and the recipes come first.
+
+### Decision 2026-12-08: app audit fixes (approved from the Audit fixes mockups)
+
+- Home: the family's name and faces are one button that opens "Your families" (counts per family, remove empty
+  families, start another). A plain "Settings" button replaces the profile picture.
+- Family screen: name, people, invite, printed cookbook, and Delete this family (founder; type the name to confirm,
+  deletes for everyone) or Leave this family (member).
+- Settings holds only you and the app. A Getting started card (add a recipe, invite, ask the cook) until done or hidden.
+- Sheets: Cancel top left, Save or Done top right.
+
+### Decision 2026-12-10: steps and ingredients (Graham picked option 2)
+
+- Recipe screen: each step lists what it needs, amount in a plum column so items line up; video and Ask on one line.
+- Cook along: one step fills the screen, no inner scrolling; a thin progress bar and one line with the finish time;
+  full-width checklist rows; "Up next"; swipe left or right to change steps. Get ready and the ingredients sheet use
+  the same rows.
+- While recording: slide up or down (or pinch) to zoom, also mid-recording; a 1x/2x button for VoiceOver and taps.
+
+### Decision 2026-12-11: after the last step, and bold ingredients (Graham approved the mockups)
+
+- Finishing a cook opens "You made it": times made (on the phone only, no streaks), send the cook a photo or video,
+  a private note for next time (shown at the top of the recipe), Make my version, Plan it again, Back to the family.
+- The cook sees "Made by the family" on the recipe and one line on home, and can answer with a video. No likes.
+- Directions show each ingredient and its amount in bold plum, in regular-weight text; units show short (tbsp, tsp).
+- Data safety (Opus): a made post is a Clip with a "made-" record name and no step link, visible to the family like
+  questions, and the screen says so before sending. No new iCloud fields. Times made and notes stay on the phone.
+
+### Decision 2026-12-11: fresh design review, Batch A (Graham approved)
+
+From an independent Fable review. Built without mockups: video player basics (pause, replay, visible previous and
+next, a captions button, one labeled "with a video" button), never losing work (editor asks before discarding;
+cook along keeps your place for a day and asks before stopping), plain iCloud errors with details to copy in
+Settings, confirm before Block, a "Let the family see I'm cooking" switch, honest "Ready at" (only when steps have
+times), timer buzz and banner with the app open, wording fixes, header traits, recorder announcements.
+Removed: Most talked about, the Charcoal dark tone, Simple mode, counts under the family name, press haptics.
+Batch B (home, first launch, editor, finish screen, large text, design tidy) gets mockups first.
+
+### Decision 2026-12-11: design review Batch B (Graham approved all five mockups)
+
+Home with recipes first (faces and controls on one line, the family name as title, Getting started as one line);
+first launch with an example and two doors (Start a family, I have an invite), notifications asked when first useful,
+Open Settings on the iCloud screen; recipe entry as one list of rows (type, drag, delete, paste many lines, Return
+adds a row) with card lines sorted into ingredients and steps and one "Improve the photo" switch; finish screen led by
+the photo with one main button; largest text sizes stack amounts and Back/Next and use one column on home; Liquid
+Glass only on floating buttons; no double capsule on Edit; the lock screen follows dark mode and has Next step;
+recipes zoom out of their cards. Still to do: speak-to-add ("Say it"), fewer type sizes and corner radii, token names.
+
+### Decision 2026-12-13: Liquid Glass (Graham approved the mockups)
+
+Glass only on controls that float over content; content stays plain. Home: Families and Settings float at the top,
+Search, Add a recipe and the cart float in a bottom bar, recipes scroll underneath. Recipe: the photo runs to the top
+edge under the glass toolbar and the page slides up over it. Cook along: Back and Next float together in one glass
+bar. Video player: smoky glass for the step, captions and controls. Frosted material before iOS 26.
+
+### Decision 2026-12-17: second design review (Graham approved all 15 changes and the data-safety fixes)
+
+Non-visual part, built first:
+- Data safety (Opus): a recipe copied to another family becomes the copier's own, crediting the cook; one shopping
+  list per family; the family is told someone is cooking only after Start cooking; the founder is told the family's
+  videos use their iCloud storage.
+- Nothing lost: a video or finish video that fails to send stays with Try again; a new recipe is kept as a draft;
+  a photo failure after saving doesn't add the recipe twice; shopping ticks made offline are kept and sent later.
+- The loop: a Member record for everyone (so all show in People), "made your recipe" and "answered your photo"
+  notifications, tapping a notification opens the recipe, refresh when the app comes back, notifications asked for
+  after the first recipe.
+- Cook along: place saved on every change (survives closing the app), no stop question, "Continue at step N" or
+  "Start over" on the recipe, back from the finish screen, stranded lock-screen panels cleared at launch.
+- Shopping: amounts follow Half or Double; aisles match whole words.
+Visual part (Graham approved the Review 2 mockups the same day): one "For you" list on home (answers to your
+questions, questions for you, family who made your recipes, someone cooking, the next first step, turning on
+notifications); the family name with your photo as the header; Add opens three ways in (scan, a copied link, type or
+continue a draft); title tiles for recipes without photos; on a recipe, Edit edits and ••• holds the rest, your note
+can be edited, Add to list (with Undo) sits beside Cook this or Continue; Make my version opens the editor and saves
+nothing until Add; new recipes open after adding; the player has two rows and one reply button; the finish screen
+says "Share with the family"; the app icon is the three bowls rebuilt on deep plum with one line of heat and a warm
+glow, the in-app mark matches, and the icon picker is gone.
 
 ## Release scope
 
@@ -231,3 +315,62 @@ As someone cooking, I want one step at a time in large type with the screen awak
 ## Shipped
 
 - Nothing yet.
+
+## 2026-12-18: Ship go for 1.0
+
+- Graham: "Good to go. Ship it" after testing build 1039. Read as **Ship 1.0 at 75a64e4** (build 1039, the build he
+  tested). Allows: Grok attaching build 1039 to version 1.0, uploading the screenshots made from 75a64e4, and the
+  review-notes update. Not allowed: Submit for Review or Release; Graham presses both.
+- Open from the go-live assessment at ship time: two-phone screen recording for App Review (optional, Graham),
+  quesadilla photo license confirmation (Grok), native-speaker check of Spanish and German (after release is fine;
+  fixes go in 1.0.1).
+
+## 2026-12-18: 1.0 submitted
+
+- Version 1.0, build 1039 (commit 75a64e4), submitted for App Review at 4:26 PM ET by Grok on Graham's instruction.
+  Release is manual: Graham presses Release after approval.
+- Screenshots: six 6.9-inch PNGs from `screenshots/run-6`. Review notes include the two-device paragraph.
+- Quesadilla photo license confirmed on Wikimedia Commons: CC0 1.0 Universal.
+- After approval: Graham releases; Grok checks the live listing; merge `app/next` to `main` on Graham's merge go;
+  native-speaker check of Spanish and German, with fixes in 1.0.1.
+
+## 1.1 epic: See every family's recipes in one place (approved by Graham 2026-12-20)
+
+**Goal:** People in more than one family see all their recipes together, without switching, while each family's
+sharing stays exactly as it is.
+
+**Stories**
+1. As a person in two or more families, I want an "All families" view on home, so that I see every recipe I can see,
+   without switching. All families sits at the top of the family menu; each card shows its family; chips filter by
+   family. One family: nothing changes.
+2. As a person adding a recipe from All families, I want to choose the family first, so that a recipe never lands with
+   the wrong people. Inside one family, Add goes straight there.
+3. As a person reading a recipe, I want to see which family it's in and how many people can see it, so that I know who
+   will see my questions and answers.
+4. As the person who shops, I want one shopping list, shared with the family I choose, so that ingredients from any
+   family's recipe go on the list I actually shop from. Items show the recipe they came from, including recipes from
+   other families (Graham, 2026-12-20). People in one family keep today's behavior.
+5. As someone who copied a recipe to another family, I want it to show once in All families, labeled with every
+   family it's in, so that I don't see it twice but know where it lives (approved by Graham 2026-12-20).
+   - Given a recipe copied to another family with the same text, when All families shows, then one card shows, labeled
+     with both families ("3 families" for three or more).
+   - When I open it, then a chip for each family shows, and each family's questions, answers and videos stay its own.
+   - Given I edit a recipe that's in more than one family, when I save, then I choose "Change it in both" or "Only in
+     [family]". Only in one splits it into two cards; the changed one says "Changed from the [family] recipe".
+   - Only the adder edits text; anyone else uses Make my version, as today.
+   - New copies carry a link to the original (new Recipe field `copyOf`, Development schema first; the production
+     deploy needs Graham's go). Older copies group when title, adder and steps all match.
+   - Mockups: design canvas page "Copied recipes show once".
+
+**Out of scope:** nesting families; one list shared with several families; "Share this list with…" for holidays.
+
+**Data safety review (Opus, 2026-12-20)**
+- All families only shows, on this iPhone, what each family already shows this person; nothing is copied or shared.
+  Opening a recipe moves to its family first, so questions, answers and notes stay in that family.
+- Add from All families can't continue until a family is chosen; the sheet says who will see it.
+- The shopping list: in two or more families it starts out shared with the family the person started (else the open
+  one). Items already on other families' lists stay where they are, for those families; nothing is moved between
+  families. "Only this iPhone" keeps the list off iCloud. Recipe titles from other families appear on items (approved).
+- Copied recipes (story 5): grouping happens only on this iPhone, for families the person is already in; nothing is
+  shared or moved, and threads stay with their family. "Change it in both" writes only to families the person is in.
+- Fable's security review applies before the 1.1 ship go.

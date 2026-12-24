@@ -13,16 +13,25 @@ final class BlockList: ObservableObject {
         ids = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
     }
 
-    func add(_ id: String) {
+    /// Names as they were when blocked, so Settings can list people by name. Kept on this iPhone only.
+    @Published private(set) var names: [String: String] = UserDefaults.standard.dictionary(forKey: "blockedNames") as? [String: String] ?? [:]
+
+    func add(_ id: String, name: String) {
         guard !id.isEmpty else { return }
         ids.insert(id)
+        names[id] = name
         UserDefaults.standard.set(Array(ids), forKey: key)
+        UserDefaults.standard.set(names, forKey: "blockedNames")
     }
 
     func remove(_ id: String) {
         ids.remove(id)
+        names[id] = nil
         UserDefaults.standard.set(Array(ids), forKey: key)
+        UserDefaults.standard.set(names, forKey: "blockedNames")
     }
+
+    func name(of id: String) -> String { names[id] ?? String(localized: "Someone") }
 }
 
 /// "Report": an email draft to support, with no video attached. The person reads it and decides whether to send it.
@@ -31,7 +40,7 @@ enum Report {
     static let address = "support@tangomike.app"
 
     static func compose(what: String, by person: String, in family: String) {
-        let subject = "Zusammen report: \(what)"
+        let subject = String(localized: "Zusammen report: \(what)")
         let body = """
         I'd like to report \(what) posted by \(person) in \(family).
 

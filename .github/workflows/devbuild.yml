@@ -116,6 +116,10 @@ jobs:
           P
           APP="$RUNNER_TEMP/Zusammen.xcarchive/Products/Applications/Zusammen.app"
           find "$APP" -depth \( -name "*.framework" -o -name "*.dylib" \) -exec codesign --force --sign - {} \;
+          printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>application-identifier</key><string>%s.com.grahamdeno.zusammen.Widgets</string><key>com.apple.developer.team-identifier</key><string>%s</string></dict></plist>' "$TEAM" "$TEAM" > "$RUNNER_TEMP/widgets.entitlements"
+          for EXT in "$APP"/PlugIns/*.appex; do
+            [ -d "$EXT" ] && codesign --force --sign - --entitlements "$RUNNER_TEMP/widgets.entitlements" --generate-entitlement-der "$EXT"
+          done
           codesign --force --sign - --entitlements "$RUNNER_TEMP/dev.entitlements" --generate-entitlement-der "$APP"
 
       - name: Export for the registered iPhone (ad hoc, Development iCloud)
