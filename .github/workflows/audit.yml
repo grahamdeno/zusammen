@@ -19,8 +19,8 @@ concurrency:
 jobs:
   audit:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[audit]')
-    # Intel Macs: Apple silicon runners were out of capacity on 2026-12-24. Each part gets its own Mac, side by side.
-    runs-on: macos-26-intel
+    # Each part gets its own Mac, side by side.
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -102,7 +102,7 @@ jobs:
           brew list ffmpeg >/dev/null 2>&1 || brew install ffmpeg >/dev/null
           ffmpeg -loglevel error -i walk.mov -vf scale=402:-2 -r 30 -c:v libx264 -crf 30 -an out/walk.mp4 || true
           ls -la out
-          BRANCH="audit-evidence/run-${{ github.run_number }}-${{ matrix.part }}"
+          BRANCH="audit-evidence/run-${{ github.run_number }}-arm-${{ matrix.part }}"
           git config user.name "zusammen-audit"
           git config user.email "audit@users.noreply.github.com"
           git checkout --orphan "$BRANCH"
