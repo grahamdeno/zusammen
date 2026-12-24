@@ -1,0 +1,13 @@
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerAllowed]' started.
+AUDIT timerallowed note: round 1: answered the system question with Allow
+AUDIT audit-timerallowed-01-round-1-timer-running buttons: Close | More |  | Step 1 · 1 min, 0:41 | Back (disabled) | Next step | Stop | Timer | ½ cup butter, melted | Ask Oma about this step
+AUDIT timerallowed note: round 1: alert appeared: false after 76 s
+AUDIT audit-timerallowed-02-round-1-back-in-the-app buttons: Close | More |  | Step 1 · 1 min, Done | Back (disabled) | Next step | Stop | Timer | ½ cup butter, melted | Ask Oma about this step
+AUDIT audit-timerallowed-03-round-2-timer-running buttons: Close | More |  | Step 1 · 1 min, 0:42 | Back (disabled) | Next step | Stop | Timer | ½ cup butter, melted | Ask Oma about this step
+AUDIT timerallowed note: round 2: alert appeared: true after 69 s
+AUDIT audit-timerallowed-04-round-2-back-in-the-app buttons: Close | More |  | Step 1 · 1 min, Done | Back (disabled) | Next step | Stop | Timer | ½ cup butter, melted | Ask Oma about this step
+Test Case '-[ZusammenUITests.NewUserAudit testFirstTimerAllowed]' passed (234.600 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 234.600 (234.606) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 234.600 (234.608) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 234.600 (234.610) seconds
+** TEST EXECUTE SUCCEEDED **
