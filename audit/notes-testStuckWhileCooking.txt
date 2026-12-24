@@ -1,0 +1,12 @@
+Test Case '-[ZusammenUITests.NewUserAudit testStuckWhileCooking]' started.
+AUDIT audit-stuck-01-get-ready buttons: Close | More |  | Amount: Half | Amount: 1× | Amount: Double | Amount: Triple | 4 apples, peeled and sliced | 1 cup sugar | 2 cups flour | 3 eggs | 1 tsp cinnamon | ½ cup butter, melted | Start cooking
+AUDIT audit-stuck-02-step-1 buttons: Close | More |  | Back (disabled) | Next step | Timer | ½ cup butter, melted
+AUDIT stuck note: Any Ask button on step 1: true
+AUDIT audit-stuck-03-step-1-more-menu buttons: Hands-free (voice) | Ingredients | Read this step aloud
+AUDIT audit-stuck-04-step-3-which-has-a-question buttons: Close | More |  | Back | Next step | Timer | 4 apples, peeled and sliced | 2 cups flour | 1 tsp cinnamon | Watch 1 video for this step
+AUDIT audit-stuck-05-what-Watch-1-video-opens buttons: Close | More | Reply
+AUDIT audit-stuck-07-tapped-Omas-step-2 buttons: Continue | Write instead
+Test Case '-[ZusammenUITests.NewUserAudit testStuckWhileCooking]' passed (299.732 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 299.732 (299.737) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 299.732 (299.740) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 299.732 (299.743) seconds
